@@ -1,5 +1,5 @@
 """Copied local attachments. Only registered asset IDs can be served or copied."""
-import json,mimetypes,shutil,uuid,tempfile,threading,os
+import json,mimetypes,shutil,uuid,tempfile,threading,os,hashlib
 from pathlib import Path
 from ..adapters.storage import atomic_write
 from ..adapters.filelock import exclusive_file_lock
@@ -63,6 +63,26 @@ class Attachments:
         if not (path.is_relative_to(self.root.resolve()) or (entry.get('temporary') and path.is_relative_to(self.temporary_root.resolve()))) or not path.is_file():raise ValueError('附件文件不存在')
         return entry
     def paths(self,identifiers):return [self.get(i)['path'] for i in dict.fromkeys(identifiers)]
+    def clipboard_paths(self, text, identifiers):
+        """Include a temporary prompt TXT for targets that only paste file formats.
+
+        Immutable snapshots remain available until app exit; the generated prompt
+        does not enter the gallery or the persistent attachment registry.
+        """
+        paths = self.paths(identifiers)
+        if not paths or not text: return paths
+        if not isinstance(text, str): raise ValueError('提示词须为文字')
+        folder = self.temporary_root / 'clipboard' / hashlib.sha256(text.encode('utf-8')).hexdigest()
+        with self.guard:
+            folder.mkdir(parents=True, exist_ok=True)
+            used = {Path(path).name.casefold() for path in paths}
+            name, index = '提示词.txt', 1
+            while name.casefold() in used:
+                name = f'提示词({index}).txt'; index += 1
+            prompt = folder / name
+            if not prompt.exists(): atomic_write(prompt, text)
+        return [str(prompt.resolve()), *paths]
+
 
     def references(self,text,scope=None):
         import re
@@ -89,13 +109,17 @@ class Attachments:
         collections=[*state['documents'],*[state[k] for k in ('template','common') if k in state]]
         with self.guard:
             self.session[set_id]={c['id']:[a for a in c.get('attachments',[]) if a.get('temporary') and a['id'] in self.temporary_entries] for c in collections}
+            if 'common' in state:
+                self.session['shared-common'] = self.session[set_id].get(state['common']['id'], [])
 
     def restore_session(self,package):
         with self.guard:
             temporary=self.session.get((package.get('set') or {}).get('id'),{})
             state=package['state']
             for c in [*state['documents'],*[state[k] for k in ('template','common') if k in state]]:
-                if 'attachments' in c or temporary.get(c['id']):c['attachments']=[a for a in c.get('attachments',[]) if not a.get('temporary')]+temporary.get(c['id'],[])
+                entries = self.session.get('shared-common', []) if c is state.get('common') else temporary.get(c['id'], [])
+                if 'attachments' in c or entries:
+                    c['attachments'] = [a for a in c.get('attachments',[]) if not a.get('temporary')] + entries
         return package
 
     def save_as(self,identifier,destination):

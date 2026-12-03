@@ -21,6 +21,7 @@ dom.window.cancelAnimationFrame = clearTimeout;
 dom.window.HTMLElement.prototype.scrollIntoView = () => {};
 const node = (id, kind, level, html) => ({ id, kind, level, html });
 const source = {
+  common: {id: "common", name: "常用", defaultsVersion: 2, nodes: [node("common-h", "heading", 1, "常用"), node("common-b", "item", 1, "")]},
   current: "r2",
   dark: false,
   font: "sans-serif",

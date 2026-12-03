@@ -31,3 +31,9 @@ node_modules/
 /recovery/
 /updates/
 /startup.log
+
+# Local Android toolchain and signing material.
+.gradle/
+/build_tools/android/local.properties
+*.keystore
+*.jks

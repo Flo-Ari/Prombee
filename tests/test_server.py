@@ -78,9 +78,9 @@ class WorkspaceTests(unittest.TestCase):
         self.assertFalse(valid(state))
 
     def test_common_prompts_round_trip_and_validation(self):
-        state=self.read()['state']
+        package=self.read();state=package['state']
         state['common']={'id':'common','name':'常用提示词','nodes':[{'id':'c1','kind':'heading','level':1,'html':'常用'}]}
-        self.assertEqual(self.put(dict(state=state,baseRevision=0))[0],200)
+        self.assertEqual(self.put(dict(state=state,baseRevision=0,commonRevision=package['commonRevision']))[0],200)
         self.assertEqual(self.read()['state']['common'],state['common'])
         state['common']['nodes'][0]['html']=None
         self.assertFalse(valid(state))

@@ -1,0 +1,77 @@
+/* mobile-surface — Android and ?mobile=1 preview; one vertical content scroller. */
+html.mobile { height:100%; width:100%; overflow:hidden; }
+.mobile body, .mobile #root { width:100%; height:100dvh; min-width:0; overflow:hidden; }
+.mobile #root { display:flex; flex-direction:column; }
+.mobile * { box-sizing:border-box; }
+.mobile .workspace { display:block; flex:1; min-height:0; min-width:0; overflow:hidden; }
+.mobile .workspace > main { width:100%; height:100%; margin:0 !important; padding:0 10px 18px; overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:contain; }
+.mobile .window-chrome { position:static; display:flex; flex-wrap:wrap; width:100%; padding:12px 0 8px; gap:8px; }
+.mobile .window-chrome .window-header { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; width:100%; flex-basis:100%; overflow:visible; }
+.mobile .window-header > * { min-width:0; max-width:100%; }
+.mobile .window-header #editorTab { grid-column:span 3; width:100%; justify-content:flex-start; height:48px; padding:0; }
+.mobile #editorTab .brand-lockup { height:44px; width:auto; max-width:100%; }
+.mobile .window-header #copy { width:100%; height:44px; }
+.mobile .window-header .select-shell { width:100% !important; }
+.mobile .window-header [data-select-id="recentSets"] { grid-column:span 2; }
+.mobile .window-header .separator, .mobile .window-header .spacer { display:none; }
+.mobile .window-controls { width:100%; justify-content:flex-end; }
+.mobile .window-controls #settingsTab, .mobile .window-controls #theme { min-height:40px; width:44px; }
+.mobile :is(#minimizeWindow,#maximizeWindow,#closeWindow,#shortcutsTab,#shortcutsPanel,#floatingButton,#floatingPanel,.keys,#insertShortcutHint,.display-resizer,#chooseLocation,.agent-settings) { display:none !important; }
+.mobile .tool-rail { position:static; display:block; width:100%; max-width:none; height:auto; margin:0 0 12px; padding:8px 0; overflow:visible; }
+.mobile .tool-rail .toolbar, .mobile .workspace #compareToolbar { display:flex; flex-flow:row wrap; gap:8px; padding:0; width:100%; height:auto; overflow:visible; }
+.mobile .toolbar[hidden], .mobile [hidden] { display:none !important; }
+.mobile .tool-rail .toolbar > * { flex:0 1 auto; max-width:100%; width:auto; }
+.mobile .tool-rail .select-shell { width:104px !important; }
+.mobile .toolbar .separator { display:none; }
+.mobile button, .mobile .dropdown-trigger { min-height:38px; touch-action:manipulation; }
+.mobile .toolbar input#size { width:58px; min-height:38px; }
+.mobile :is(.display-area,#paper,#previewPaper,#comparePanel,.settings-card,#libraryDisplay) { width:100% !important; max-width:100% !important; min-width:0; margin:10px 0; padding:14px 10px; overflow-wrap:anywhere; }
+.mobile .row { min-width:0; margin:6px 0; padding:8px; gap:4px; flex-wrap:wrap; }
+.mobile .row .content { min-width:0; flex:1 1 150px; overflow-wrap:anywhere; word-break:break-word; }
+.mobile .row-leading { min-width:0; gap:3px; }
+.mobile .row .row-actions { margin-left:auto; }
+.mobile .row :is(.add-heading,.eye,.remove,.fold) { width:32px; min-height:36px; }
+.mobile .row .drag-handle { display:none; }
+.mobile .library-grid { display:flex; flex-direction:column; min-width:0; }
+.mobile :is(#libraryGroups,#libraryForm,.library-card) { position:static !important; width:100% !important; min-width:0; margin:8px 0; }
+.mobile #groupsList { display:flex; flex-wrap:wrap; gap:6px; }
+.mobile .library-card h2 { font-size:16px; }
+.mobile :is(.set-row,.set-actions,.library-form-row) { flex-wrap:wrap; min-width:0; }
+.mobile :is(.set-name,#libraryName,input,select) { max-width:100%; min-width:0; }
+.mobile .set-actions { width:100%; justify-content:flex-end; }
+.mobile #attachmentGallery { position:static; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; max-height:none; height:auto; margin:18px 0 0; padding:10px; overflow:visible; transform:none; }
+.mobile #attachmentGallery .attachment-add, .mobile #attachmentGallery .attachment-toggle { grid-column:1 / -1; }
+.mobile #attachmentGallery.collapsed { display:flex; flex-direction:column; }
+.mobile .attachment-card { min-width:0; width:100%; }
+.mobile .attachment-card img { max-width:100%; }
+.mobile #diffScroll { height:auto; max-height:none; overflow:visible; }
+.mobile #diffRows { min-width:0; }
+.mobile :is(.diff-row,.diff-head) { display:flex; flex-direction:column; }
+.mobile :is(.diff-cell,.diff-line,pre,code,.markdown-preview) { min-width:0; max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; overflow-x:visible; }
+.mobile :is(table,img,video) { max-width:100%; }
+.mobile .markdown-preview table { table-layout:fixed; width:100%; }
+.mobile .copy-jump-target { display:flex; flex-wrap:wrap; min-width:0; }
+.mobile footer { flex:none; padding:8px 10px; min-height:40px; gap:8px; font-size:11px; }
+.mobile #status { max-width:38%; overflow-wrap:anywhere; }
+.mobile #stats { margin-left:auto; }
+.mobile #headingMenu { max-width:calc(100vw - 20px); }
+.mobile .dropdown-popup { max-width:calc(100vw - 16px); }
+.mobile .dropdown-option { white-space:normal; overflow-wrap:anywhere; }
+/* Compact touch controls; desktop sidebar widths never leak into the phone rail. */
+.mobile header.window-chrome { position:relative; background:var(--paper); border-radius:0 0 16px 16px; }
+.mobile .window-header #editorTab { grid-column:span 2; }
+.mobile .window-header #copy { grid-column:3; }
+.mobile .window-header #template { grid-column:1; }
+.mobile .window-controls { position:absolute; top:14px; right:0; width:calc(25% - 6px); gap:0; }
+.mobile .window-controls #settingsTab, .mobile .window-controls #theme { width:50%; min-width:0; }
+.mobile .window-header > button, .mobile .window-header .dropdown-trigger { min-height:38px !important; height:auto; }
+.mobile .tool-rail { background:var(--paper); border-radius:14px; padding:10px; }
+.mobile .tool-rail .toolbar > button { width:auto !important; min-width:38px; flex:0 0 auto; }
+.mobile #voiceInput { width:38px !important; }
+.mobile .tool-rail .toolbar > .select-shell { flex:1 1 90px; width:auto !important; }
+.mobile .tool-rail .toolbar .color-control { width:38px !important; }
+.mobile .comparison-head { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+.mobile .diff-cell { padding:8px; }
+.mobile .diff-cell + .diff-cell { border-top:1px dashed var(--line); }
+
+.mobile #updatesPanel .update-actions { display:none; }

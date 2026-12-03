@@ -57,7 +57,7 @@ def main():
     prepared = ensure_runtime(ROOT, startup_log, probe=probe)
     import webview
     webview.settings['ALLOW_FILE_URLS'] = False
-    webview.settings['DRAG_REGION_SELECTOR'] = '.window-chrome'
+    webview.settings['DRAG_REGION_SELECTOR'] = '.native-drag-disabled'
     webview.settings['DRAG_REGION_DIRECT_TARGET_ONLY'] = False
     server = start_server(ROOT, data, native_bridge=True)
     result = {'ok': False, 'runtimePrepared': prepared, 'dataDir': str(data.resolve())}
@@ -68,7 +68,7 @@ def main():
         def clipboard_files(self):return clipboard_files()
 
         def clipboard(self, text, files=None):
-            clipboard_text(text,server.attachments.paths(files or []))
+            clipboard_text(text,server.attachments.clipboard_paths(text, files or []))
 
         def theme(self, dark):
             # Editor theme is shared; Windows owns the native title bar appearance.
@@ -88,6 +88,10 @@ def main():
     window = webview.create_window(app_name(), f'http://127.0.0.1:{server.server_port}/?desktop=windows&lang={ui_language()}',
                                    js_api=Api(), width=1080, height=800, min_size=(640, 450), text_select=True,
                                    frameless=True, easy_drag=False)
+
+    from prombee.adapters.windows.frame import NativeFrame
+    frame = NativeFrame(window)
+    window.events.before_show += frame.install
 
     from prombee.adapters.windows.floating import WindowsFloating
     floating = WindowsFloating(webview,window,f'http://127.0.0.1:{server.server_port}/',data,lambda:window.destroy())
@@ -144,6 +148,14 @@ def main():
             after=wintypes.RECT();user.GetWindowRect(hwnd,ctypes.byref(after))
             assert (after.left,after.top)!=(before.left,before.top),'Header mouse drag did not move the window'
             result['headerDrag']=True
+            # Native border hit tests catch missing WS_THICKFRAME / custom-frame regressions.
+            user.SendMessageW.argtypes=[wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM]
+            user.SendMessageW.restype=ctypes.c_ssize_t
+            for x,y,expected in [(after.left,after.top,13),(after.right-1,after.bottom-1,17),
+                                 (after.left,(after.top+after.bottom)//2,10)]:
+                packed=((y & 0xffff)<<16)|(x & 0xffff)
+                assert user.SendMessageW(hwnd,0x84,0,packed)==expected,'Native resize border missing'
+            result['resizeBorders']=True
             assert not floating.orb.native.Visible and floating.mode=='editor','Startup displayed the orb alongside the editor'
             result['startupEditorOnly']=True
             destinations=server.other.snapshot()

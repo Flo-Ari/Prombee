@@ -95,7 +95,7 @@ class LibraryTests(unittest.TestCase):
         lib=Library(ROOT,data,valid)
         self.assertEqual(lib.load()['revision'],4)
         self.assertEqual((data/'workspace.json').read_text(encoding='utf-8'),raw)
-        self.assertTrue((data/'当前词集.txt').exists())
+        self.assertTrue((data/'临时词集1.txt').exists())
 
     def test_create_requires_location_and_never_overwrites(self):
         with self.assertRaises(ValueError):self.library.action({'action':'createSet','name':'新词集'})

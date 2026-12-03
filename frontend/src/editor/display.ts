@@ -1,3 +1,4 @@
+import { isMobile } from "./platform";
 // 显示区: one device preference shared by every reading/editing surface.
 export function mountDisplayWidth({ request = fetch } = {}) {
   let width = 1120,
@@ -11,6 +12,7 @@ export function mountDisplayWidth({ request = fetch } = {}) {
       apply();
     })
     .catch(() => {});
+  if (isMobile) return { ready };
   const surfaces = [
     "#paper",
     "#previewPaper",

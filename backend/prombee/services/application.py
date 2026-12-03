@@ -2,6 +2,7 @@
 from pathlib import Path
 from typing import Callable, Protocol
 
+from .common import CommonPrompts
 from .attachments import Attachments
 from .display import DisplayPreferences
 from .floating import FloatingPreferences
@@ -24,6 +25,12 @@ class ApplicationServices:
         self.root, self.data_dir, self.dev = Path(root), Path(data_dir), dev
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.library = Library(self.root, self.data_dir, valid)
+        self.common = CommonPrompts(self.data_dir)
+        legacy = []
+        for entry in self.library.snapshot()['sets']:
+            try: legacy.append((entry['id'], self.library.read_entry(entry)['state'].get('common')))
+            except (OSError, ValueError): continue
+        self.common.migrate(legacy)
         self.attachments = Attachments(self.data_dir)
         self.display = DisplayPreferences(self.data_dir)
         self.floating = FloatingPreferences(self.data_dir)
@@ -49,7 +56,10 @@ class ApplicationServices:
 
     def read(self, resource: str, query: dict[str, str]):
         if resource == 'state':
-            return self.attachments.restore_session(self.library.load(query.get('setId')))
+            package = self.library.load(query.get('setId'))
+            self.common.migrate([(package['set']['id'], package['state'].get('common'))])
+            package['state']['common'], package['commonRevision'] = self.common.load()
+            return self.attachments.restore_session(package)
         if resource == 'library': return self.library.snapshot()
         if resource == 'display': return self.display.load()
         if resource == 'floating': return self.floating.reload()
@@ -76,7 +86,16 @@ class ApplicationServices:
         if not isinstance(payload, dict): raise ValueError('Invalid request')
         if resource == 'recovery': return self.library.recovery(payload)
         if resource == 'state':
-            result = self.library.save(payload)
+            # Validate all content before splitting the shared collection from the set.
+            if not valid(payload.get('state')): raise ValueError('词集内容格式无效，未修改文件')
+            common = payload['state'].get('common')
+            shared_revision = [payload.get('commonRevision')]
+            def save_common():
+                if common is not None:
+                    shared_revision[0] = self.common.save(common, payload.get('commonRevision'))
+            local_state = {key:value for key,value in payload['state'].items() if key != 'common'}
+            result = self.library.save({**payload, 'state': local_state}, before_save=save_common)
+            result['commonRevision'] = shared_revision[0]
             self.attachments.remember_session(payload['state'], payload.get('setId') or self.library.snapshot().get('active'))
             return result
         if resource == 'library':
@@ -119,7 +138,7 @@ class ApplicationServices:
         if action == 'jump': return self.other.jump()
         if action == 'markdown': return self.other.markdown(payload.get('recognizeMarkdown'))
         if action == 'pairs': return self.other.editing('pairDelimiters', payload.get('pairDelimiters'))
-        if action == 'autoSort': return self.other.editing('autoSort', payload.get('autoSort'))
+        if action in ('autoSort', 'collapseEmptyHeadings'): return self.other.editing(action, payload.get(action))
         if action == 'agent': return self.other.agent(payload.get('targetAgent'))
         if action == 'skillFolder': return self.other.skill_folder(payload.get('targetAgent'), payload.get('folder'))
         if action == 'save': return self.other.save(payload)

@@ -125,19 +125,15 @@ class Library:
                 legacy = self.data_dir / 'workspace.json'
                 package = json.loads(legacy.read_text(encoding='utf-8')) if legacy.exists() else {'revision': 0, 'state': self.seed}
                 if not self.validate(package['state']): raise ValueError('原有工作区格式无效，未迁移')
-                # Existing standalone startup files and legacy state always win.
-                path = self.data_dir / '当前词集.txt'
-                temporary = not legacy.exists() and not path.exists()
-                if temporary:
-                    index = 1
+                index = 1
+                path = self.temporary_dir / f'临时词集{index}.txt'
+                while path.exists():
+                    index += 1
                     path = self.temporary_dir / f'临时词集{index}.txt'
-                    while path.exists():
-                        index += 1
-                        path = self.temporary_dir / f'临时词集{index}.txt'
-                    self.temporary_dir.mkdir(parents=True, exist_ok=True)
-                if not path.exists(): atomic_write(path, encode_workspace(package['state'], package['revision']))
+                self.temporary_dir.mkdir(parents=True, exist_ok=True)
+                atomic_write(path, encode_workspace(package['state'], package['revision']))
                 entry = self.entry(path)
-                if temporary: entry['temporary'] = True
+                entry['temporary'] = True
                 self.write_registry({'version': 2, 'active': entry['id'], 'sets': [entry], 'groups': [{'id': 'ungrouped', 'name': '未分组', 'pinned': False}]})
             self.migrate_registry()
 
@@ -213,7 +209,7 @@ class Library:
             registry = self.read_registry()
             return self.read_entry(self.find(registry, set_id))
 
-    def save(self, payload):
+    def save(self, payload, before_save=None):
         if not self.validate(payload.get('state')): raise ValueError('词集内容格式无效，未修改文件')
         with self.transaction():
             registry = self.read_registry()
@@ -222,6 +218,7 @@ class Library:
                 old = self.read_entry(entry)
                 if payload.get('baseRevision') != old['revision'] or (payload.get('baseFingerprint') and payload['baseFingerprint'] != old['fingerprint']):
                     raise ConflictError('词集已被另一窗口或外部程序修改，请先复制内容后重新打开')
+                if before_save: before_save()
                 previous={d['id']:d for d in old['state']['documents']}
                 incoming={**payload['state'],'documents':[{**d,**({'copied':True,'copiedAt':d.get('copiedAt') or previous[d['id']].get('copiedAt')} if previous.get(d['id'],{}).get('copied') else {})} for d in payload['state']['documents']]}
                 revision = old['revision'] + 1

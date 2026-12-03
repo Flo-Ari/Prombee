@@ -186,7 +186,7 @@ class FloatingTests(unittest.TestCase):
             for _ in range(20):control.check_foreground()
             control.collapse.assert_not_called()
             user.IsIconic.return_value=True
-            control.check_foreground();control.collapse.assert_called_once_with()
+            control.check_foreground();control.collapse.assert_called_once_with(automatic=True)
             control.collapse.reset_mock();control.hidden_by_user=True
             control.check_foreground();control.collapse.assert_not_called()
             control.hidden_by_user=False;control.preferences.orb_enabled=False
@@ -251,3 +251,25 @@ class WindowsStartupTests(unittest.TestCase):
         c.orb=SimpleNamespace(native=SimpleNamespace(browser=SimpleNamespace(
             webview=SimpleNamespace(NavigationStarting=Event()),on_navigation_start=callback)))
         c.prepare_orb();self.assertEqual(removed,[callback])
+
+class WindowsHideTests(unittest.TestCase):
+    def test_hide_survives_transient_activation_and_delayed_automatic_collapse(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        import threading
+        from prombee.adapters.windows import floating
+        c=floating.WindowsFloating.__new__(floating.WindowsFloating)
+        c.lock=threading.RLock();c.mode='orb';c.ready=True;c.allow_close=False;c.focus_suspended=False
+        c.hidden_by_user=False;c.background=False
+        c.preferences=SimpleNamespace(orb_enabled=True,save_position=Mock())
+        c.orb=SimpleNamespace(hide=Mock());c.rect=lambda _: (1,2,520,420);c.emit=Mock()
+        c.window=SimpleNamespace(native=SimpleNamespace(Handle=SimpleNamespace(ToInt64=lambda:10)))
+        user=SimpleNamespace(GetForegroundWindow=Mock(return_value=10),IsIconic=Mock(return_value=False),ShowWindow=Mock())
+        with patch.object(floating.C,'windll',SimpleNamespace(user32=user),create=True):
+            c.hide();self.assertTrue(c.hidden_by_user)
+            user.ShowWindow.assert_called_once_with(10,7)
+            c.check_foreground();self.assertTrue(c.hidden_by_user)
+            user.GetForegroundWindow.return_value=20;user.IsIconic.return_value=True
+            c.check_foreground();self.assertEqual(c.mode,'editor')
+            c.collapse(automatic=True);self.assertEqual(c.mode,'editor')
+        c.orb.hide.assert_called_once()

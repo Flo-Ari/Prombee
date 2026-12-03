@@ -66,3 +66,21 @@ class AssetPreferencesTests(unittest.TestCase):
    self.assertEqual(restored['name'],'图.jpg')
    self.assertEqual(store.import_file(fresh['path'],scope=[fresh['id']])['id'],fresh['id'])
    self.assertEqual(store.references('图',scope=[fresh['id']]),[fresh])
+
+class ClipboardBundleTests(unittest.TestCase):
+ def test_file_only_targets_get_full_prompt_without_touching_persistent_attachments(self):
+  with tempfile.TemporaryDirectory() as folder:
+   store=Attachments(folder)
+   asset=store.add('提示词.txt',io.BytesIO(b'original'),8)
+   before=store.index.read_bytes()
+   text='完整提示词\n\n# 标题\n附件引用：提示词'
+   paths=store.clipboard_paths(text,[asset['id'],asset['id']])
+   self.assertEqual(len(paths),2)
+   prompt=Path(paths[0]);self.assertEqual(prompt.name,'提示词(1).txt')
+   self.assertEqual(prompt.read_text(encoding='utf-8'),text)
+   self.assertEqual(paths[1],asset['path'])
+   self.assertEqual(store.index.read_bytes(),before)
+   other=store.clipboard_paths('下一轮',[asset['id']])
+   self.assertNotEqual(paths[0],other[0]);self.assertEqual(prompt.read_text(encoding='utf-8'),text)
+   self.assertEqual(store.clipboard_paths('无附件',[]),[])
+   store.close();self.assertFalse(prompt.exists());self.assertTrue(Path(asset['path']).exists())

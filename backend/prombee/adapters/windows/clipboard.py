@@ -1,4 +1,4 @@
-"""Windows Unicode text, file-list and PNG clipboard adapter."""
+"""Windows Unicode text and file-list clipboard adapter."""
 import ctypes
 from ctypes import wintypes
 from pathlib import Path
@@ -49,10 +49,6 @@ def clipboard_text(text=None,paths=None):
             import struct
             # DROPFILES header: file list offset, POINT, fNC, fWide.
             put(15,struct.pack('<IiiII',20,0,0,0,1)+('\0'.join(paths)+'\0\0').encode('utf-16-le'))
-            user32.RegisterClipboardFormatW.argtypes=[wintypes.LPCWSTR]
-            user32.RegisterClipboardFormatW.restype=wintypes.UINT
-            for path in paths:
-                if Path(path).suffix.lower()=='.png':put(user32.RegisterClipboardFormatW('PNG'),Path(path).read_bytes());break
     finally:
         user32.CloseClipboard()
 

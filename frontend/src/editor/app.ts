@@ -1,3 +1,5 @@
+import { isMobile } from "./platform";
+import { installCommonPresets, mergeLegacyCommonDraft } from "./common-presets";
 import { editorSession, restoreSession } from "./session";
 import { finishClose } from "./close-workspace";
 import { byId as $ } from "./dom";
@@ -81,12 +83,13 @@ let setId = null,
   noSet = false,
   libraryUI;
 let lastSaveError = "";
+let commonRevision = 0;
 let multi = false,
   selected = new Set<string>();
 let page = "editor",
   previewSource = null;
 const settingsPages = ["shortcuts", "floating", "updates", "other"];
-let lastSettingsPage = "shortcuts";
+let lastSettingsPage = isMobile ? "other" : "shortcuts";
 let previousPage = "editor";
 const pageGroup = (p) => (settingsPages.includes(p) ? "settings" : p);
 function activateTab(target) {
@@ -94,7 +97,7 @@ function activateTab(target) {
 }
 let keyboardInsert = false,
   keyboardLevel = 0,
-  shortcutBindings = { ...DEFAULT_SHORTCUTS };
+  shortcutBindings = isMobile ? {} : { ...DEFAULT_SHORTCUTS };
 let sorting = null;
 const histories = new Map();
 const editorViews = new Map();
@@ -656,11 +659,11 @@ function changed() {
   try {
     localStorage.setItem(
       "prombee-draft",
-      JSON.stringify({ state, revision, setId, fingerprint }),
+      JSON.stringify({ state, revision, commonRevision, setId, fingerprint }),
     );
   } catch {}
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(save, 250);
+  if (!isMobile) saveTimer = setTimeout(save, 250);
 }
 async function save() {
   if (!noSet) {
@@ -675,11 +678,13 @@ async function save() {
   const payload = JSON.stringify({
     state,
     baseRevision: revision,
+    commonRevision,
     setId,
     baseFingerprint: fingerprint,
   });
   try {
     const result = await saveWorkspace(payload);
+    commonRevision = result.commonRevision ?? commonRevision;
     lastSaveError = "";
     revision = result.revision;
     fingerprint = result.fingerprint || fingerprint;
@@ -690,7 +695,7 @@ async function save() {
       else
         localStorage.setItem(
           "prombee-draft",
-          JSON.stringify({ state, revision, setId, fingerprint }),
+          JSON.stringify({ state, revision, commonRevision, setId, fingerprint }),
         );
     } catch {}
   } catch (error) {
@@ -1335,11 +1340,14 @@ $("newDoc").onclick = () => {
   const d = {
     id: uid(),
     name: nextRoundName(state.documents),
+    copied: false,
+    copiedAt: null,
     defaultListType: defaultListType(state.template),
     nodes: nextRoundNodes(
       state.template.nodes,
       latestRound()?.nodes || [],
       otherUI.autoSort(),
+      otherUI.collapseEmptyHeadings(),
     ),
   };
   for (const node of d.nodes)
@@ -1602,7 +1610,7 @@ $("settingsTab").onclick = () => {
   if (lastSettingsPage === "updates") updaterUI.show();
   if (lastSettingsPage === "other") otherUI.show();
 };
-const shortcutsUI = mountShortcuts($("shortcutsPanel"), {
+const shortcutsUI = isMobile ? { ready: Promise.resolve() } : mountShortcuts($("shortcutsPanel"), {
   onChange: (bindings) => {
     shortcutBindings = bindings;
     if ($("insertShortcutHint"))
@@ -1977,6 +1985,7 @@ window.addEventListener("pagehide", () => {
       JSON.stringify({
         state,
         baseRevision: revision,
+        commonRevision,
         setId,
         baseFingerprint: fingerprint,
       }),
@@ -2062,6 +2071,7 @@ function acceptWorkspace(data) {
   state = data.state;
   templateSourceSignature = null;
   revision = data.revision;
+  commonRevision = data.commonRevision ?? 0;
   setId = data.set?.id || null;
   fingerprint = data.fingerprint || null;
   noSet = false;
@@ -2092,6 +2102,7 @@ function acceptWorkspace(data) {
       nodes: [makeNode("heading", 1, "常用"), makeNode()],
     };
   }
+  if (installCommonPresets(state.common)) dirty = true;
   for (const collection of state.documents) {
     if (collection.fromText && otherUI.recognizeMarkdown()) {
       const original = collection.nodes;
@@ -2180,6 +2191,10 @@ $("clearUserData").onclick = async () => {
 };
 try {
   await otherUI.ready;
+  let draft;
+  try {
+    draft = JSON.parse(localStorage.getItem("prombee-draft"));
+  } catch {}
   const r = await fetch("/api/state");
   const data = await r.json();
   if (!r.ok) {
@@ -2199,20 +2214,19 @@ try {
     render();
     $("status").textContent = "请选择或新建词集";
   } else acceptWorkspace(data);
-  let draft;
-  try {
-    draft = JSON.parse(localStorage.getItem("prombee-draft"));
-  } catch {}
   if (
     !noSet &&
     draft?.state &&
     draft.revision === revision &&
-    (draft.setId
-      ? draft.setId === setId
-      : !data.set || data.set.name === "当前词集") &&
+    draft.setId === setId &&
     (!draft.fingerprint || draft.fingerprint === fingerprint)
   ) {
+    const sharedCommon = state.common;
     state = draft.state;
+    if (draft.commonRevision !== commonRevision) {
+      if (draft.commonRevision == null) mergeLegacyCommonDraft(sharedCommon, state.common);
+      state.common = sharedCommon;
+    }
     for (const collection of [
       ...state.documents,
       state.template,
@@ -2260,13 +2274,18 @@ try {
   };
   await libraryUI.refresh();
   await shortcutsUI.ready;
-  updaterUI.start();
+  if (!isMobile) updaterUI.start();
   window.prombeeReady = true;
   window.pywebview?.api?.mascot?.({ action: "editorReady" });
 } catch (err) {
   $("status").textContent = err.message;
 }
 
+if (isMobile) {
+  setInterval(() => { if (state && !closingWorkspace) void save(); }, 10000);
+  window.addEventListener("prombee-background", () => { if (state) void flushWorkspace().catch(error => toast(error.message)); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && state) void save(); });
+}
 let devStamp;
 const devPoll = setInterval(async () => {
   try {
@@ -2293,7 +2312,7 @@ window.addEventListener("prombee-close", async () => {
   try {
     localStorage.setItem(
       "prombee-draft",
-      JSON.stringify({ state, revision, setId, fingerprint }),
+      JSON.stringify({ state, revision, commonRevision, setId, fingerprint }),
     );
   } catch {}
   await finishClose({

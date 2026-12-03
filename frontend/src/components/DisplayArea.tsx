@@ -6,9 +6,10 @@ import { LibrarySurface } from "./LibrarySurface";
 import { EditorSurface } from "./EditorSurface";
 import { PreviewSurface } from "./PreviewSurface";
 import { HistorySurface } from "./HistorySurface";
-export function DisplayArea() {
+export function DisplayArea({ children = null }) {
   return (
     <main>
+      {children}
       <OtherSurface />
       <FloatingSurface />
       <UpdatesSurface />

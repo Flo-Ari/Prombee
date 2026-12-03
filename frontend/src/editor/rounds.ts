@@ -1,6 +1,6 @@
 import { makeNode, plain, populatedHeadings } from "./core";
 // Stable sibling partition: keep whole heading subtrees and their relative order.
-export function nextRoundNodes(template, previous, autoSort = true) {
+export function nextRoundNodes(template, previous, autoSort = false, collapseEmpty = true) {
   function tree(nodes) {
     const root = { children: [], key: "" },
       stack = [{ level: 0, branch: root }],
@@ -39,7 +39,7 @@ export function nextRoundNodes(template, previous, autoSort = true) {
       : branch.children;
     for (const child of children) {
       const heading = makeNode("heading", child.node.level, child.node.html);
-      if (empties.has(child.key)) heading.collapsed = true;
+      if (collapseEmpty && empties.has(child.key)) heading.collapsed = true;
       result.push(heading, makeNode());
       append(child);
     }

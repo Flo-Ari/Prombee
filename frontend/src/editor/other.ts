@@ -9,7 +9,8 @@ export function mountOtherSettings({
       target: null,
       recognizeMarkdown: true,
       pairDelimiters: true,
-      autoSort: true,
+      autoSort: false,
+      collapseEmptyHeadings: true,
       targetAgent: "codex",
       agentSkillFolders: {},
     },
@@ -37,7 +38,8 @@ export function mountOtherSettings({
       target: value.target || null,
       recognizeMarkdown: value.recognizeMarkdown !== false,
       pairDelimiters: value.pairDelimiters !== false,
-      autoSort: value.autoSort !== false,
+      autoSort: value.autoSort === true,
+      collapseEmptyHeadings: value.collapseEmptyHeadings !== false,
       targetAgent: value.targetAgent || "codex",
       agentSkillFolders: value.agentSkillFolders || {},
     };
@@ -48,6 +50,7 @@ export function mountOtherSettings({
     $("recognizeMarkdown").checked = preferences.recognizeMarkdown;
     $("pairDelimiters").checked = preferences.pairDelimiters;
     $("autoSort").checked = preferences.autoSort;
+    $("collapseEmptyHeadings").checked = preferences.collapseEmptyHeadings;
     $("targetAgent").value = preferences.targetAgent;
     $("skillFolderPath").textContent =
       preferences.agentSkillFolders[preferences.targetAgent] || "";
@@ -96,6 +99,7 @@ export function mountOtherSettings({
       $("recognizeMarkdown").checked = preferences.recognizeMarkdown;
       $("pairDelimiters").checked = preferences.pairDelimiters;
       $("autoSort").checked = preferences.autoSort;
+    $("collapseEmptyHeadings").checked = preferences.collapseEmptyHeadings;
       $("targetAgent").value = preferences.targetAgent;
       $("skillFolderPath").textContent =
         preferences.agentSkillFolders[preferences.targetAgent] || "";
@@ -164,6 +168,7 @@ export function mountOtherSettings({
     ["recognizeMarkdown", "markdown"],
     ["pairDelimiters", "pairs"],
     ["autoSort", "autoSort"],
+    ["collapseEmptyHeadings", "collapseEmptyHeadings"],
   ]) {
     $(id).onchange = () => {
       const value = ($(id) as HTMLInputElement).checked;
@@ -239,6 +244,7 @@ export function mountOtherSettings({
     recognizeMarkdown: () => preferences.recognizeMarkdown,
     pairDelimiters: () => preferences.pairDelimiters,
     autoSort: () => preferences.autoSort,
+    collapseEmptyHeadings: () => preferences.collapseEmptyHeadings,
     targetAgent: () => preferences.targetAgent,
     async afterCopy() {
       await ready;

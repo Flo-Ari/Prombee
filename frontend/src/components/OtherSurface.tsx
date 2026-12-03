@@ -41,12 +41,19 @@ export function OtherSurface() {
           <input id="pairDelimiters" type="checkbox" defaultChecked={true} />
           {"成对输入"}
         </label>
+      </section>
+      <section className="other-section">
+        <h3>{"新轮次"}</h3>
+        <label className="setting-switch" title="新建一轮时，收起上一轮没有正文的标题及其子层级；不修改上一轮">
+          <input id="collapseEmptyHeadings" type="checkbox" defaultChecked={true} />
+          {"收起空标题"}
+        </label>
         <label
           className="setting-switch"
           title="新建一轮时，把上一轮无正文的标题及子层级移到父层级末尾；原有内容不删除"
         >
-          <input id="autoSort" type="checkbox" defaultChecked={true} />
-          {"自动排序"}
+          <input id="autoSort" type="checkbox" defaultChecked={false} />
+          {"改变条目顺序"}
         </label>
       </section>
       <section className="other-section">

@@ -74,12 +74,12 @@ class WindowsFloating:
         main=int(self.window.native.Handle.ToInt64())
         if foreground==main:
             self.foreground_lost_at=None
-            self.focus_seen=True;self.hidden_by_user=False
+            self.focus_seen=True
             if self.mode=='orb' and self.background:self.dismiss_background()
         elif (user.IsIconic(main) and self.preferences.orb_enabled
               and not self.hidden_by_user and self.mode=='editor'):
             # Taskbar / system minimization is distinct from changing focus.
-            self.collapse()
+            self.collapse(automatic=True)
         self.was_foreground=foreground==main
 
     def dismiss_background(self):
@@ -170,11 +170,11 @@ class WindowsFloating:
         else:self.window.restore()
         self.window_state(target)
 
-    def collapse(self,background=False):
+    def collapse(self,background=False,automatic=False):
         if not self.preferences.orb_enabled:
             self.window.minimize();return
         with self.lock:
-            if self.mode!='editor' or not self.ready:return
+            if self.mode!='editor' or not self.ready or (automatic and self.hidden_by_user):return
             if not self.orb_rect:
                 x,y,w,h=self.rect(self.window)
                 self.orb_rect=(x+w-ORB_WIDTH+70,y+h-ORB_HEIGHT+50,ORB_WIDTH,ORB_HEIGHT)
@@ -198,6 +198,14 @@ class WindowsFloating:
             self.activate_editor()
 
     def hide(self):
-        if self.mode=='orb':self.orb_rect=self.rect(self.orb);self.preferences.save_position(self.orb_rect)
-        self.hidden_by_user=True;self.background=False
-        self.orb.hide();self.emit('pause');self.window.show();self.window.minimize();self.mode='editor'
+        with self.lock:
+            # Latch before any native calls. Showing then minimizing the editor can
+            # briefly make it foreground; that must never re-enable a hidden orb.
+            self.hidden_by_user=True
+            if self.mode=='orb':
+                self.orb_rect=self.rect(self.orb);self.preferences.save_position(self.orb_rect)
+            self.background=False;self.mode='editor'
+            self.orb.hide();self.emit('pause')
+            user=C.windll.user32
+            user.ShowWindow.argtypes=[W.HWND,C.c_int]
+            user.ShowWindow(int(self.window.native.Handle.ToInt64()),7) # SW_SHOWMINNOACTIVE

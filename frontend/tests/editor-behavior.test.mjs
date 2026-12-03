@@ -293,3 +293,23 @@ test("copy receipt survives text editing undo and is persisted before copy compl
   $("undo").click();
   assert.match($("documents").selectedOptions[0].textContent, /✓/);
 });
+
+test("new rounds never inherit copy receipts, including pending asynchronous copies", async () => {
+  const original = $("documents").value;
+  const oldApi = window.pywebview.api.clipboard;
+  let resolveCopy;
+  window.pywebview.api.clipboard = () => new Promise(resolve => { resolveCopy = resolve; });
+  $("copy").click();
+  $("newDoc").click();
+  const created = $("documents").value;
+  assert.notEqual(created, original);
+  assert.doesNotMatch($("documents").selectedOptions[0].textContent, /✓/);
+  resolveCopy();
+  await tick();
+  await tick();
+  assert.doesNotMatch($("documents").selectedOptions[0].textContent, /✓/);
+  document.dispatchEvent(new window.KeyboardEvent("keydown", {key:"s",ctrlKey:true,bubbles:true}));
+  for (let i=0;i<30 && !saved?.state.documents.find(d => d.id === created);i++) await tick();
+  assert.equal(saved.state.documents.find(d => d.id === created).copied, false);
+  window.pywebview.api.clipboard = oldApi;
+});

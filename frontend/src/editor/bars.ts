@@ -1,3 +1,4 @@
+import { isMobile } from "./platform";
 // app-bar: the shared window header and fixed page sidebar are styled in bars.css.
 export function mountBars() {
   const main = document.querySelector("main"),
@@ -33,7 +34,7 @@ export function mountBars() {
       rail.hidden = toolbars.every((bar) => bar.hidden);
       workspace.classList.toggle("without-rail", rail.hidden);
       for (const bar of toolbars)
-        bar.setAttribute("aria-orientation", "vertical");
+        bar.setAttribute("aria-orientation", isMobile ? "horizontal" : "vertical");
     },
   };
 }

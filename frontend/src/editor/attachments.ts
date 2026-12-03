@@ -1,3 +1,4 @@
+import { isMobile } from "./platform";
 const reference = (a) => {
   const dot = a.name.lastIndexOf(".");
   return dot > 0 && dot < a.name.length - 1 ? a.name.slice(0, dot) : a.name;
@@ -16,7 +17,7 @@ export function mountAttachments({
   const gallery = document.createElement("nav");
   gallery.id = "attachmentGallery";
   gallery.setAttribute("aria-label", "附件画廊");
-  document.body.append(gallery);
+  (isMobile ? document.querySelector("main") : document.body).append(gallery);
   let busy = false,
     collapsed = false;
   let ingesting = Promise.resolve();

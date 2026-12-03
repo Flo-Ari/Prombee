@@ -181,12 +181,10 @@ def main():
             request=json.loads(value.to_string())
             ok=True
             try:
-                paths=server.attachments.paths(request.get('files',[]))
+                paths=server.attachments.clipboard_paths(request['text'],request.get('files',[]))
                 if paths:
                     uris=[Path(path).as_uri() for path in paths]
                     providers=[Gdk.ContentProvider.new_for_bytes('text/plain;charset=utf-8',GLib.Bytes.new(request['text'].encode('utf-8'))),Gdk.ContentProvider.new_for_bytes('text/uri-list',GLib.Bytes.new(('\r\n'.join(uris)+'\r\n').encode())),Gdk.ContentProvider.new_for_bytes('x-special/gnome-copied-files',GLib.Bytes.new(('copy\n'+'\n'.join(uris)).encode()))]
-                    for path in paths:
-                        if Path(path).suffix.lower()=='.png':providers.append(Gdk.ContentProvider.new_for_bytes('image/png',GLib.Bytes.new(Path(path).read_bytes())));break
                     self.clipboard_provider=Gdk.ContentProvider.new_union(providers)
                     Gdk.Display.get_default().get_clipboard().set_content(self.clipboard_provider)
                 else:Gdk.Display.get_default().get_clipboard().set(request['text'])

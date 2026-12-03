@@ -58,6 +58,7 @@ interface Elements {
   recognizeMarkdown: HTMLInputElement;
   pairDelimiters: HTMLInputElement;
   autoSort: HTMLInputElement;
+  collapseEmptyHeadings: HTMLInputElement;
   copyJumpEnabled: HTMLInputElement;
   copyJumpTarget: HTMLSelectElement;
   refreshJumpTargets: HTMLButtonElement;

@@ -1,0 +1,243 @@
+package io.prombee.android
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.speech.RecognizerIntent
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.TextView
+import androidx.core.content.FileProvider
+import com.chaquo.python.Python
+import com.chaquo.python.PyObject
+import com.chaquo.python.android.AndroidPlatform
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+class MainActivity : Activity() {
+    private lateinit var view: WebView
+    private var host: PyObject? = null
+    private val worker = Executors.newCachedThreadPool()
+    private val hooks = NativeHooks()
+    @Volatile private var picker: PickRequest? = null
+    private val exports = mutableMapOf<String, Uri>()
+    private data class PickRequest(val kind: String, val initial: String, val latch: CountDownLatch = CountDownLatch(1), var path: String = "")
+    private var origin = ""
+    private var speechRequest: String? = null
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        view = WebView(this)
+        view.settings.javaScriptEnabled = true
+        view.settings.domStorageEnabled = true
+        view.settings.allowFileAccess = false
+        view.settings.allowContentAccess = false
+        view.settings.setSupportZoom(false)
+        view.addJavascriptInterface(Bridge(), "PrombeeAndroid")
+        view.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url
+                if (url.toString().startsWith("$origin/") && url.path?.startsWith("/api/") != true) return false
+                if (request.isForMainFrame && request.hasGesture() && url.scheme in listOf("https", "http")) {
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
+                }
+                return true
+            }
+        }
+        setContentView(TextView(this).apply { text = "Prombee…"; textSize = 22f; setPadding(32,64,32,32) })
+        worker.execute {
+            try {
+                if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
+                val root = File(filesDir, "runtime")
+                copyAssets("frontend/dist", File(root, "frontend/dist"))
+                copyAssets("backend/prombee/resources", File(root, "backend/prombee/resources"))
+                host = Python.getInstance().getModule("prombee.adapters.android.host")
+                    .callAttr("start", root.path, File(filesDir,"data").path, hooks)
+                if (isFinishing || isDestroyed) { host?.callAttr("close"); return@execute }
+                val url = host!!.callAttr("url").toString()
+                origin = url.substringBefore("/?")
+                runOnUiThread {
+                    setContentView(view)
+                    // Respect status/navigation bars and the soft keyboard.
+                    view.setOnApplyWindowInsetsListener { v, insets ->
+                        if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.ime())
+                            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                        }
+                        insets
+                    }
+                    view.loadUrl(url + "&lang=" + if (Locale.getDefault().language == "zh") "zh" else "en")
+                }
+            } catch (error: Exception) {
+                runOnUiThread { AlertDialog.Builder(this).setTitle("Prombee").setMessage(error.message).setPositiveButton(android.R.string.ok,null).show() }
+            }
+        }
+    }
+
+    private fun copyAssets(source: String, target: File) {
+        val children = assets.list(source) ?: emptyArray()
+        if (children.isEmpty()) {
+            target.parentFile?.mkdirs()
+            assets.open(source).use { input -> target.outputStream().use { input.copyTo(it) } }
+        } else {
+            target.mkdirs()
+            for (name in children) copyAssets("$source/$name", File(target,name))
+        }
+    }
+
+    inner class Bridge {
+        @JavascriptInterface fun copy(text: String, ids: String, requestId: String) {
+            worker.execute {
+                val error = runCatching { host!!.callAttr("copy",text,ids) }.exceptionOrNull()?.message
+                val detail = JSONObject().put("id",requestId).put("ok",error == null).put("error",error ?: "")
+                runOnUiThread { view.evaluateJavascript("window.dispatchEvent(new CustomEvent('prombee-android-copy',{detail:$detail}))",null) }
+            }
+        }
+        @JavascriptInterface fun speech(requestId: String) { runOnUiThread {
+            if (speechRequest != null) { speechResult(requestId,"","service-not-allowed"); return@runOnUiThread }
+            speechRequest = requestId
+            try {
+                startActivityForResult(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag()), 502)
+            } catch (_: Exception) { speechRequest = null; speechResult(requestId,"","service-not-allowed") }
+        } }
+        @JavascriptInterface fun stopSpeech() { runOnUiThread {
+            val id=speechRequest ?: return@runOnUiThread
+            speechRequest=null
+            runCatching { finishActivity(502) }
+            speechResult(id,"","aborted")
+        } }
+        @JavascriptInterface fun closeFinished() { runOnUiThread { finish() } }
+    }
+
+    // Called only by the embedded, authenticated Python API, never by arbitrary JS.
+    inner class NativeHooks {
+        fun pick(kind: String, initial: String): String {
+            synchronized(this) {
+                if (picker != null) throw IllegalStateException("文件选择器已打开")
+                val pending = PickRequest(kind, initial)
+                picker = pending
+                runOnUiThread {
+                    val saving = kind == "save" || kind == "saveAttachment"
+                    val intent = Intent(if (saving) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType(if (kind == "attachment" || kind == "saveAttachment") "*/*" else "text/plain")
+                    if (saving) intent.putExtra(Intent.EXTRA_TITLE, File(initial).name.ifBlank { "提示词.txt" })
+                    try { startActivityForResult(intent, 501) }
+                    catch (_: Exception) { picker = null; pending.latch.countDown() }
+                }
+                if (!pending.latch.await(5,TimeUnit.MINUTES)) { picker = null; return "" }
+                return pending.path
+            }
+        }
+        fun flushExports() {
+            synchronized(exports) {
+                for ((path, uri) in exports.toMap()) {
+                    val file = File(path)
+                    if (!file.isFile) continue
+                    contentResolver.openOutputStream(uri,"wt").use { output ->
+                        requireNotNull(output) { "无法写入所选文件" }
+                        file.inputStream().use { it.copyTo(output) }
+                    }
+                    exports.remove(path)
+                }
+            }
+        }
+        fun copy(text: String, paths: String) {
+            val list = JSONArray(paths)
+            val folder = File(cacheDir,"share/${UUID.randomUUID()}").apply { mkdirs() }
+            val uris = (0 until list.length()).map { i ->
+                val source = File(list.getString(i)); val dest = File(folder,source.name)
+                source.copyTo(dest)
+                FileProvider.getUriForFile(this@MainActivity,"$packageName.files",dest)
+            }
+            val latch=CountDownLatch(1)
+            var failure: Exception? = null
+            runOnUiThread {
+                try {
+                    val clip = if (uris.isEmpty()) ClipData.newPlainText("Prombee",text) else {
+                        ClipData("Prombee",arrayOf("text/plain","text/uri-list"),ClipData.Item(text,null,uris.first())).apply {
+                            uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+                        }
+                    }
+                    (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
+                } catch (error: Exception) { failure = error } finally { latch.countDown() }
+            }
+            check(latch.await(5,TimeUnit.SECONDS)) { "剪贴板写入超时" }
+            failure?.let { throw it }
+        }
+    }
+
+    private fun speechResult(id: String, text: String, error: String) {
+        val detail=JSONObject().put("id",id).put("text",text).put("error",error)
+        view.evaluateJavascript("window.dispatchEvent(new CustomEvent('prombee-android-speech',{detail:$detail}))",null)
+    }
+
+    @Deprecated("Android activity result compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode,resultCode,data)
+        if (requestCode == 502) {
+            val id=speechRequest ?: return
+            speechRequest=null
+            val text=data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: ""
+            speechResult(id,text,if (resultCode == RESULT_OK && text.isNotEmpty()) "" else "aborted")
+            return
+        }
+        if (requestCode != 501) return
+        val pending=picker ?: return
+        worker.execute {
+            try {
+                val uri = data?.data
+                if (resultCode == RESULT_OK && uri != null) {
+                    var name = "附件"
+                    contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use { if(it.moveToFirst()) name=it.getString(0) }
+                    val folder=File(filesDir,"data/imports/${UUID.randomUUID()}").apply { mkdirs() }
+                    val target=File(folder,File(name).name)
+                    if (pending.kind == "save" || pending.kind == "saveAttachment") {
+                        synchronized(exports) { exports[target.path]=uri }
+                    } else contentResolver.openInputStream(uri).use { input ->
+                        requireNotNull(input)
+                        target.outputStream().use { output ->
+                            val buffer=ByteArray(65536);var total=0L
+                            while(true) { val n=input.read(buffer);if(n<0)break;total+=n;require(total<=64L*1024*1024){"附件不可超过 64 MB"};output.write(buffer,0,n) }
+                        }
+                    }
+                    pending.path=target.path
+                }
+            } catch (error: Exception) {
+                runOnUiThread { android.widget.Toast.makeText(this,error.message,android.widget.Toast.LENGTH_LONG).show() }
+            } finally { picker=null;pending.latch.countDown() }
+        }
+    }
+
+    override fun onPause() {
+        if (::view.isInitialized) view.evaluateJavascript("window.dispatchEvent(new Event('prombee-background'))",null)
+        super.onPause()
+    }
+    @Deprecated("Back compatibility")
+    override fun onBackPressed() {
+        if (host == null) { finish(); return }
+        view.evaluateJavascript("window.dispatchEvent(new Event('prombee-close'))",null)
+        view.postDelayed({ if (!isFinishing) finish() }, 6000)
+    }
+    override fun onDestroy() {
+        picker?.latch?.countDown()
+        view.removeJavascriptInterface("PrombeeAndroid");view.destroy()
+        worker.execute { host?.callAttr("close");worker.shutdown() }
+        super.onDestroy()
+    }
+}

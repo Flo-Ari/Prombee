@@ -1,3 +1,4 @@
+import { isMobile } from "./platform";
 import { byId as $ } from "./dom";
 import { bindHoldDrag } from "./reorder";
 
@@ -137,6 +138,11 @@ export function createLibraryUI({
       document.querySelector(".library-popover")?.remove();
   });
   function paint() {
+    if (isMobile && registry.temporaryDirectory) {
+      location = registry.temporaryDirectory;
+      $("chosenLocation").textContent = "应用内 data 文件夹";
+      $("libraryCreate").disabled = false;
+    }
     if (registry.temporaryDirectory)
       $("createTemporarySet").title =
         "新建临时词集，无需选择位置。保存到：" + registry.temporaryDirectory;
@@ -335,9 +341,11 @@ export function createLibraryUI({
       },
       true,
     );
-    location = "";
-    $("libraryCreate").disabled = true;
-    $("chosenLocation").textContent = "尚未选择保存位置";
+    if (!isMobile) {
+      location = "";
+      $("libraryCreate").disabled = true;
+      $("chosenLocation").textContent = "尚未选择保存位置";
+    }
   });
   const createTemporary = () =>
     act({ action: "createTemporarySet", groupId: groupFilter }, true);

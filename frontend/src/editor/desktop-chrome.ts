@@ -72,9 +72,8 @@ chrome.addEventListener("mousedown", (event) => {
     event.stopPropagation();
     return;
   }
-  // WebView2's host drag selector tracks the whole gesture, including mouse-up.
-  // GTK uses the native device/time captured before this asynchronous bridge.
-  if (platform === "gtk") post("windowDrag");
+  // Both hosts use the OS move loop (including Windows Snap Assist).
+  if (native) post("windowDrag");
 });
 chrome.addEventListener("dblclick", (event) => {
   if ((event as MouseEvent).button === 0 && !interactive(event.target))

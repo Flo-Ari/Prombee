@@ -1,3 +1,4 @@
+import { isMobile } from "../editor/platform";
 import { WindowHeader } from "./WindowHeader";
 import { EditorToolbar } from "./EditorToolbar";
 import { PreviewToolbar } from "./PreviewToolbar";
@@ -8,6 +9,17 @@ import { StatusFooter } from "./StatusFooter";
 import { HeadingMenu } from "./HeadingMenu";
 import { Toast } from "./Toast";
 export function AppShell() {
+  if (isMobile) return <>
+    <div className="workspace mobile-workspace">
+      <DisplayArea>
+        <WindowHeader />
+        <aside className="tool-rail app-bar" aria-label="页面工具栏">
+          <EditorToolbar /><PreviewToolbar /><HistoryToolbar /><SettingsToolbar />
+        </aside>
+      </DisplayArea>
+    </div>
+    <StatusFooter /><HeadingMenu /><Toast />
+  </>;
   return (
     <>
       <WindowHeader />
