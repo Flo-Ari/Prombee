@@ -1,0 +1,59 @@
+name: Android mobile
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Build mobile APK
+        run: |
+          npm --prefix frontend ci
+          python build_tools/android/build.py
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify editor starts on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb install dist/Prombee-*-Android-*-Debug.apk
+            adb shell am start -W -n io.prombee.android/.MainActivity
+            sleep 20
+            adb shell uiautomator dump /sdcard/prombee.xml
+            adb pull /sdcard/prombee.xml dist/android-screen.xml
+            python -c "from pathlib import Path; s=Path('dist/android-screen.xml').read_text(); assert '临时词集' in s, s"
+            adb logcat -d > dist/android-logcat.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Prombee-Android-validation
+          path: |
+            dist/*.apk
+            dist/android-*.xml
+            dist/android-*.txt
