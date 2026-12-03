@@ -54,7 +54,7 @@ jobs:
           if (-not $process.WaitForExit(300000)) { $process.Kill(); throw 'Packaged Windows smoke test timed out.' }
           if ($process.ExitCode -ne 0) { if (Test-Path $report) { Get-Content $report }; throw "Smoke test exited $($process.ExitCode)." }
           $result = Get-Content $report -Raw | ConvertFrom-Json
-          if (-not ($result.ok -and $result.runtimePrepared -and $result.clipboard -and $result.closeSave -and $result.floatingRoundTrip -and $result.headerDrag -and $result.startupEditorOnly)) { throw 'Smoke report is incomplete.' }
+          if (-not ($result.ok -and $result.runtimePrepared -and $result.clipboard -and $result.closeSave -and $result.floatingRoundTrip -and $result.headerDrag -and $result.resizeBorders -and $result.startupEditorOnly)) { throw 'Smoke report is incomplete.' }
           Get-Content $report
       - name: Build Windows installer
         shell: pwsh
@@ -76,7 +76,7 @@ jobs:
           if (-not $process.WaitForExit(180000)) { $process.Kill(); throw 'Installed application timed out.' }
           if ($process.ExitCode -ne 0) { if (Test-Path $report) { Get-Content $report }; throw 'Installed application failed.' }
           $result = Get-Content $report -Raw | ConvertFrom-Json
-          if (-not ($result.headerDrag -and $result.startupEditorOnly -and $result.closeSave)) { throw 'Native drag/startup/save checks failed.' }
+          if (-not ($result.headerDrag -and $result.resizeBorders -and $result.startupEditorOnly -and $result.closeSave)) { throw 'Native drag/startup/save checks failed.' }
           if ($result.dataDir -ne (Join-Path $install 'data')) { throw 'Data was saved outside the application folder.' }
           Get-Content $report
           $uninstall = Start-Process (Join-Path $install 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru

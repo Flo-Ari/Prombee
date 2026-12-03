@@ -57,11 +57,11 @@
 
 | 你的系统                                        | 下载文件                           | 打开方式                           |
 | ----------------------------------------------- | ---------------------------------- | ---------------------------------- |
-| Windows 10 22H2 / Windows 11，64 位 Intel / AMD | `Prombee-0.9.24-Windows-x64-Setup.exe` | 安装版：选择安装位置并创建快捷方式 |
-| Windows 便携版，同上系统 | `Prombee-0.9.24-Windows-x64-Portable.exe` | 直接运行，数据放在程序旁 `data` |
-| Red Hat 系 RPM 发行版（需满足下方依赖） | `Prombee-0.9.24-Linux-RedHat-noarch.rpm` | 使用下方 dnf 指令安装              |
-| Ubuntu 24.04 / 带 WebKitGTK 6 的 Debian         | `Prombee-0.9.24-Linux-Debian-all.deb`           | 使用下方 apt 指令安装              |
-| Linux x86_64 单文件版                           | `Prombee-0.9.24-Linux-x86_64-Portable`（没有扩展名）     | 允许执行后运行，仍需系统图形运行库 |
+| Windows 10 22H2 / Windows 11，64 位 Intel / AMD | `Prombee-0.9.25-Windows-x64-Setup.exe` | 安装版：选择安装位置并创建快捷方式 |
+| Windows 便携版，同上系统 | `Prombee-0.9.25-Windows-x64-Portable.exe` | 直接运行，数据放在程序旁 `data` |
+| Red Hat 系 RPM 发行版（需满足下方依赖） | `Prombee-0.9.25-Linux-RedHat-noarch.rpm` | 使用下方 dnf 指令安装              |
+| Ubuntu 24.04 / 带 WebKitGTK 6 的 Debian         | `Prombee-0.9.25-Linux-Debian-all.deb`           | 使用下方 apt 指令安装              |
+| Linux x86_64 单文件版                           | `Prombee-0.9.25-Linux-x86_64-Portable`（没有扩展名）     | 允许执行后运行，仍需系统图形运行库 |
 
 `all` / `noarch` 表示安装包内是 Python 和界面资源，图形运行库由系统提供；`x64` / `x86_64` 表示 64 位 Intel / AMD。`Setup` 为安装版，`Portable` 为直接运行版。
 
@@ -80,7 +80,7 @@ Windows 版已包含 Python、程序资源和微软官方 WebView2 离线安装�
 下载 `.deb` 文件后安装：
 
 ```bash
-sudo apt install ./Prombee-0.9.24-Linux-Debian-all.deb
+sudo apt install ./Prombee-0.9.25-Linux-Debian-all.deb
 ```
 
 安装后，从应用菜单打开“提示蜂”。
@@ -90,14 +90,14 @@ sudo apt install ./Prombee-0.9.24-Linux-Debian-all.deb
 下载 `.rpm` 文件，在其所在文件夹打开终端，安装一次：
 
 ```bash
-sudo dnf install ./Prombee-0.9.24-Linux-RedHat-noarch.rpm
+sudo dnf install ./Prombee-0.9.25-Linux-RedHat-noarch.rpm
 ```
 
 之后按 Super 键搜索 **提示蜂** 打开，也可在终端输入 `prombee`。统一 RPM 包由系统仓库解析依赖，不绑定 Fedora 的发行版后缀。需要 Python 3.10+、FastAPI、Uvicorn、GTK 4、WebKitGTK 6 和 XWayland。已在 Fedora 44 验证；其他 Red Hat 系系统需先确认其仓库提供这些依赖。RHEL 10 已移除 WebKitGTK，当前不能仅使用其官方仓库直接安装本程序，不能将 RPM 格式等同于支持所有系统版本。见 [Red Hat 官方说明](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/pdf/10.0_release_notes/index)。
 
-如果使用 Linux 单文件版，请先在“属性 → 权限”中允许执行，或在文件所在目录运行 `chmod u+x ./Prombee-0.9.24-Linux-x86_64-Portable`，再运行 `./Prombee-0.9.24-Linux-x86_64-Portable`。`.exe` 适用于 Windows，`.deb` 适用于 Debian / Ubuntu。
+如果使用 Linux 单文件版，请先在“属性 → 权限”中允许执行，或在文件所在目录运行 `chmod u+x ./Prombee-0.9.25-Linux-x86_64-Portable`，再运行 `./Prombee-0.9.25-Linux-x86_64-Portable`。`.exe` 适用于 Windows，`.deb` 适用于 Debian / Ubuntu。
 
-打不开时请在终端运行 `prombee`（安装版）或 `./Prombee-0.9.24-Linux-x86_64-Portable`（单文件版）查看报错。Linux 单文件版仍依赖系统图形运行库；不同发行版应选择对应安装包。
+打不开时请在终端运行 `prombee`（安装版）或 `./Prombee-0.9.25-Linux-x86_64-Portable`（单文件版）查看报错。Linux 单文件版仍依赖系统图形运行库；不同发行版应选择对应安装包。
 
 ### 提示词保存位置
 

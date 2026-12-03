@@ -1,14 +1,14 @@
-# 0.9.24 更新指南
+# 0.9.25 更新指南
 
-在 GitHub 下载 0.9.24 中适合系统的文件，或使用“设置 → 更新”。安装前保存内容并退出旧进程，安装完成后重新打开。以下本地指令适用于项目输出目录，也可将路径替换为下载文件所在位置。
+在 GitHub 下载 0.9.25 中适合系统的文件，或使用“设置 → 更新”。安装前保存内容并退出旧进程，安装完成后重新打开。以下本地指令适用于项目输出目录，也可将路径替换为下载文件所在位置。
 
 ## Fedora / Red Hat 系列
 
 在终端运行：
 
 ```bash
-cd /home/casm/Projects/Prombee/dist/local-0.9.24
-sudo dnf install ./Prombee-0.9.24-Linux-RedHat-noarch.rpm
+cd /home/casm/Projects/Prombee/dist/local-0.9.25
+sudo dnf install ./Prombee-0.9.25-Linux-RedHat-noarch.rpm
 ```
 
 确认安装后，从应用菜单打开“提示蜂”。输入管理员密码属于本次主动安装操作。
@@ -16,23 +16,23 @@ sudo dnf install ./Prombee-0.9.24-Linux-RedHat-noarch.rpm
 ## Debian / Ubuntu 系列
 
 ```bash
-cd /home/casm/Projects/Prombee/dist/local-0.9.24
-sudo apt install ./Prombee-0.9.24-Linux-Debian-all.deb
+cd /home/casm/Projects/Prombee/dist/local-0.9.25
+sudo apt install ./Prombee-0.9.25-Linux-Debian-all.deb
 ```
 
 ## Linux 便携版
 
 ```bash
-cd /home/casm/Projects/Prombee/dist/local-0.9.24
-chmod +x ./Prombee-0.9.24-Linux-x86_64-Portable
-./Prombee-0.9.24-Linux-x86_64-Portable
+cd /home/casm/Projects/Prombee/dist/local-0.9.25
+chmod +x ./Prombee-0.9.25-Linux-x86_64-Portable
+./Prombee-0.9.25-Linux-x86_64-Portable
 ```
 
 便携版需要系统具有相应的 GTK、WebKitGTK 运行库；优先使用对应系统的安装包，由包管理器处理依赖。
 
 ## Windows
 
-下载 `Prombee-0.9.24-Windows-x64-Setup.exe`，运行并选择原安装位置即可更新。便携版下载 `Prombee-0.9.24-Windows-x64-Portable.exe`，退出旧进程后替换原文件。
+下载 `Prombee-0.9.25-Windows-x64-Setup.exe`，运行并选择原安装位置即可更新。便携版下载 `Prombee-0.9.25-Windows-x64-Portable.exe`，退出旧进程后替换原文件。
 
 ## 保留原有内容
 
