@@ -50,8 +50,8 @@ jobs:
             sleep 20
             adb shell uiautomator dump /sdcard/prombee.xml
             adb pull /sdcard/prombee.xml dist/android-screen.xml
-            python -c "from pathlib import Path; s=Path('dist/android-screen.xml').read_text(); assert '临时词集' in s, s"
             adb logcat -d > dist/android-logcat.txt
+            python -c "from pathlib import Path; s=Path('dist/android-screen.xml').read_text(); assert '临时词集' in s, s"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

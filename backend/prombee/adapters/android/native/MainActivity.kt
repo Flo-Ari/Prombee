@@ -13,6 +13,9 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.webkit.ConsoleMessage
+import android.util.Log
 import android.widget.TextView
 import androidx.core.content.FileProvider
 import com.chaquo.python.Python
@@ -47,7 +50,17 @@ class MainActivity : Activity() {
         view.settings.allowContentAccess = false
         view.settings.setSupportZoom(false)
         view.addJavascriptInterface(Bridge(), "PrombeeAndroid")
+        val debugging = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+        if (debugging) view.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                Log.i("PrombeeWeb", "${message.sourceId()}:${message.lineNumber()} ${message.message()}")
+                return true
+            }
+        }
         view.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(v: WebView, url: String) {
+                if (debugging) v.postDelayed({ v.evaluateJavascript("JSON.stringify({ready:!!window.prombeeReady,status:document.getElementById('status')?.textContent,body:document.body.innerText.slice(0,300),resources:performance.getEntriesByType('resource').map(r=>r.name)})") { Log.i("PrombeeWeb",it) } },5000)
+            }
             override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
                 if (url.toString().startsWith("$origin/") && url.path?.startsWith("/api/") != true) return false
