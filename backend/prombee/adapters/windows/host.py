@@ -134,7 +134,7 @@ def main():
             assert state['title'] == app_name(), state
             # Exercise a real held mouse gesture over the header, not a synthetic JS move.
             region=json.loads(window.run_js("JSON.stringify(document.querySelector('.drag-space').getBoundingClientRect().toJSON())"))
-            user=ctypes.windll.user32
+            user=ctypes.WinDLL('user32', use_last_error=True)
             hwnd=int(window.native.Handle.ToInt64())
             user.GetWindowRect.argtypes=[wintypes.HWND,ctypes.POINTER(wintypes.RECT)]
             before=wintypes.RECT();user.GetWindowRect(hwnd,ctypes.byref(before))

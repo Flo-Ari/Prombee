@@ -31,7 +31,10 @@ class NativeFrame:
 
     def _install(self):
         if self.callback is not None: return
-        user, controls = C.windll.user32, C.windll.comctl32
+        # Keep signatures private: pywebview passes None for ignored integer
+        # SetWindowPos arguments, which strict signatures on windll would break.
+        user = C.WinDLL('user32', use_last_error=True)
+        controls = C.WinDLL('comctl32', use_last_error=True)
         hwnd = int(self.window.native.Handle.ToInt64())
         proc_type = C.WINFUNCTYPE(C.c_ssize_t, W.HWND, W.UINT, W.WPARAM, W.LPARAM, C.c_size_t, C.c_size_t)
         controls.SetWindowSubclass.argtypes = [W.HWND, proc_type, C.c_size_t, C.c_size_t]
