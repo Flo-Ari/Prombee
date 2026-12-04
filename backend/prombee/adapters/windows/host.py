@@ -139,8 +139,13 @@ def main():
             user.GetWindowRect.argtypes=[wintypes.HWND,ctypes.POINTER(wintypes.RECT)]
             before=wintypes.RECT();user.GetWindowRect(hwnd,ctypes.byref(before))
             scale=float(window.native._scale)
-            px=before.left+round((region['x']+region['width']/2)*scale)
-            py=before.top+round((region['y']+region['height']/2)*scale)
+            origin=wintypes.POINT(0,0)
+            user.ClientToScreen.argtypes=[wintypes.HWND,ctypes.POINTER(wintypes.POINT)]
+            user.ClientToScreen(hwnd,ctypes.byref(origin))
+            px=origin.x+round((region['x']+region['width']/2)*scale)
+            py=origin.y+round((region['y']+region['height']/2)*scale)
+            result['dragRegion']=region
+            result['dragOrigin']=[px,py]
             user.SetCursorPos(px,py);time.sleep(.1)
             user.mouse_event(2,0,0,0,0);time.sleep(.15)
             for step in range(1,9):user.SetCursorPos(px+step*6,py+step*3);time.sleep(.06)

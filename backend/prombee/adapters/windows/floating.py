@@ -99,11 +99,20 @@ class WindowsFloating:
             self.activate_editor()
         elif action=='collapse':self.collapse()
         elif action=='windowDrag':
-            user=C.windll.user32
-            user.SendMessageW.argtypes=[W.HWND,W.UINT,W.WPARAM,W.LPARAM]
-            user.SendMessageW.restype=C.c_ssize_t
-            user.ReleaseCapture()
-            user.SendMessageW(int(self.window.native.Handle.ToInt64()),0xA1,2,0) # WM_NCLBUTTONDOWN / HTCAPTION
+            # WebView owns capture on the UI thread; releasing it on the bridge
+            # worker leaves the child control holding the mouse and prevents moves.
+            from System import Action
+            def begin_drag():
+                user=C.windll.user32
+                if not user.GetAsyncKeyState(1) & 0x8000: return
+                user.SendMessageW.argtypes=[W.HWND,W.UINT,W.WPARAM,W.LPARAM]
+                user.SendMessageW.restype=C.c_ssize_t
+                point=W.POINT()
+                user.GetCursorPos(C.byref(point))
+                user.ReleaseCapture()
+                position=((point.y & 0xffff)<<16)|(point.x & 0xffff)
+                user.SendMessageW(int(self.window.native.Handle.ToInt64()),0xA1,2,position)
+            self.window.native.BeginInvoke(Action(begin_drag))
         elif action=='menu':self.input_region(True)
         elif action=='menuClose':self.input_region(False)
         elif action=='hitRegion':
