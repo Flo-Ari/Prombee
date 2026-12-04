@@ -29,6 +29,6 @@ python build_tools/android/build.py
 python build_tools/android/build.py --release
 ```
 
-签名材料不提交到仓库。构建只在本地执行，不触发 GitHub 发布。
+签名材料不提交到仓库。`build_tools/android/build.py` 只执行本地构建；GitHub 的 Android 工作流由维护者手动启动，先验证调试版在模拟器中启动，再用仓库 Secrets 内的固定密钥生成签名安装包。发布工作流检查同一提交上的构建结果，再上传签名 APK 和校验清单。
 
 浏览器中可在开发服务地址后增加 `?mobile=1` 预览手机布局；它不能代替 Android 真机上的文件选择、系统剪贴板、输入法及生命周期验证。

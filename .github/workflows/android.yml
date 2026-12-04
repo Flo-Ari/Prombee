@@ -51,7 +51,24 @@ jobs:
             adb shell uiautomator dump /sdcard/prombee.xml
             adb pull /sdcard/prombee.xml dist/android-screen.xml
             adb logcat -d > dist/android-logcat.txt
-            python -c "from pathlib import Path; s=Path('dist/android-screen.xml').read_text(); assert '临时词集' in s, s"
+            adb exec-out screencap -p > dist/android-screen.png
+            python -c "from pathlib import Path; import json; lines=Path('dist/android-logcat.txt').read_text().splitlines(); states=[json.loads(json.loads(l.split('I PrombeeWeb: ',1)[1])) for l in lines if 'I PrombeeWeb: ' in l and 'ready' in l]; assert any(s.get('ready') and '临时词集' in s.get('body','') for s in states), states"
+      - name: Build signed installable APK
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.PROMBEE_ANDROID_KEYSTORE_B64 }}
+          PROMBEE_ANDROID_STORE_PASSWORD: ${{ secrets.PROMBEE_ANDROID_STORE_PASSWORD }}
+          PROMBEE_ANDROID_KEY_ALIAS: prombee
+          PROMBEE_ANDROID_KEY_PASSWORD: ${{ secrets.PROMBEE_ANDROID_KEY_PASSWORD }}
+        run: |
+          export PROMBEE_ANDROID_KEYSTORE="$RUNNER_TEMP/prombee-release.jks"
+          python -c "import os,base64; from pathlib import Path; Path(os.environ['PROMBEE_ANDROID_KEYSTORE']).write_bytes(base64.b64decode(os.environ['ANDROID_KEYSTORE_B64']))"
+          python build_tools/android/build.py --release
+          rm "$PROMBEE_ANDROID_KEYSTORE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Prombee-Android-release
+          path: dist/*-Release.apk
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -60,3 +77,4 @@ jobs:
             dist/*.apk
             dist/android-*.xml
             dist/android-*.txt
+            dist/android-*.png
