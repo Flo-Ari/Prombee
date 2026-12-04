@@ -17,7 +17,11 @@ import android.webkit.WebChromeClient
 import android.webkit.ConsoleMessage
 import android.util.Log
 import android.widget.TextView
+import android.widget.FrameLayout
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.chaquo.python.Python
 import com.chaquo.python.PyObject
 import com.chaquo.python.android.AndroidPlatform
@@ -83,15 +87,18 @@ class MainActivity : Activity() {
                 val url = host!!.callAttr("url").toString()
                 origin = url.substringBefore("/?")
                 runOnUiThread {
-                    setContentView(view)
-                    // Respect status/navigation bars and the soft keyboard.
-                    view.setOnApplyWindowInsetsListener { v, insets ->
-                        if (android.os.Build.VERSION.SDK_INT >= 30) {
-                            val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.ime())
-                            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                        }
+                    // WebView padding does not resize its HTML viewport. Inset a
+                    // native parent so fixed headers/footers also remain visible.
+                    WindowCompat.setDecorFitsSystemWindows(window, false)
+                    val container = FrameLayout(this@MainActivity)
+                    container.addView(view, FrameLayout.LayoutParams(-1, -1))
+                    ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
+                        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+                        v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
                         insets
                     }
+                    setContentView(container)
+                    ViewCompat.requestApplyInsets(container)
                     view.loadUrl(url + "&lang=" + if (Locale.getDefault().language == "zh") "zh" else "en")
                 }
             } catch (error: Exception) {
