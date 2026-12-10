@@ -31,24 +31,17 @@ class LinuxUninstallTests(unittest.TestCase):
         path.chmod(0o755)
         return path
 
-    def test_portable_confirmed_removal_preserves_all_user_files(self):
-        programs = [self.program(name) for name in ['Prombee', 'Prombee-0.9.19', 'Prombee-0.9.21-Linux-x86_64-Portable']]
-        unrelated = self.program('Prombee-0.9.21-Windows-x64-Setup.exe')
-        result = subprocess.run(['/bin/sh', str(self.script), '--portable'], input='y\n', text=True, capture_output=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(all(not p.exists() for p in programs))
-        self.assertTrue(unrelated.exists())
-        self.assertEqual((self.data / 'prompts.txt').read_text(encoding='utf-8'), '保留提示词')
-
-    def test_cancel_and_missing_program_do_not_remove_anything(self):
+    def test_cancel_does_not_call_package_manager_or_remove_files(self):
         program = self.program('Prombee')
-        result = subprocess.run(['/bin/sh', str(self.script), '--portable'], input='n\n', text=True, capture_output=True)
-        self.assertEqual(result.returncode, 0)
-        self.assertTrue(program.exists())
-        program.unlink()
-        result = subprocess.run(['/bin/sh', str(self.script), '--portable'], input='y\n', text=True, capture_output=True)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertTrue(self.data.is_dir())
+        commands = self.folder / 'commands'; commands.mkdir()
+        log = self.folder / 'called'
+        manager = commands / 'apt-get'
+        manager.write_text('#!/bin/sh\ntouch "'+str(log)+'"\n');manager.chmod(0o755)
+        result = subprocess.run(['/bin/sh',str(self.script),'--deb'],input='n\n',text=True,capture_output=True,
+                                env={**os.environ,'PATH':str(commands)+os.pathsep+os.environ['PATH']})
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertFalse(log.exists());self.assertTrue(program.exists())
+        self.assertTrue((self.data/'prompts.txt').exists())
 
     def test_rpm_and_deb_only_request_native_authorized_package_removal(self):
         commands = self.folder / 'commands'

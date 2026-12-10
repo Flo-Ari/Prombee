@@ -1,0 +1,51 @@
+name: Apple local-equivalent validation
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build (no publishing)
+        type: choice
+        options: [macOS, iOS-simulator]
+        required: true
+      runner:
+        description: GitHub macOS runner label; the output name uses its actual CPU architecture
+        default: macos-latest
+        required: true
+permissions:
+  contents: read
+jobs:
+  apple:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend test
+      - name: Build macOS application and unsigned validation DMG
+        if: inputs.platform == 'macOS'
+        run: |
+          python -m pip install -r backend/requirements/macos-build.txt
+          python build_tools/macos/build.py
+      - name: Build iOS simulator application (not an installable IPA)
+        if: inputs.platform == 'iOS-simulator'
+        run: |
+          python -m pip install -r backend/requirements/ios-build.txt
+          python build_tools/ios/build.py --device auto
+      - uses: actions/upload-artifact@v4
+        if: inputs.platform == 'macOS'
+        with:
+          name: Prombee-macOS-validation-DMG
+          path: dist/Prombee-*-macOS-*-Installer.dmg
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: inputs.platform == 'iOS-simulator'
+        with:
+          name: Prombee-iOS-simulator-validation-not-an-installer
+          path: .cache/prombee/ios-project/build/prombee_mobile/ios/xcode/build/
+          if-no-files-found: error

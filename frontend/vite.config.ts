@@ -6,12 +6,12 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: "127.0.0.1",
-    port: 5173,
+    port: Number(process.env.PROMBEE_UI_PORT || 5173),
     strictPort: true,
     // The editing controller reloads only after pending saves finish. Avoid React
     // Fast Refresh reconciling contenteditable selections or native DOM adapters.
     hmr: false,
-    proxy: { "/api": { target: "http://127.0.0.1:8765", changeOrigin: false } },
+    proxy: { "/api": { target: `http://127.0.0.1:${process.env.PROMBEE_API_PORT || 8765}`, changeOrigin: false } },
   },
   build: {
     outDir: "dist",

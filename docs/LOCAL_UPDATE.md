@@ -1,14 +1,14 @@
-# 0.9.25 更新指南
+# 0.9.26 更新指南
 
-在 GitHub 下载 0.9.25 中适合系统的文件，或使用“设置 → 更新”。安装前保存内容并退出旧进程，安装完成后重新打开。以下本地指令适用于项目输出目录，也可将路径替换为下载文件所在位置。
+在 GitHub 下载 0.9.26 中适合系统的文件，或使用“设置 → 更新”。安装前保存内容并退出旧进程，安装完成后重新打开。以下本地指令适用于项目输出目录，也可将路径替换为下载文件所在位置。
 
 ## Fedora / Red Hat 系列
 
 在终端运行：
 
 ```bash
-cd /home/casm/Projects/Prombee/dist/local-0.9.25
-sudo dnf install ./Prombee-0.9.25-Linux-RedHat-noarch.rpm
+cd /home/casm/Projects/Prombee/dist/local-0.9.26
+sudo dnf install ./Prombee-0.9.26-Linux-RedHat-noarch.rpm
 ```
 
 确认安装后，从应用菜单打开“提示蜂”。输入管理员密码属于本次主动安装操作。
@@ -16,23 +16,13 @@ sudo dnf install ./Prombee-0.9.25-Linux-RedHat-noarch.rpm
 ## Debian / Ubuntu 系列
 
 ```bash
-cd /home/casm/Projects/Prombee/dist/local-0.9.25
-sudo apt install ./Prombee-0.9.25-Linux-Debian-all.deb
+cd /home/casm/Projects/Prombee/dist/local-0.9.26
+sudo apt install ./Prombee-0.9.26-Linux-Debian-all.deb
 ```
-
-## Linux 便携版
-
-```bash
-cd /home/casm/Projects/Prombee/dist/local-0.9.25
-chmod +x ./Prombee-0.9.25-Linux-x86_64-Portable
-./Prombee-0.9.25-Linux-x86_64-Portable
-```
-
-便携版需要系统具有相应的 GTK、WebKitGTK 运行库；优先使用对应系统的安装包，由包管理器处理依赖。
 
 ## Windows
 
-下载 `Prombee-0.9.25-Windows-x64-Setup.exe`，运行并选择原安装位置即可更新。便携版下载 `Prombee-0.9.25-Windows-x64-Portable.exe`，退出旧进程后替换原文件。
+下载 `Prombee-0.9.26-Windows-x64-Setup.exe`，运行并选择原安装位置即可更新。
 
 ## 保留原有内容
 
@@ -57,7 +47,7 @@ chmod +x ./Prombee-0.9.25-Linux-x86_64-Portable
 
 未设置时，“应用跳转”和“排除空项”默认开启；已保存的关闭状态会保留。应用跳转未选目标时，复制仍正常完成，不会跳转。默认添加为 Ctrl+Q，收放条目为 Ctrl+E，自定义快捷键保留。
 
-RPM、DEB 安装后可从应用菜单选择“卸载提示蜂”。本目录另附 Linux、Windows 卸载工具，便携版将对应工具放到程序旁运行；卸载保留用户数据，详见 [卸载说明](UNINSTALL.md)。
+RPM、DEB 安装后可从应用菜单选择“卸载提示蜂”。Windows 在系统应用设置或开始菜单中卸载；卸载保留用户数据，详见 [卸载说明](UNINSTALL.md)。
 
 ## 本次调整
 
@@ -70,6 +60,6 @@ RPM、DEB 安装后可从应用菜单选择“卸载提示蜂”。本目录另�
 
 ## 已包含的修复
 
-- “文件”页和词集下拉框均可创建临时词集，无需选择保存位置。词集直接保存在当前数据目录内的 `临时词集N.txt`；开发版、便携版默认数据目录为软件旁的 `data`，系统安装版按上述规则选择或复用数据目录。关闭软件后仍保留，名称冲突自动递增。
+- “文件”页和词集下拉框均可创建临时词集，无需选择保存位置。词集直接保存在当前数据目录内的 `临时词集N.txt`；开发版默认数据目录为软件旁的 `data`，系统安装版按上述规则选择或复用数据目录。关闭软件后仍保留，名称冲突自动递增。
 - 修复较大词集保存请求失败。保存失败时显示具体原因；手动保存或切换词集时，可选择新文件名另存恢复副本，保留原文件。
 - 新用户默认开启应用跳转、排除空项，已有明确选择不变。添加为 `Ctrl+Q`，收放为 `Ctrl+E`；原默认快捷键自动迁移，自定义及冲突绑定保留。

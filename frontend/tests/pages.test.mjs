@@ -72,6 +72,8 @@ test("initial editor uses all-unordered, excludes empty entries, and has the new
   assert.equal(document.querySelector('[data-select-id="listType"] .dropdown-label').textContent, "全部无序");
   assert.equal($("deleteEmpty").getAttribute("aria-pressed"), "true");
   assert.match(document.querySelector('.add-heading').title, /Ctrl\+Q/);
+  for (const [id, combo] of [["newDoc","Ctrl+N"],["editorTab","Ctrl+D"],["copy","Ctrl+P"]])
+    assert.ok($(id).title.includes(combo), `${id}: ${$(id).title}`);
 });
 
 test("template cloning keeps fresh heading IDs and empty bodies, with no exclusions", () => {
@@ -100,7 +102,7 @@ test("tabs, historical template import, new round, raw preview and undo work tog
   $("hierarchyRound").value = "r1";
   $("copyHierarchy").click();
   assert.equal(document.querySelector(".content").textContent, "约束");
-  $("newDoc").click();
+  assert.equal(key("n", {ctrlKey:true}).defaultPrevented, true);
   assert.equal($("documents").selectedOptions[0].textContent, "第3轮");
   assert.equal($("editorPanel").hidden, false);
   assert.deepEqual(
@@ -161,7 +163,7 @@ test("common prompts have independent editing, scoped copy, full copy and matchi
   assert.equal(copied.at(-1), "## 常用约束\n\n- 保留全部内容\n");
   $("preview").click();
   assert.equal($("rawMarkdown").textContent, copied.at(-1));
-  $("copy").click();
+  assert.equal(key("p", {ctrlKey:true}).defaultPrevented, true);
   await Promise.resolve();
   assert.equal(copied.at(-1), $("rawMarkdown").textContent);
   if(document.body.dataset.page!=="editor")$("editorTab").click();
@@ -584,6 +586,26 @@ test("level selector converts body to every heading level and back without losin
     assert.equal(row.querySelector(".content").innerHTML, text);
   }
 });
+test("two-key level shortcut edits the active entry with arrows and Enter", () => {
+  $("preview").click();
+  assert.equal(key("d", {ctrlKey:true}).defaultPrevented, true);
+  assert.equal(document.body.dataset.page,"editor");
+  const field = document.querySelector(".content");
+  field.focus(); const id = field.dataset.id, html = field.innerHTML;
+  $("headingLevel").value = "0"; $("headingLevel").dispatchEvent(new window.Event("change"));
+  assert.equal(key("l", {ctrlKey:true}).defaultPrevented, true);
+  const trigger = document.querySelector('[data-select-id="headingLevel"] .dropdown-trigger');
+  assert.equal(trigger.getAttribute("aria-expanded"), "true");
+  assert.equal(document.activeElement, trigger);
+  for (const name of ["ArrowDown", "ArrowDown", "Enter"])
+    trigger.dispatchEvent(new window.KeyboardEvent("keydown", {key:name,bubbles:true,cancelable:true}));
+  const current = document.querySelector(`.row[data-id="${id}"]`);
+  assert.ok(current.classList.contains("h2"));
+  assert.equal(current.querySelector(".content").innerHTML, html);
+  assert.equal(document.activeElement, current.querySelector(".content"));
+  $("undo").click();
+});
+
 test("mouse-opened add menu accepts arrows and creates the selected level on Enter", () => {
   if(document.body.dataset.page!=="editor")$("editorTab").click();
   document.querySelector(".add-heading").click();

@@ -77,3 +77,21 @@ class ShortcutsTests(unittest.TestCase):
             store.path.write_text(json.dumps(value),encoding='utf-8')
             loaded=store.load()['bindings']
             self.assertEqual(loaded['insert'],'Ctrl+K');self.assertEqual(loaded['fold'],'Ctrl+Shift+L');self.assertEqual(loaded['bold'],'Ctrl+E')
+
+    def test_two_key_defaults_migrate_once_and_custom_conflicts_are_preserved(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store=Shortcuts(folder);value={name:'' for name in IDS if name!='level'}
+            value.update(insert='Ctrl+Q',newRound='Ctrl+Shift+N',editor='Ctrl+Alt+E',copy='Ctrl+Shift+C')
+            store.path.write_text(json.dumps(value));store.schema.write_text('2')
+            loaded=store.load()['bindings']
+            self.assertEqual({k:loaded[k] for k in ('insert','newRound','editor','copy','level')},
+                             dict(insert='Ctrl+Q',newRound='Ctrl+N',editor='Ctrl+D',copy='Ctrl+P',level='Ctrl+L'))
+            loaded.update(newRound='Ctrl+Shift+N',level='');store.save({'bindings':loaded})
+            self.assertEqual(Shortcuts(folder).load()['bindings'],loaded)
+        with tempfile.TemporaryDirectory() as folder:
+            store=Shortcuts(folder);value={name:'' for name in IDS if name!='level'}
+            value.update(bold='Ctrl+N',italic='Ctrl+L',newRound='Ctrl+Shift+N',editor='Alt+E')
+            store.path.write_text(json.dumps(value));store.schema.write_text('2')
+            loaded=store.load()['bindings']
+            self.assertEqual(loaded['newRound'],'Ctrl+Shift+N');self.assertEqual(loaded['editor'],'Alt+E')
+            self.assertEqual(loaded['level'],'');self.assertEqual(loaded['italic'],'Ctrl+L')

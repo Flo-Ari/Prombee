@@ -146,6 +146,69 @@ class MainActivity : Activity() {
 
     // Called only by the embedded, authenticated Python API, never by arbitrary JS.
     inner class NativeHooks {
+        @Suppress("DEPRECATION")
+        fun applications(): String {
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val entries = packageManager.queryIntentActivities(intent, 0)
+                .filter { it.activityInfo.exported && it.activityInfo.enabled && it.activityInfo.applicationInfo.enabled && it.activityInfo.packageName != packageName }
+                .distinctBy { it.activityInfo.packageName }
+                .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.getDefault()) }
+            return JSONArray().apply {
+                entries.forEach { app ->
+                    val id = app.activityInfo.packageName
+                    put(JSONObject().put("kind", "application").put("id", "android:$id")
+                        .put("identity", id).put("name", app.loadLabel(packageManager).toString()))
+                }
+            }.toString()
+        }
+        private fun launch(intent: Intent): String {
+            val latch = CountDownLatch(1)
+            var failure = ""
+            runOnUiThread {
+                try { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                catch (_: android.content.ActivityNotFoundException) { failure = "目标应用不可用，请刷新后重新选择" }
+                catch (_: SecurityException) { failure = "系统不允许打开目标应用" }
+                finally { latch.countDown() }
+            }
+            return if (latch.await(5, TimeUnit.SECONDS)) failure else "应用启动超时"
+        }
+        fun launchPackage(id: String): String {
+            if (id == packageName) return "不能跳转到提示蜂自身"
+            val intent = packageManager.getLaunchIntentForPackage(id)
+                ?: return "目标应用已移除或停用，请刷新后重新选择"
+            return launch(intent)
+        }
+        fun openUrl(url: String): String {
+            val uri = Uri.parse(url)
+            if (uri.scheme !in listOf("https", "http") || uri.host.isNullOrBlank()) return "网页地址无效"
+            return launch(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+        }
+
+        fun installUpdate(path: String): String {
+            val file = File(path).canonicalFile
+            val directory = File(filesDir, "data/updates").canonicalFile
+            if (file.parentFile != directory || !file.isFile || file.extension != "apk") return "更新文件无效"
+            if (!packageManager.canRequestPackageInstalls()) {
+                val error = launch(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                return error.ifBlank { "permission-required" }
+            }
+            @Suppress("DEPRECATION")
+            val flags = android.content.pm.PackageManager.GET_SIGNATURES
+            @Suppress("DEPRECATION")
+            val archive = packageManager.getPackageArchiveInfo(file.path, flags) ?: return "无法读取更新包"
+            @Suppress("DEPRECATION")
+            val installed = packageManager.getPackageInfo(packageName, flags)
+            @Suppress("DEPRECATION")
+            if (archive.packageName != packageName || archive.versionCode <= installed.versionCode ||
+                archive.signatures?.map { it.toCharsString() }?.toSet() != installed.signatures?.map { it.toCharsString() }?.toSet()) return "更新包签名、版本或应用标识不匹配"
+            val shared = File(cacheDir,"share/updates").apply { mkdirs() }
+            val target = File(shared,"Prombee-update.apk")
+            file.copyTo(target, overwrite=true)
+            val uri = FileProvider.getUriForFile(this@MainActivity,"$packageName.files",target)
+            return launch(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        }
+
         fun pick(kind: String, initial: String): String {
             synchronized(this) {
                 if (picker != null) throw IllegalStateException("文件选择器已打开")

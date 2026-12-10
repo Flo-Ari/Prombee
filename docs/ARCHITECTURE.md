@@ -23,7 +23,7 @@
 | `backend/prombee/preview.py` | 浏览器开发预览的 API 入口 |
 | `backend/prombee/paths.py` | 源码与冻结应用共用的资源定位 |
 | `backend/requirements/` | 运行、开发及不同平台打包依赖 |
-| `build_tools/linux/` | Linux 单文件、RPM、DEB 构建工具、规格与钩子 |
+| `build_tools/linux/` | Linux RPM、DEB 安装包构建工具 |
 | `build_tools/windows/` | Windows 构建工具和规格 |
 | `build_tools/packaging/` | 系统安装包配置、启动器、图标与许可 |
 | `build_tools/` 其余文件 | 共用发布与包版本验证工具 |
@@ -65,7 +65,6 @@ npm --prefix frontend run build
 
 ## 构建与运行
 
-- Linux：`build_tools/linux/build.sh`。
 - RPM：先编译前端，再运行 `python build_tools/linux/build_rpm.py`。
 - DEB：先编译前端，再运行 `python build_tools/linux/build_deb.py`。
 - Windows：`build_tools/windows/build.ps1`；完整离线 WebView2 准备与安装测试见 Windows 工作流。
@@ -87,3 +86,6 @@ PyInstaller 显式收集对应平台宿主，资源通过 `paths.py` 定位。�
 `backend/prombee/adapters/android` 包含 Kotlin 宿主与本机 HTTP 适配器；`build_tools/android` 只负责 Gradle 配置、资源打包和 APK 构建。前端继续由 `frontend` 管理，通过 `platform.ts` 和 `mobile.css` 适配手机；业务逻辑仍在 Python services 中。详见 [Android 构建与数据说明](android.md)。
 
 常用提示词由 `services/common.py` 独立保存到实际 `data/提示峰常用词集.txt`，通过单独的版本号阻止跨窗口覆盖。旧词集内容迁移一次；临时附件仍只在进程生命周期内保留。
+
+
+Apple 与移动适配：`adapters/mobile/` 是 Android / iOS 共用的标准库 HTTP 传输；`adapters/android/`、`adapters/ios/` 只组装平台能力。`adapters/macos/` 提供 Cocoa 桌面宿主。Apple 构建入口分别在 `build_tools/macos/` 和 `build_tools/ios/`，生成目录只使用 `.cache/prombee/`、`dist/`，不会把设备数据装进分发包。

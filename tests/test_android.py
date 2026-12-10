@@ -51,3 +51,69 @@ class AndroidHostTests(unittest.TestCase):
             self.assertEqual(result.status,206);self.assertEqual(result.read(),b'3456')
         self.assertEqual(self.call('/api/update')['canInstall'],False)
         self.assertFalse(self.call('/api/dev')['enabled'])
+
+
+class NativeTargets:
+    def __init__(self):
+        self.entries = [
+            {'kind':'application','id':'android:com.tencent.mm','name':'微信','identity':'com.tencent.mm'},
+            {'kind':'application','id':'android:example.codex','name':'CODEX','identity':'example.codex'},
+        ]
+        self.launched = []
+        self.error = ''
+    def applications(self): return json.dumps(self.entries)
+    def launchPackage(self, package): self.launched.append(package); return self.error
+    def openUrl(self, url): self.launched.append(url); return self.error
+    def flushExports(self): pass
+
+
+class AndroidJumpTests(unittest.TestCase):
+    tearDown = AndroidHostTests.tearDown
+    call = AndroidHostTests.call
+
+    def setUp(self):
+        AndroidHostTests.setUp(self)
+        from prombee.adapters.android.targets import AndroidTargets
+        self.native = NativeTargets()
+        self.host.services.other.targets = AndroidTargets(self.native)
+
+    def test_launcher_query_is_visible_without_reading_all_packages(self):
+        import xml.etree.ElementTree as ET
+        manifest=ET.parse(ROOT/'build_tools/android/app/src/main/AndroidManifest.xml').getroot()
+        name='{http://schemas.android.com/apk/res/android}name'
+        queries=manifest.findall('./queries/intent')
+        self.assertTrue(any(q.find('action').get(name)=='android.intent.action.MAIN'
+                            and q.find('category') is not None
+                            and q.find('category').get(name)=='android.intent.category.LAUNCHER' for q in queries))
+        self.assertNotIn('android.permission.QUERY_ALL_PACKAGES',[p.get(name) for p in manifest.findall('uses-permission')])
+
+    def test_native_catalog_persist_selection_and_jump_after_restart(self):
+        catalog=self.call('/api/other')
+        self.assertEqual([a['name'] for a in catalog['applications']],['微信','CODEX'])
+        self.assertEqual(catalog['windows'],[])
+        selected=catalog['applications'][0]
+        self.call('/api/other',{'action':'save','enabled':True,'target':selected})
+        self.assertEqual(self.call('/api/other',{'action':'jump'}),{'jumped':True})
+        self.assertEqual(self.native.launched,['com.tencent.mm'])
+        self.host.close();self.host=AndroidHost(ROOT,self.temp.name,self.native)
+        self.origin=self.host.url().split('/?')[0];self.client.open(self.host.url()).close()
+        self.assertEqual(self.call('/api/other?preferences=1')['target'],selected)
+        self.call('/api/other',{'action':'jump'})
+        self.assertEqual(self.native.launched,['com.tencent.mm','com.tencent.mm'])
+        self.call('/api/other',{'action':'save','enabled':False,'target':selected})
+        self.assertEqual(self.call('/api/other',{'action':'jump'}),{'jumped':False})
+
+    def test_missing_app_and_launch_failure_are_not_reported_as_success(self):
+        self.call('/api/other',{'action':'save','enabled':True,'target':self.native.entries[0]})
+        self.native.error='系统不允许打开目标应用'
+        with self.assertRaises(HTTPError) as error:self.call('/api/other',{'action':'jump'})
+        self.assertEqual(error.exception.code,400)
+        self.native.entries=[]
+        with self.assertRaises(HTTPError):self.call('/api/other',{'action':'jump'})
+
+    def test_web_target_uses_native_browser_and_rejects_unsafe_scheme(self):
+        url='https://example.com/codex'
+        self.call('/api/other',{'action':'save','enabled':True,'target':{'kind':'url','url':url}})
+        self.assertEqual(self.call('/api/other',{'action':'jump'}),{'jumped':True})
+        self.assertEqual(self.native.launched,[url])
+        with self.assertRaises(HTTPError):self.call('/api/other',{'action':'save','enabled':True,'target':{'kind':'url','url':'intent://anything'}})

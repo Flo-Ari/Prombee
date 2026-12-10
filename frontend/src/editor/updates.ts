@@ -1,3 +1,4 @@
+import { isMobile } from "./platform";
 import { byId as $ } from "./dom";
 export function mountUpdates({ beforeInstall, request = fetch }) {
   let timer,
@@ -54,7 +55,7 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
       (!!value.latest &&
         !["current", "installed", "restart"].includes(value.status));
     updateHint = available
-      ? `可更新至 ${value.latest || "新版本"}，${value.cached || value.status === "ready" ? "已缓存，点击更新并重启以安装" : value.status === "downloading" ? "正在后台下载缓存，安装需手动确认" : "等待下载缓存，安装需手动确认"}`
+      ? `可更新至 ${value.latest || "新版本"}，${value.cached || value.status === "ready" ? "已缓存，点击安装更新" : value.status === "downloading" ? "正在后台下载缓存，安装需手动确认" : "等待下载缓存，安装需手动确认"}`
       : "";
     refreshHints();
     $("currentVersion").textContent = value.current || "—";
@@ -71,11 +72,11 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
     $("checkUpdate").disabled = busy.includes(value.status) || working;
     $("installUpdate").hidden =
       !value.canInstall ||
-      !["available", "ready", "installed"].includes(value.status);
+      !["available", "ready", "installed", "installer"].includes(value.status);
     $("installUpdate").disabled = working;
     $("installUpdate").textContent =
-      value.status === "installed" ? "重启应用" : "更新并重启";
-    if (["current", "error"].includes(value.status)) {
+      (isMobile || value.mode?.startsWith("macos-")) ? "安装更新" : value.status === "installed" ? "重启应用" : "更新并重启";
+    if (["current", "error", "installer"].includes(value.status)) {
       installRequested = false;
       working = false;
     }
@@ -129,7 +130,8 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
       installRequested = true;
       await beforeInstall();
       const value = await api();
-      if (["ready", "installed"].includes(value.status)) await paint(value);
+      if (value.status === "installer") { await beforeInstall(); await paint(await api("install")); }
+      else if (["ready", "installed"].includes(value.status)) await paint(value);
       else await paint(await api("download"));
     } catch (e) {
       error(e.message);
@@ -147,7 +149,7 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
     if (started) return;
     started = true;
     window.addEventListener("online", online);
-    void show();
+    void (isMobile ? online() : show());
   }
   function stop() {
     disposed = true;

@@ -1,3 +1,4 @@
+import { isMobile } from "./platform";
 // Public style names intentionally match the names used in the product discussion.
 export const BUTTON_STYLES = {
   state: "状态类样式",
@@ -35,6 +36,7 @@ export function mountButtonStyles(root = document) {
       )
         return;
       const kind =
+        isMobile && element.id === "settingsTab" ? "standard" :
         element.closest(".window-controls") ||
         [
           "undo",
@@ -52,7 +54,7 @@ export function mountButtonStyles(root = document) {
             ? "logo"
             : element.id === "copy"
               ? "copy"
-              : stateIds.has(element.id) || element.hasAttribute("aria-pressed")
+              : stateIds.has(element.id) || element.hasAttribute("aria-pressed") || element.hasAttribute("data-mobile-theme")
                 ? "state"
                 : "standard";
       element.classList.add(BUTTON_STYLES[kind], "button-" + kind);

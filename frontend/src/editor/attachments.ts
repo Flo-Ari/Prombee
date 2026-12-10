@@ -181,7 +181,7 @@ export function mountAttachments({
     }
     const toggle = document.createElement("button");
     toggle.className = "attachment-toggle";
-    toggle.textContent = collapsed ? "▴" : "▾";
+    toggle.textContent = collapsed ? "▾" : "▴";
     toggle.title = collapsed ? "展开附件栏" : "收起附件栏";
     toggle.setAttribute("aria-label", toggle.title);
     toggle.setAttribute("aria-expanded", String(!collapsed));

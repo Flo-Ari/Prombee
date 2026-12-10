@@ -29,14 +29,14 @@ def choose_asset(names, version, mode):
     # Prefer explicit platform/package names; legacy names allow inspecting old releases.
     canonical = {'rpm': f'Prombee-{version}-Linux-RedHat-noarch.rpm',
                  'deb': f'Prombee-{version}-Linux-Debian-all.deb',
-                 'windows': f'Prombee-{version}-Windows-x64-Portable.exe',
-                 'linux': f'Prombee-{version}-Linux-x86_64-Portable'}
+                 'windows': f'Prombee-{version}-Windows-x64-Setup.exe',
+                 'android': f'Prombee-{version}-Android-arm64-x86_64-Release.apk',
+                 'macos-arm64': f'Prombee-{version}-macOS-arm64-Installer.dmg',
+                 'macos-x86_64': f'Prombee-{version}-macOS-x86_64-Installer.dmg'}
     preferred = canonical.get(mode)
     if preferred in names: return preferred
     legacy = {'rpm': rf'prombee-{escaped}-\d+(?:\.fc\d+)?\.noarch\.rpm',
-              'deb': rf'prombee_{escaped}_all\.deb',
-              'windows': rf'Prombee-{escaped}\.exe',
-              'linux': rf'Prombee-{escaped}'}
+              'deb': rf'prombee_{escaped}_all\.deb'}
     return next((name for name in names if mode in legacy and re.fullmatch(legacy[mode], name)), None)
 
 
@@ -53,16 +53,18 @@ def distribution_package_mode(os_release):
 
 
 class Updater:
-    def __init__(self, root, data_dir, dev=False):
+    def __init__(self, root, data_dir, dev=False, *, package_mode=None):
         self.root, self.data_dir = Path(root), Path(data_dir)
         self.lock = threading.RLock()
         self.mode = 'source'
         if not dev:
-            if getattr(sys, 'frozen', False): self.mode = 'windows' if sys.platform == 'win32' else 'linux'
+            if getattr(sys, 'frozen', False):
+                self.mode = ('macos-arm64' if platform.machine().lower() == 'arm64' else 'macos-x86_64') if sys.platform == 'darwin' else 'windows' if sys.platform == 'win32' else 'source'
             elif self.root == Path('/usr/share/prombee'):
                 os_release = Path('/etc/os-release').read_text() if Path('/etc/os-release').exists() else ''
                 self.mode = distribution_package_mode(os_release)
         if self.mode in ('linux','windows') and platform.machine().lower() not in ('x86_64','amd64'): self.mode='source'
+        if package_mode is not None: self.mode = package_mode
         self.state = {'current':__version__, 'status':'idle', 'latest':None, 'progress':0, 'message':'', 'mode':self.mode,
                       'canInstall':self.mode != 'source', 'channel':'preview',
                       'updateAvailable':False, 'cached':False, 'lastError':''}
@@ -96,7 +98,7 @@ class Updater:
 
     def prune_packages(self, keep=None):
         if not self.cache.exists(): return
-        patterns = (r'Prombee-\d+\.\d+\.\d+(?:-Windows-x64-(?:Portable|Setup)\.exe|-Linux-RedHat-noarch\.rpm|-Linux-Debian-all\.deb|-Linux-x86_64-Portable|-Setup-x64\.exe|\.exe)?',
+        patterns = (r'Prombee-\d+\.\d+\.\d+(?:-macOS-(?:arm64|x86_64)-Installer\.dmg|-Android-arm64-x86_64-Release\.apk|-Windows-x64-(?:Portable|Setup)\.exe|-Linux-RedHat-noarch\.rpm|-Linux-Debian-all\.deb|-Linux-x86_64-Portable|-Setup-x64\.exe|\.exe)?',
                     r'prombee-\d+\.\d+\.\d+-\d+(?:\.fc\d+)?\.noarch\.rpm',
                     r'prombee_\d+\.\d+\.\d+_all\.deb')
         for file in self.cache.iterdir():
@@ -187,7 +189,7 @@ class Updater:
                 self.change(status='downloading', message='正在下载更新', progress=0)
                 self.run(self.download)
             elif action == 'install':
-                if self.state['status'] != 'ready': raise ValueError('请先下载并校验更新')
+                if self.state['status'] not in ('ready', 'installer'): raise ValueError('请先下载并校验更新')
                 self.change(status='installing', message='正在安装更新')
                 self.run(self.install)
             elif action == 'restart':
@@ -269,7 +271,11 @@ class Updater:
 
     def install(self):
         self.verify()
-        if self.mode in ('rpm','deb'):
+        if self.mode.startswith('macos-'):
+            # The signed DMG includes the app, install destination and uninstall action.
+            subprocess.run(['/usr/bin/open',str(self.package)],check=True,timeout=15)
+            self.change(status='installer',message='已打开安装包，请退出提示蜂后将新版拖入 Applications 覆盖安装；词集保留',cached=True)
+        elif self.mode in ('rpm','deb'):
             pkexec=shutil.which('pkexec')
             manager=shutil.which('dnf' if self.mode=='rpm' else 'apt-get')
             if not pkexec or not manager: raise ValueError('系统缺少图形安装授权组件')
@@ -282,18 +288,16 @@ class Updater:
                 detail=(result.stderr or result.stdout).decode(errors='replace')[-700:]
                 raise ValueError('安装失败：'+detail)
             self.change(status='installed',message='安装完成，正在重启',updateAvailable=False)
-        elif self.mode in ('windows','linux'): self.restart(replace=True)
+        elif self.mode == 'windows': self.restart(installer=True)
         else: raise ValueError('请在已安装的桌面版中更新')
 
-    def restart(self, replace=False):
-        if replace:self.verify()
+    def restart(self, installer=False):
+        if installer:
+            self.verify()
+            if self.mode != 'windows': raise ValueError('此平台不使用 Windows 安装包')
         self.cache.mkdir(parents=True,exist_ok=True)
-        target=Path(sys.executable).resolve() if self.mode in ('windows','linux') else Path('/usr/bin/prombee')
-        stage=str(self.package) if replace else ''
-        if replace:
-            import tempfile
-            # Fail before closing if this portable executable lives in a protected folder.
-            with tempfile.TemporaryFile(dir=target.parent): pass
+        target=Path(sys.executable).resolve() if self.mode=='windows' else Path('/usr/bin/prombee')
+        stage=str(self.package) if installer else ''
         log=(self.cache/'restart.log').open('ab')
         env=os.environ.copy()
         env.pop('WEBKIT_EXEC_PATH',None)
@@ -325,26 +329,11 @@ while kill -0 "$old_pid" 2>/dev/null; do
   [ "$attempt" -lt 180 ] || exit 1
   sleep 1
 done
-if [ -n "$stage" ]; then
-  cp -p "$target" "$target.previous"
-  # Cache and executable may be on different filesystems: stage beside the target.
-  cp "$stage" "$target.incoming"
-  chmod u+x "$target.incoming"
-  mv -f "$target.incoming" "$target"
-fi
 # Launch the registered desktop entry so GNOME associates the new window with
 # Prombee, rather than exposing the interpreter as a separate python3 app.
 if [ "$target" = /usr/bin/prombee ] && [ -x /usr/bin/gio ] && [ -f /usr/share/applications/prombee.desktop ]; then
   PROMBEE_DATA_DIR="$data_dir" /usr/bin/gio launch /usr/share/applications/prombee.desktop &
 else
-  "$target" --data-dir "$data_dir" &
-fi
-new_pid=$!
-sleep 3
-if kill -0 "$new_pid" 2>/dev/null; then
-  [ -z "$stage" ] || rm -f "$target.previous" "$stage"
-elif [ -n "$stage" ]; then
-  mv -f "$target.previous" "$target"
   "$target" --data-dir "$data_dir" &
 fi
 '''
@@ -356,34 +345,15 @@ while (Get-Process -Id $oldPid -ErrorAction SilentlyContinue) {
   if ((Get-Date) -gt $deadline) { exit 1 }
   Start-Sleep -Milliseconds 250
 }
-$backup = $target + '.previous'
-$replaced = $false
-try {
-  Copy-Item -LiteralPath $target -Destination $backup -Force
-  Copy-Item -LiteralPath $stage -Destination ($target + '.incoming') -Force
-  # The one-file bootloader can outlive its Python child briefly.
-  $replaceDeadline = (Get-Date).AddSeconds(60)
-  while (-not $replaced) {
-    try {
-      Move-Item -LiteralPath ($target + '.incoming') -Destination $target -Force
-      $replaced = $true
-    } catch {
-      if ((Get-Date) -ge $replaceDeadline) { throw }
-      Start-Sleep -Milliseconds 250
-    }
-  }
-  $child = Start-Process -FilePath $target -ArgumentList @('--data-dir', ('"' + $dataDir + '"')) -PassThru
-  Start-Sleep -Seconds 3
-  if ($child.HasExited -and $child.ExitCode -ne 0) { throw 'Updated program failed to start' }
-  Remove-Item -LiteralPath $backup -Force
-  Remove-Item -LiteralPath $stage -Force
-} catch {
-  if ($replaced -and (Test-Path -LiteralPath $backup)) {
-    Copy-Item -LiteralPath $backup -Destination $target -Force
-  }
-  if (Test-Path -LiteralPath $target) {
+if ($stage) {
+  # Inno Setup preserves its installed directory and owns the uninstall entry.
+  # Installation is requested only after the user confirms in the update page.
+  $directory = Split-Path -Parent $target
+  $setup = Start-Process -FilePath $stage -ArgumentList @('/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/DIR="' + $directory + '"')) -Wait -PassThru
+  if ($setup.ExitCode -ne 0) {
     Start-Process -FilePath $target -ArgumentList @('--data-dir', ('"' + $dataDir + '"'))
+    throw "Installer exited with code $($setup.ExitCode)"
   }
-  throw
 }
+Start-Process -FilePath $target -ArgumentList @('--data-dir', ('"' + $dataDir + '"'))
 '''

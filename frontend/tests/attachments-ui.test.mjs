@@ -265,7 +265,9 @@ test("21 pasted lines become temporary TXT; 20 lines remain text; collapse and S
   assert.ok(!gallery.bundle(content.textContent).text.includes("/tmp/"));
   assert.deepEqual(gallery.bundle("").files, ["tmp"]);
   let toggle = document.querySelector(".attachment-toggle");
+  assert.equal(toggle.textContent, "▴");
   toggle.click();
+  assert.equal(document.querySelector(".attachment-toggle").textContent, "▾");
   assert.equal(document.querySelector("#attachmentItems").hidden, true);
   assert.equal(
     document.querySelector(".attachment-toggle").getAttribute("aria-expanded"),

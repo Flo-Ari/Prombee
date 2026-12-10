@@ -1,14 +1,15 @@
 {
   "name": "prombee",
   "private": true,
-  "version": "0.9.25",
+  "version": "0.9.26",
   "type": "module",
   "scripts": {
     "test": "node tools/test.mjs",
     "dev": "node tools/dev.mjs",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "dev:ui": "vite"
+    "dev:ui": "vite",
+    "dev:mobile": "node tools/dev.mjs --mobile"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

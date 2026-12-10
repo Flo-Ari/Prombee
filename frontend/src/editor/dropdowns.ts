@@ -85,7 +85,7 @@ export function mountDropdowns(root = document) {
         );
         control.paint();
         close();
-        control.trigger.focus();
+        if (control.select.id !== "headingLevel") control.trigger.focus();
       };
       control.popup.append(button);
     }
@@ -95,7 +95,7 @@ export function mountDropdowns(root = document) {
     highlightOption(Math.max(0, control.select.selectedIndex));
   }
   function enhance(select) {
-    if (controls.has(select)) return;
+    if (controls.has(select) || select.hasAttribute("data-native")) return;
     const shell = document.createElement("span");
     shell.className = "select-shell";
     shell.dataset.selectId = select.id;
@@ -144,7 +144,7 @@ export function mountDropdowns(root = document) {
         "list-state",
         select.id === "listType" && select.value.startsWith("all-"),
       );
-      trigger.title = label.textContent;
+      trigger.title = select.dataset.shortcutHint || label.textContent;
       trigger.disabled = select.disabled;
       control.measure();
     };
@@ -305,6 +305,13 @@ export function mountDropdowns(root = document) {
   observer.observe(root, { childList: true, subtree: true });
   return {
     close,
+    open(select) {
+      const control = controls.get(select);
+      if (!control || select.disabled) return false;
+      control.trigger.focus();
+      open(control);
+      return true;
+    },
     sync() {
       for (const control of controls.values()) control.paint();
     },

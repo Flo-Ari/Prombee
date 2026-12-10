@@ -139,6 +139,7 @@ class ApplicationServices:
         if action == 'markdown': return self.other.markdown(payload.get('recognizeMarkdown'))
         if action == 'pairs': return self.other.editing('pairDelimiters', payload.get('pairDelimiters'))
         if action in ('autoSort', 'collapseEmptyHeadings'): return self.other.editing(action, payload.get(action))
+        if action == 'theme': return self.other.theme(payload.get('theme'))
         if action == 'agent': return self.other.agent(payload.get('targetAgent'))
         if action == 'skillFolder': return self.other.skill_folder(payload.get('targetAgent'), payload.get('folder'))
         if action == 'save': return self.other.save(payload)

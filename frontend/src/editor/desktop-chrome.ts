@@ -1,7 +1,7 @@
 import "./brand.js";
 import { mountMascot } from "./mascot";
 const platform = new URLSearchParams(location.search).get("desktop");
-const native = platform === "windows" || platform === "gtk";
+const native = platform === "windows" || platform === "gtk" || platform === "macos";
 export function logoTarget() {
   const image = document.querySelector(".brand img"),
     r = image.getBoundingClientRect(),

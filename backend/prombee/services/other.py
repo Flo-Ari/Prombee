@@ -217,13 +217,14 @@ class OtherSettings:
         self.path=Path(folder)/'other.json';self.targets=targets or DeviceTargets()
     def load(self):
         defaults={'enabled':True,'target':None,'recognizeMarkdown':True,'pairDelimiters':True,
-                  'autoSort':False,'collapseEmptyHeadings':True,'targetAgent':'codex','agentSkillFolders':{}}
+                  'autoSort':False,'collapseEmptyHeadings':True,'targetAgent':'codex','agentSkillFolders':{},'theme':'system'}
         try:
             value=json.loads(self.path.read_text(encoding='utf-8'))
             if not isinstance(value,dict) or not isinstance(value.get('enabled'),bool):return defaults
             result={**defaults,'enabled':value['enabled'],'target':value.get('target')}
             for key in ('recognizeMarkdown','pairDelimiters','collapseEmptyHeadings'):result[key]=value.get(key) is not False
             result['autoSort']=value.get('autoSort') is True
+            if value.get('theme') in ('light','dark','system'): result['theme']=value['theme']
             agent=value.get('targetAgent')
             if isinstance(agent,str) and agent in AGENTS:result['targetAgent']=agent
             folders=value.get('agentSkillFolders')
@@ -258,6 +259,9 @@ class OtherSettings:
     def editing(self,key,value):
         if key not in ('recognizeMarkdown','pairDelimiters','autoSort','collapseEmptyHeadings') or not isinstance(value,bool):raise ValueError('编辑开关无效')
         return self._patch(key,value)
+    def theme(self,value):
+        if value not in ("light","dark","system"): raise ValueError("主题无效")
+        return self._patch("theme",value)
     def agent(self,value):
         if value not in AGENTS:raise ValueError('目标智能体无效')
         return self._patch('targetAgent',value)

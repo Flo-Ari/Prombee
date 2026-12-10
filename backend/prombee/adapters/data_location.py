@@ -1,4 +1,4 @@
-"""Stable startup data locations for source, portable and system installations."""
+"""Stable startup data locations for source and installed applications."""
 import json
 import os
 from pathlib import Path

@@ -14,29 +14,28 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--commit',required=True)
     parser.add_argument('--notes-file',type=Path,required=True)
+    parser.add_argument("--macos-artifact",type=Path,action="append",default=[])
+    parser.add_argument("--ios-artifact",type=Path)
     args=parser.parse_args()
     version=json.loads((ROOT/'frontend/package.json').read_text())['version']
     if not version.startswith('0.'):parser.error('This publisher is for pre-1.0 preview releases')
     folder=ROOT/'dist'/('release-'+version)
     folder.mkdir(exist_ok=True)
-    inputs={'Prombee-'+version+'-Linux-x86_64-Portable':ROOT/'dist/Prombee',
-            'Prombee-'+version+'-Windows-x64-Portable.exe':ROOT/'dist/windows/Prombee.exe',
-            f'Prombee-{version}-Linux-Debian-all.deb':ROOT/f'dist/Prombee-{version}-Linux-Debian-all.deb'}
+    inputs={f'Prombee-{version}-Linux-Debian-all.deb':ROOT/f'dist/Prombee-{version}-Linux-Debian-all.deb'}
     rpms=list((ROOT/'dist').glob(f'Prombee-{version}-Linux-RedHat-noarch.rpm'))
     if len(rpms)!=1:parser.error('Exactly one tested RPM is required')
     inputs[rpms[0].name]=rpms[0]
     installer=ROOT/'dist/windows'/f'Prombee-{version}-Windows-x64-Setup.exe'
     inputs[installer.name]=installer
-    uninstallers = {f'Prombee-{version}-Linux-Uninstall.sh': ROOT/'build_tools/packaging/linux/uninstall.sh',
-                    f'Prombee-{version}-Windows-Uninstall.cmd': ROOT/'build_tools/packaging/windows/uninstall.cmd'}
-    # Validate every executable before staging any release files. In particular,
-    # a still-running Windows download must not silently reuse yesterday's EXE.
-    bundle_python=ROOT/'.cache/prombee/build-venv/bin/python'
+    for artifact in args.macos_artifact:
+        if artifact.name not in (f'Prombee-{version}-macOS-arm64-Installer.dmg',f'Prombee-{version}-macOS-x86_64-Installer.dmg'):parser.error('macOS installer name/version mismatch')
+        inputs[artifact.name]=artifact
+    if args.ios_artifact:
+        if args.ios_artifact.name != f'Prombee-{version}-iOS-arm64-Install.ipa':parser.error('iOS installer name/version mismatch')
+        inputs[args.ios_artifact.name]=args.ios_artifact
+    # Only tested installation packages are published.
     for name,source in inputs.items():
         if not source.is_file() or source.stat().st_size<1000000:parser.error('Missing tested artifact: '+str(source))
-        if source in (ROOT/'dist/Prombee',ROOT/'dist/windows/Prombee.exe'):
-            subprocess.run([str(bundle_python),str(ROOT/'build_tools/check_bundle_version.py'),str(source),version],check=True)
-    inputs.update(uninstallers)
     for name,source in inputs.items():
         shutil.copy2(source,folder/name)
         if hashlib.sha256(source.read_bytes()).digest()!=hashlib.sha256((folder/name).read_bytes()).digest():

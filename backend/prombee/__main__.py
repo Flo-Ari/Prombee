@@ -9,7 +9,7 @@ if not getattr(sys, 'frozen', False):
 
 
 def main():
-    platform = 'windows' if os.name == 'nt' else 'linux'
+    platform = 'windows' if os.name == 'nt' else 'macos' if sys.platform == 'darwin' else 'linux'
     import_module(f'prombee.adapters.{platform}.host').main()
 
 

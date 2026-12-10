@@ -37,3 +37,6 @@ node_modules/
 /build_tools/android/local.properties
 *.keystore
 *.jks
+
+# Shared personal prompt collection when the repository is a data location.
+/提示峰常用词集.txt

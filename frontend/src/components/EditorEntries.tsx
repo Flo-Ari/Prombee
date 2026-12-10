@@ -1,3 +1,4 @@
+import { isMobile } from "../editor/platform";
 import { useLayoutEffect, useRef } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -86,7 +87,18 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
         ) : (
           <span className="fold-spacer" />
         )}
-        <span className="marker" aria-hidden="true" />
+        <label className="marker-control">
+          <span className="marker" aria-hidden="true" />
+          {isMobile && <select data-native="" className="marker-level" aria-label="修改条目等级" value={node.kind === "heading" ? node.level : 0} onChange={event => {
+            content.current!.focus();
+            const model = document.getElementById("headingLevel") as HTMLSelectElement;
+            model.value = event.currentTarget.value;
+            model.dispatchEvent(new window.Event("change", {bubbles:true}));
+          }}>
+            <option value="0">正文</option>
+            {[1,2,3,4,5,6].map(level => <option key={level} value={level}>H{level}</option>)}
+          </select>}
+        </label>
       </div>
       <div
         ref={content}

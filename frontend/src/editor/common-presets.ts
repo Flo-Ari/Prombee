@@ -27,10 +27,10 @@ function body(text: string) {
   return { ...makeNode("item", 1, node.innerHTML.replace(/\n/g, "<br>")), raw: true };
 }
 export function installCommonPresets(collection) {
-  if (collection.defaultsVersion >= 2) return false;
+  if (collection.defaultsVersion >= 3) return false;
   const previousVersion = collection.defaultsVersion || 0;
   const existing = new Set(collection.nodes.map((node) => plain(node.html)));
-  const additions = previousVersion >= 1 ? commonPrompts.slice(-2) : commonPrompts;
+  const additions = previousVersion >= 2 ? [] : previousVersion >= 1 ? commonPrompts.slice(-2) : commonPrompts;
   const general = additions.filter((text) => !existing.has(text)).map(body);
   // Root body entries cannot accidentally become children of a user's last heading.
   collection.nodes.unshift(...general);
@@ -40,7 +40,28 @@ export function installCommonPresets(collection) {
     if (heading < 0) collection.nodes.push(makeNode("heading", 1, "AOCI"), ...missing);
     else collection.nodes.splice(heading + 1, 0, ...missing);
   }
-  collection.defaultsVersion = 2;
+  // Only regroup unchanged root presets. Custom headings, edited prompts and
+  // AOCI keep their content, flags, IDs and scope; deleted defaults stay deleted.
+  const defaults = new Set(commonPrompts);
+  let inHeading = false;
+  const grouped = collection.nodes.filter((node) => {
+    if (node.kind === "heading") inHeading = true;
+    return !inHeading && node.kind === "item" && defaults.has(plain(node.html));
+  });
+  if (grouped.length) {
+    const selected = new Set(grouped);
+    collection.nodes = collection.nodes.filter(node => !selected.has(node));
+    const heading = collection.nodes.findIndex(node => node.kind === "heading" && node.level === 1 && plain(node.html) === "默认");
+    if (heading >= 0) collection.nodes.splice(heading + 1, 0, ...grouped);
+    else {
+      const section = [makeNode("heading", 1, "默认"), ...grouped];
+      // Prepending an H1 before root custom entries or an H2 would reparent them.
+      const first = collection.nodes[0];
+      if (!first || (first.kind === "heading" && first.level === 1)) collection.nodes.unshift(...section);
+      else collection.nodes.push(...section);
+    }
+  }
+  collection.defaultsVersion = 3;
   return true;
 }
 

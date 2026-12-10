@@ -247,7 +247,11 @@ function element<K extends keyof HTMLElementTagNameMap>(
   if (text !== undefined) e.textContent = text;
   return e;
 }
+let mobileTheme = "system";
+const systemTheme = window.matchMedia?.("(prefers-color-scheme: dark)") || {matches:false,addEventListener:()=>{}};
+systemTheme.addEventListener("change", () => { if (isMobile && mobileTheme === "system") applyTheme(); });
 function applyTheme() {
+  if (isMobile) state.dark = mobileTheme === "system" ? systemTheme.matches : mobileTheme === "dark";
   document.body.classList.toggle("dark", state.dark);
   $("theme").setAttribute("aria-checked", String(!state.dark));
   window.webkit?.messageHandlers?.theme?.postMessage(state.dark);
@@ -258,7 +262,9 @@ function applyTheme() {
       : `"${state.font}",sans-serif`,
   );
   document.documentElement.style.setProperty("--doc-size", state.size + "pt");
-  $("size").value = String(state.size);
+  const mobileSize = Math.max(9, Math.min(96, Number(state.mobileSize) || 12));
+  if (isMobile) document.documentElement.style.setProperty("--mobile-doc-size", mobileSize + "pt");
+  $("size").value = String(isMobile ? mobileSize : state.size);
   $("font").value = state.font;
 }
 function render() {
@@ -1180,6 +1186,10 @@ function restoreEditorView(view) {
 }
 function switchPage(next: string, roundId?: string) {
   skillCompletion.close();
+  if (isMobile) {
+    document.querySelector("header")?.classList.remove("navigation-open");
+    document.getElementById("mobileNavigation")?.setAttribute("aria-expanded", "false");
+  }
   if (next === page && (!roundId || roundId === state.current)) return;
   speech.stop();
   captureEditorView();
@@ -1239,7 +1249,7 @@ function updatePages() {
   document.body.dataset.page = page;
   const logoImage = $("editorTab").querySelector("img");
   logoImage.src =
-    page === "editor" ? "brand-lockup-active.svg" : "brand-lockup.svg";
+    isMobile ? "logo.svg" : page === "editor" ? "brand-lockup-active.svg" : "brand-lockup.svg";
   $("libraryPanel").hidden = page !== "library";
   $("shortcutsPanel").hidden = page !== "shortcuts";
   $("floatingPanel").hidden = page !== "floating";
@@ -1326,6 +1336,11 @@ function updateComparison() {
     toMarkdown(right?.nodes || [], copyOptions()),
     $("diffRows"),
   );
+  if (isMobile) for (const row of $("diffRows").children) {
+    const cells = row.querySelectorAll<HTMLElement>(".diff-cell");
+    cells[0]?.setAttribute("data-round", "之前 · " + (left?.name || "暂无轮次"));
+    cells[1]?.setAttribute("data-round", "之后 · " + (right?.name || "暂无轮次"));
+  }
   requestAnimationFrame(() => {
     const scroll = $("diffScroll");
     document.documentElement.style.setProperty(
@@ -1496,7 +1511,7 @@ const applySize = () => {
   clearTimeout(sizeTimer);
   const value = Math.max(9, Math.min(96, Number($("size").value) || 14));
   if (!spanStyle("fontSize", value + "pt")) {
-    state.size = value;
+    if (isMobile) state.mobileSize = value; else state.size = value;
     applyTheme();
     changed();
   }
@@ -1581,6 +1596,7 @@ $("floatingButton").onclick = () => {
 };
 const updaterUI = mountUpdates({ beforeInstall: flushWorkspace });
 const otherUI = mountOtherSettings({
+  onThemeChange(value) { if (isMobile) { mobileTheme = value || "system"; if (state) applyTheme(); } },
   onAgentChange() {
     skillCompletion.refresh();
   },
@@ -1613,6 +1629,8 @@ $("settingsTab").onclick = () => {
 const shortcutsUI = isMobile ? { ready: Promise.resolve() } : mountShortcuts($("shortcutsPanel"), {
   onChange: (bindings) => {
     shortcutBindings = bindings;
+    $("headingLevel").dataset.shortcutHint = shortcutTitle("条目等级", "level", bindings);
+    dropdowns.sync();
     if ($("insertShortcutHint"))
       $("insertShortcutHint").textContent = bindings.insert
         ? `添加：${displayCombo(bindings.insert)} → 1–6 立即创建；↑↓ 选择，Enter 添加正文，Esc 取消。`
@@ -1899,7 +1917,9 @@ function runShortcut(action) {
     return true;
   }
   if (!editing()) return true;
-  if (action === "drag") beginSort(active, true);
+  if (action === "level") {
+    if (active && contentFor(active)) dropdowns.open($("headingLevel"));
+  } else if (action === "drag") beginSort(active, true);
   else if (action === "insert") beginKeyboardInsert();
   else if (action === "copy") copy();
   else if (action === "undo") undo();
@@ -1957,6 +1977,8 @@ document.addEventListener(
       return;
     }
     if (event.key === "Escape") closeMenu();
+    if (["ArrowUp", "ArrowDown"].includes(event.key) &&
+        (event.target as HTMLElement).closest?.(".dropdown-trigger")) return;
     const combo = keyCombo(event);
     if (!combo) return;
     const action = Object.keys(shortcutBindings).find(
@@ -2274,7 +2296,7 @@ try {
   };
   await libraryUI.refresh();
   await shortcutsUI.ready;
-  if (!isMobile) updaterUI.start();
+  updaterUI.start();
   window.prombeeReady = true;
   window.pywebview?.api?.mascot?.({ action: "editorReady" });
 } catch (err) {
@@ -2285,6 +2307,7 @@ if (isMobile) {
   setInterval(() => { if (state && !closingWorkspace) void save(); }, 10000);
   window.addEventListener("prombee-background", () => { if (state) void flushWorkspace().catch(error => toast(error.message)); });
   document.addEventListener("visibilitychange", () => { if (document.hidden && state) void save(); });
+  window.addEventListener("prombee-autosave", () => { if (state) void save(); });
 }
 let devStamp;
 const devPoll = setInterval(async () => {
@@ -2332,7 +2355,7 @@ window.addEventListener("prombee-close", async () => {
       }
     },
     notify: (result) =>
-      window.webkit?.messageHandlers?.close?.postMessage(result),
+      window.pywebview?.api?.close_finished ? window.pywebview.api.close_finished(result) : window.webkit?.messageHandlers?.close?.postMessage(result),
   });
 });
 

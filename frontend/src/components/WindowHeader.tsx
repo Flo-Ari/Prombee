@@ -1,7 +1,44 @@
+import { isMobile } from "../editor/platform";
 // Existing markup and identifiers are preserved for desktop integration.
 export function WindowHeader() {
+  const settingsButton = (
+    <button
+      id="settingsTab"
+      aria-label="设置"
+      title="设置"
+      role="tab"
+      aria-controls="settingsToolbar"
+    >
+      {isMobile ? "设置" : (
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          aria-hidden="true"
+        >
+          <path d="m9 3-1 3-3 1-2 5 2 5 3 1 1 3h6l1-3 3-1 2-5-2-5-3-1-1-3Z"></path>
+          <circle cx="12" cy="12" r="3.5"></circle>
+        </svg>
+      )}
+      <span className="update-dot" aria-hidden="true"></span>
+    </button>
+  );
   return (
     <header className="window-chrome app-bar">
+      {isMobile && (
+        <button
+          id="mobileNavigation"
+          aria-label="其他页面"
+          aria-expanded="false"
+          onClick={event => {
+            const expanded = event.currentTarget.closest("header")!.classList.toggle("navigation-open");
+            event.currentTarget.setAttribute("aria-expanded", String(expanded));
+          }}
+        >其他</button>
+      )}
       <div className="window-header">
         <button
           id="editorTab"
@@ -11,7 +48,7 @@ export function WindowHeader() {
           aria-label="编写"
           title="编写"
         >
-          <img className="brand-lockup" src="brand-lockup.svg" alt="" />
+          <img className="brand-lockup" src={isMobile ? "logo.svg" : "brand-lockup.svg"} alt="" />
           <span className="logo-glitch" aria-hidden="true"></span>
           <span className="visually-hidden" data-app-name="">
             {"提示蜂"}
@@ -62,30 +99,11 @@ export function WindowHeader() {
         <button id="commonTab" role="tab" aria-controls="editorPanel">
           {"\n          常用\n        "}
         </button>
+        {isMobile && settingsButton}
         <div className="spacer drag-space" aria-hidden="true"></div>
       </div>
       <div className="window-controls">
-        <button
-          id="settingsTab"
-          aria-label="设置"
-          title="设置"
-          role="tab"
-          aria-controls="settingsToolbar"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            aria-hidden="true"
-          >
-            <path d="m9 3-1 3-3 1-2 5 2 5 3 1 1 3h6l1-3 3-1 2-5-2-5-3-1-1-3Z"></path>
-            <circle cx="12" cy="12" r="3.5"></circle>
-          </svg>
-          <span className="update-dot" aria-hidden="true"></span>
-        </button>
+        {!isMobile && settingsButton}
         <button
           id="theme"
           className="theme-switch"

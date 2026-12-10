@@ -3,8 +3,10 @@ export function mountOtherSettings({
   request = fetch,
   onMarkdownChange = (_enabled?: boolean) => {},
   onAgentChange = (_agent?: string) => {},
+  onThemeChange = (_theme?: string) => {},
 } = {}) {
   let preferences = {
+      theme: "system",
       enabled: true,
       target: null,
       recognizeMarkdown: true,
@@ -34,6 +36,7 @@ export function mountOtherSettings({
   }
   function values(value) {
     return {
+      theme: ["light","dark","system"].includes(value.theme) ? value.theme : "system",
       enabled: value.enabled !== false,
       target: value.target || null,
       recognizeMarkdown: value.recognizeMarkdown !== false,
@@ -46,6 +49,8 @@ export function mountOtherSettings({
   }
   function paint(value) {
     preferences = values(value);
+    onThemeChange(preferences.theme);
+    document.querySelectorAll<HTMLElement>("[data-mobile-theme]").forEach(button => { const selected = String(button.dataset.mobileTheme === preferences.theme); button.setAttribute("aria-selected", selected); button.setAttribute("aria-pressed", selected); });
     $("copyJumpEnabled").checked = preferences.enabled;
     $("recognizeMarkdown").checked = preferences.recognizeMarkdown;
     $("pairDelimiters").checked = preferences.pairDelimiters;
@@ -95,6 +100,8 @@ export function mountOtherSettings({
     .then((r) => r.json())
     .then((value) => {
       preferences = values(value);
+    onThemeChange(preferences.theme);
+    document.querySelectorAll<HTMLElement>("[data-mobile-theme]").forEach(button => { const selected = String(button.dataset.mobileTheme === preferences.theme); button.setAttribute("aria-selected", selected); button.setAttribute("aria-pressed", selected); });
       $("copyJumpEnabled").checked = preferences.enabled;
       $("recognizeMarkdown").checked = preferences.recognizeMarkdown;
       $("pairDelimiters").checked = preferences.pairDelimiters;
@@ -154,6 +161,11 @@ export function mountOtherSettings({
       $("otherStatus").textContent = error.message;
     }
   }
+  document.querySelectorAll<HTMLButtonElement>("[data-mobile-theme]").forEach(button => {
+    button.onclick = () => {
+      tail = tail.then(() => ready).then(async () => { paint(await api({action:"theme",theme:button.dataset.mobileTheme})); }).catch(error => { $("otherStatus").textContent = error.message; });
+    };
+  });
   $("copyJumpEnabled").onchange = save;
   $("copyJumpTarget").onchange = () => {
     $("copyJumpUrlRow").hidden = $("copyJumpTarget").value !== "url";
@@ -224,6 +236,8 @@ export function mountOtherSettings({
         )
         .then((value) => {
           preferences = values(value);
+    onThemeChange(preferences.theme);
+    document.querySelectorAll<HTMLElement>("[data-mobile-theme]").forEach(button => { const selected = String(button.dataset.mobileTheme === preferences.theme); button.setAttribute("aria-selected", selected); button.setAttribute("aria-pressed", selected); });
           $("skillFolderPath").textContent =
             preferences.agentSkillFolders[preferences.targetAgent] || "";
           onAgentChange();

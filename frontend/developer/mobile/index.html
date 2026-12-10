@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>提示蜂 · 移动端开发预览</title>
+    <link rel="stylesheet" href="./preview.css" />
+  </head>
+  <body>
+    <header>
+      <strong>提示蜂 · 移动端</strong>
+      <label>设备尺寸
+        <select id="device">
+          <option value="390,844">手机 · 390 × 844</option>
+          <option value="360,800">手机 · 360 × 800</option>
+          <option value="320,640">小屏 · 320 × 640</option>
+          <option value="768,1024">平板 · 768 × 1024</option>
+        </select>
+      </label>
+      <button id="rotate" type="button">旋转</button>
+      <button id="reload" type="button">重新加载</button>
+      <a href="/?mobile=1" target="_blank" rel="noopener">独立打开</a>
+      <output id="status" aria-live="polite">正在加载…</output>
+    </header>
+    <main>
+      <iframe id="phone" title="提示蜂移动端编辑器" src="/?mobile=1"></iframe>
+    </main>
+    <footer>浏览器调试共享移动端前端；系统应用跳转、文件选择和语音输入请在安卓设备验证。数据保存在独立的开发目录。</footer>
+    <script type="module" src="./preview.ts"></script>
+  </body>
+</html>

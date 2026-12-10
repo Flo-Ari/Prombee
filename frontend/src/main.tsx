@@ -12,3 +12,5 @@ const container = document.getElementById("root");
 if (!container) throw new Error("Missing Prombee root");
 flushSync(() => createRoot(container).render(<AppShell />));
 await Promise.all([import("./editor/app"), isMobile ? import("./editor/brand.js") : import("./editor/desktop-chrome")]);
+
+if (isMobile) { const {mountMobileHints} = await import("./editor/mobile-hints"); mountMobileHints(); }

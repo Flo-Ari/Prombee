@@ -3,7 +3,15 @@ export function mountMobileBridge() {
   if (!isMobile) return;
   document.documentElement.classList.add("mobile");
   const native = (window as any).PrombeeAndroid;
-  if (!native) return;
+  if (!native) {
+    if (new URLSearchParams(location.search).get("platform") === "ios") {
+      window.pywebview = {api: {clipboard: async (text, files = []) => {
+        const response = await fetch("/api/native", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"copy",text,files})});
+        const result = await response.json(); if (!response.ok) throw Error(result.error || "复制失败");
+      }}};
+    }
+    return;
+  }
   // Delegate microphone permissions and recognition UI to the system provider.
   class MobileRecognition {
     lang = ""; continuous = false; interimResults = false;

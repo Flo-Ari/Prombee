@@ -37,7 +37,6 @@ Source: "..\..\..\dist\windows\Prombee.exe"; DestDir: "{app}"; Flags: ignorevers
 Source: "..\..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\..\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "InnoSetup-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "uninstall.cmd"; DestDir: "{app}"; DestName: "Uninstall-Prombee.cmd"; Flags: ignoreversion
 [Icons]
 Name: "{group}\Prombee"; Filename: "{app}\Prombee.exe"; WorkingDir: "{app}"
 Name: "{group}\Uninstall Prombee"; Filename: "{uninstallexe}"

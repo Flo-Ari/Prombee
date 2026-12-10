@@ -3,7 +3,7 @@
 :root {
   --app-bar-background: var(--paper);
   --app-bar-color: var(--text);
-  --app-bar-gap: 7px;
+  --app-bar-gap: 5px;
   --app-bar-padding: 10px 14px;
   --app-bar-sidebar-width: 90px;
 }
@@ -37,8 +37,9 @@ header.window-chrome.app-bar {
   display: flex;
   align-items: center;
   gap: var(--app-bar-gap);
-  overflow-x: auto;
-  scrollbar-width: thin;
+  flex-wrap: wrap;
+  overflow: visible;
+  row-gap: 6px;
 }
 .window-header > * {
   flex-shrink: 0;
@@ -219,4 +220,13 @@ header.window-chrome.app-bar {
 }
 body.dark .has-update > .update-dot {
   box-shadow: 0 0 0 1.5px #111;
+}
+
+/* header-flow — wrap controls into additional rows at narrow window widths. */
+header.window-chrome { align-items:center; }
+.window-chrome .window-header { flex-basis:240px; }
+@media (max-width:480px) {
+  html:not(.mobile) header.window-chrome { flex-wrap:wrap; gap:4px; }
+  html:not(.mobile) .window-chrome .window-header { flex-basis:100%; }
+  html:not(.mobile) .window-chrome .window-controls { margin-left:auto; }
 }

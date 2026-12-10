@@ -1,0 +1,19 @@
+[tool.briefcase]
+project_name = "Prombee"
+bundle = "io.prombee"
+version = "@VERSION@"
+url = "https://github.com/Flo-Ari/Prombee"
+license.file = "LICENSE"
+author = "Flo-Ari"
+[tool.briefcase.app.prombee_mobile]
+formal_name = "Prombee"
+description = "提示蜂 · 提示词编辑器"
+sources = ["src/prombee", "src/prombee_mobile"]
+requires = []
+[tool.briefcase.app.prombee_mobile.iOS]
+requires = ["toga-iOS==0.6.0"]
+min_os_version = "17.0"
+info."NSAppTransportSecurity" = { NSAllowsLocalNetworking = true }
+info."NSMicrophoneUsageDescription" = "语音输入提示词"
+info."LSSupportsOpeningDocumentsInPlace" = true
+info."UIFileSharingEnabled" = true

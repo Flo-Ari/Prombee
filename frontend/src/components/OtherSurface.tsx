@@ -1,3 +1,4 @@
+import { isMobile } from "../editor/platform";
 export function OtherSurface() {
   return (
     <section
@@ -81,10 +82,16 @@ export function OtherSurface() {
         </label>
         <p className="muted">
           {
-            "\n            窗口列表包含系统可识别的已打开窗口，浏览器页面以窗口当前标签为准。\n          "
+            isMobile ? "选择本机已安装的应用；网页可填写地址，复制成功后打开，再自行粘贴。" : "窗口列表包含系统可识别的已打开窗口，浏览器页面以窗口当前标签为准。"
           }
         </p>
       </section>
+      {isMobile && <section className="other-section mobile-theme" aria-label="主题">
+        <h3>主题</h3>
+        <div role="tablist" aria-label="主题选项">{[["light","浅色"],["dark","深色"],["system","根据系统"]].map(([value,label]) =>
+          <button key={value} data-mobile-theme={value} className="状态类样式 button-state" role="tab" aria-selected={value === "system"}>{label}</button>
+        )}</div>
+      </section>}
       <button
         id="clearUserData"
         title="重置设置、分组与最近记录；保留磁盘上的 TXT 词集和附件"

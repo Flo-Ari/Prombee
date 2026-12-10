@@ -43,8 +43,12 @@ jobs:
           if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'WebView2 installer signature is not a valid Microsoft signature.' }
           if ((Get-Item $installer).Length -lt 50000000) { throw 'Expected the complete offline x64 runtime installer.' }
           (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content ([System.IO.Path]::ChangeExtension($installer, '.sha256')) -Encoding ascii
-      - name: Build standalone executable
-        run: python -m PyInstaller build_tools/windows/app.spec --noconfirm --workpath .cache/prombee/pyinstaller-windows --distpath dist/windows
+      - name: Build internal installer payload
+        run: |
+          python -m PyInstaller build_tools/windows/app.spec --noconfirm --workpath .cache/prombee/pyinstaller-windows --distpath dist/windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = (Get-Content frontend/package.json -Raw | ConvertFrom-Json).version
+          python build_tools/check_bundle_version.py dist/windows/Prombee.exe $version
       - name: Packaged native window, Unicode clipboard and close-save smoke test
         shell: pwsh
         run: |
@@ -84,7 +88,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Prombee-Windows-x64
-          path: dist/windows/*.exe
+          path: dist/windows/*-Windows-x64-Setup.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()

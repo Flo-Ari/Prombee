@@ -87,18 +87,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Verify executables and generate the complete manifest
+      - name: Verify installer artifacts and generate the complete manifest
         run: |
-          python -m pip install PyInstaller==6.22.3
           mkdir -p release
-          gh release download "v$VERSION" --pattern "Prombee-$VERSION-Linux-x86_64-Portable" --dir release
           python3 - <<'PY'
           from pathlib import Path
-          import hashlib,os,shutil,subprocess,sys
+          import hashlib,os,shutil
           version=os.environ['VERSION'];out=Path('release')
-          names=[f'Prombee-{version}-Linux-x86_64-Portable',f'Prombee-{version}-Windows-x64-Portable.exe',f'Prombee-{version}-Linux-RedHat-noarch.rpm',f'Prombee-{version}-Linux-Debian-all.deb',f'Prombee-{version}-Windows-x64-Setup.exe']
-          sources=[Path('staged/windows/Prombee.exe'),Path('staged/redhat')/names[2],Path('staged/debian')/names[3],Path('staged/windows')/names[4]]
-          for source,name in zip(sources,names[1:]):
+          names=[f'Prombee-{version}-Linux-RedHat-noarch.rpm',f'Prombee-{version}-Linux-Debian-all.deb',f'Prombee-{version}-Windows-x64-Setup.exe']
+          sources=[Path('staged/redhat')/names[0],Path('staged/debian')/names[1],Path('staged/windows')/names[2]]
+          for source,name in zip(sources,names):
               assert source.is_file() and source.stat().st_size>1000000
               shutil.copy2(source,out/name)
           if os.environ.get('ANDROID_RUN'):
@@ -106,15 +104,11 @@ jobs:
               source=Path('staged/android')/name
               assert source.is_file() and source.stat().st_size>1000000
               shutil.copy2(source,out/name);names.append(name)
-          for suffix,source in [('Linux-Uninstall.sh','build_tools/packaging/linux/uninstall.sh'),('Windows-Uninstall.cmd','build_tools/packaging/windows/uninstall.cmd')]:
-              name=f'Prombee-{version}-{suffix}';shutil.copy2(source,out/name);names.append(name)
-          for name in names[:2]:subprocess.run([sys.executable,'build_tools/check_bundle_version.py',str(out/name),version],check=True)
           (out/f'Prombee-{version}-SHA256.txt').write_text(''.join(hashlib.sha256((out/n).read_bytes()).hexdigest()+'  '+n+'\n' for n in names))
           PY
       - name: Publish only after all tested packages are available
         run: |
-          gh release upload "v$VERSION" "release/Prombee-$VERSION-Windows-x64-Portable.exe" "release/Prombee-$VERSION-Linux-RedHat-noarch.rpm" "release/Prombee-$VERSION-Linux-Debian-all.deb" "release/Prombee-$VERSION-SHA256.txt" "release/Prombee-$VERSION-Windows-x64-Setup.exe" --clobber
-          gh release upload "v$VERSION" "release/Prombee-$VERSION-Linux-Uninstall.sh" "release/Prombee-$VERSION-Windows-Uninstall.cmd" --clobber
+          gh release upload "v$VERSION" "release/Prombee-$VERSION-Linux-RedHat-noarch.rpm" "release/Prombee-$VERSION-Linux-Debian-all.deb" "release/Prombee-$VERSION-SHA256.txt" "release/Prombee-$VERSION-Windows-x64-Setup.exe" --clobber
           if [ -n "$ANDROID_RUN" ]; then gh release upload "v$VERSION" "release/Prombee-$VERSION-Android-arm64-x86_64-Release.apk" --clobber; fi
           gh release edit "v$VERSION" --draft=false --prerelease
           python3 build_tools/release_retention.py --apply --backup release/previous-releases.json

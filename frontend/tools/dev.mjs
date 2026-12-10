@@ -12,6 +12,12 @@ const python =
   process.env.PROMBEE_PYTHON ||
   candidates.map((path) => resolve(root, path)).find(existsSync) ||
   (process.platform === "win32" ? "python" : "python3");
+const mobile = process.argv.includes("--mobile");
+const apiPort = mobile ? "8766" : "8765";
+const uiPort = mobile ? "5174" : "5173";
+const apiArgs = [resolve(root, "backend/prombee/preview.py"), "--port", apiPort];
+if (mobile) apiArgs.push("--data-dir", resolve(root, ".cache/prombee/mobile-preview/data"));
+console.log(`Prombee → http://127.0.0.1:${uiPort}/${mobile ? "developer/mobile/" : ""}`);
 const children = [];
 let stopping = false;
 function stop(code = 0) {
@@ -21,10 +27,10 @@ function stop(code = 0) {
   process.exitCode = code;
 }
 for (const [command, args] of [
-  [python, [resolve(root, "backend/prombee/preview.py")]],
+  [python, apiArgs],
   [process.execPath, [resolve(frontend, "node_modules/vite/bin/vite.js")]],
 ]) {
-  const child = spawn(command, args, { stdio: "inherit", cwd: frontend });
+  const child = spawn(command, args, { stdio: "inherit", cwd: frontend, env: { ...process.env, PROMBEE_API_PORT: apiPort, PROMBEE_UI_PORT: uiPort } });
   children.push(child);
   child.on("error", (error) => {
     console.error(error.message);

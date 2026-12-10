@@ -1,77 +1,164 @@
-/* mobile-surface — Android and ?mobile=1 preview; one vertical content scroller. */
-html.mobile { height:100%; width:100%; overflow:hidden; }
+/* mobile-surface — touch layout, independent from desktop sidebar geometry. */
+html.mobile { width:100%; height:100%; overflow:hidden; }
 .mobile body, .mobile #root { width:100%; height:100dvh; min-width:0; overflow:hidden; }
 .mobile #root { display:flex; flex-direction:column; }
 .mobile * { box-sizing:border-box; }
-.mobile .workspace { display:block; flex:1; min-height:0; min-width:0; overflow:hidden; }
-.mobile .workspace > main { width:100%; height:100%; margin:0 !important; padding:0 10px 18px; overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:contain; }
-.mobile .window-chrome { position:static; display:flex; flex-wrap:wrap; width:100%; padding:12px 0 8px; gap:8px; }
-.mobile .window-chrome .window-header { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; width:100%; flex-basis:100%; overflow:visible; }
-.mobile .window-header > * { min-width:0; max-width:100%; }
-.mobile .window-header #editorTab { grid-column:span 3; width:100%; justify-content:flex-start; height:48px; padding:0; }
-.mobile #editorTab .brand-lockup { height:44px; width:auto; max-width:100%; }
-.mobile .window-header #copy { width:100%; height:44px; }
-.mobile .window-header .select-shell { width:100% !important; }
-.mobile .window-header [data-select-id="recentSets"] { grid-column:span 2; }
-.mobile .window-header .separator, .mobile .window-header .spacer { display:none; }
-.mobile .window-controls { width:100%; justify-content:flex-end; }
-.mobile .window-controls #settingsTab, .mobile .window-controls #theme { min-height:40px; width:44px; }
-.mobile :is(#minimizeWindow,#maximizeWindow,#closeWindow,#shortcutsTab,#shortcutsPanel,#floatingButton,#floatingPanel,.keys,#insertShortcutHint,.display-resizer,#chooseLocation,.agent-settings) { display:none !important; }
-.mobile .tool-rail { position:static; display:block; width:100%; max-width:none; height:auto; margin:0 0 12px; padding:8px 0; overflow:visible; }
-.mobile .tool-rail .toolbar, .mobile .workspace #compareToolbar { display:flex; flex-flow:row wrap; gap:8px; padding:0; width:100%; height:auto; overflow:visible; }
-.mobile .toolbar[hidden], .mobile [hidden] { display:none !important; }
-.mobile .tool-rail .toolbar > * { flex:0 1 auto; max-width:100%; width:auto; }
-.mobile .tool-rail .select-shell { width:104px !important; }
-.mobile .toolbar .separator { display:none; }
-.mobile button, .mobile .dropdown-trigger { min-height:38px; touch-action:manipulation; }
-.mobile .toolbar input#size { width:58px; min-height:38px; }
-.mobile :is(.display-area,#paper,#previewPaper,#comparePanel,.settings-card,#libraryDisplay) { width:100% !important; max-width:100% !important; min-width:0; margin:10px 0; padding:14px 10px; overflow-wrap:anywhere; }
-.mobile .row { min-width:0; margin:6px 0; padding:8px; gap:4px; flex-wrap:wrap; }
-.mobile .row .content { min-width:0; flex:1 1 150px; overflow-wrap:anywhere; word-break:break-word; }
-.mobile .row-leading { min-width:0; gap:3px; }
-.mobile .row .row-actions { margin-left:auto; }
-.mobile .row :is(.add-heading,.eye,.remove,.fold) { width:32px; min-height:36px; }
-.mobile .row .drag-handle { display:none; }
-.mobile .library-grid { display:flex; flex-direction:column; min-width:0; }
-.mobile :is(#libraryGroups,#libraryForm,.library-card) { position:static !important; width:100% !important; min-width:0; margin:8px 0; }
-.mobile #groupsList { display:flex; flex-wrap:wrap; gap:6px; }
-.mobile .library-card h2 { font-size:16px; }
-.mobile :is(.set-row,.set-actions,.library-form-row) { flex-wrap:wrap; min-width:0; }
-.mobile :is(.set-name,#libraryName,input,select) { max-width:100%; min-width:0; }
-.mobile .set-actions { width:100%; justify-content:flex-end; }
-.mobile #attachmentGallery { position:static; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; max-height:none; height:auto; margin:18px 0 0; padding:10px; overflow:visible; transform:none; }
-.mobile #attachmentGallery .attachment-add, .mobile #attachmentGallery .attachment-toggle { grid-column:1 / -1; }
+.mobile [hidden], .mobile .toolbar[hidden] { display:none !important; }
+.mobile .workspace { display:block; flex:1; min-width:0; min-height:0; overflow:hidden; }
+.mobile .workspace > main { width:100%; height:100%; margin:0 !important; padding:0 10px 18px; overflow-y:auto; overflow-x:hidden; overscroll-behavior-y:contain; scroll-padding-block:12px 24px; }
+.mobile button, .mobile .dropdown-trigger { touch-action:manipulation; min-height:28px; font-size:14px; }
+.mobile button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+.mobile :is(input,select,textarea) { min-width:0; max-width:100%; font-size:16px; }
+.mobile :is(#minimizeWindow,#maximizeWindow,#closeWindow,#shortcutsTab,#shortcutsPanel,#floatingButton,#floatingPanel,.keys,#insertShortcutHint,.display-resizer,.agent-settings,#chooseLocation) { display:none !important; }
+.mobile :is(.window-header,.toolbar) .separator, .mobile :is(.window-header,.toolbar) .spacer { display:none !important; }
+/* Compact header wraps naturally; DOM order is retained for keyboard navigation. */
+.mobile header.window-chrome { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-evenly; gap:4px; padding:6px 0; width:100%; position:relative; background:var(--paper); border-radius:0 0 10px 10px; }
+.mobile .window-chrome :is(.window-header,.window-controls) { display:contents; }
+.mobile .window-chrome :is(button,.select-shell) { min-width:0; max-width:100%; width:auto !important; margin:0; flex:0 0 auto; }
+.mobile .window-chrome button { height:30px; min-height:30px; padding:4px 7px; }
+.mobile .window-chrome #editorTab { width:38px !important; height:36px; padding:2px; border-radius:8px; order:0; }
+.mobile #editorTab .brand-lockup { width:32px; height:32px; object-fit:contain; }
+.mobile .window-chrome #copy { width:32px !important; height:30px; border-radius:8px; order:1; }
+.mobile .window-chrome #settingsTab { width:auto !important; padding:4px 7px; border-radius:var(--button-radius, 6px); }
+.mobile .window-chrome #mobileNavigation { order:3; font-size:12px; }
+.mobile .window-chrome [data-select-id="recentSets"] { order:4; max-width:150px; }
+.mobile .window-chrome #deleteRound { order:5; width:26px !important; height:30px; min-height:30px; display:flex; }
+.mobile .window-chrome [data-select-id="documents"] { order:6; max-width:105px; }
+.mobile .window-chrome #newDoc { order:7; width:26px !important; height:30px; min-height:30px; }
+.mobile .window-chrome :is(#template,#libraryTab,#compare,#preview,#commonTab,#settingsTab) { display:none; order:8; }
+.mobile .window-chrome.navigation-open :is(#template,#libraryTab,#compare,#preview,#commonTab,#settingsTab) { display:flex; align-items:center; justify-content:center; }
+.mobile .window-chrome #theme { display:none !important; }
+.mobile .window-chrome [role="tab"]::after { display:none !important; }
+.mobile .window-chrome [role="tab"][aria-selected="true"]:not(#editorTab) { background:var(--hover); color:var(--blue); border-radius:8px; box-shadow:inset 0 -2px var(--blue); }
+.mobile .window-chrome #editorTab::after { display:none; }
+/* Two compact editing rows, with an explicit expandable formatting section. */
+.mobile .workspace .tool-rail { position:static; display:block; width:100%; max-width:none; height:auto; margin:0 0 12px; padding:8px; overflow:visible; background:var(--paper); border-radius:12px; }
+.mobile .workspace .toolbar.app-bar { justify-content:space-evenly; display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; gap:4px; width:100%; height:auto; padding:0; overflow:visible; }
+.mobile .workspace #editorToolbar { justify-content:space-evenly; display:flex; flex-wrap:wrap; gap:4px; }
+.mobile .workspace #editorToolbar > * { min-width:0; max-width:100%; width:auto !important; margin:0; }
+.mobile #editorToolbar #voiceInput { order:-6; }
+.mobile #editorToolbar #multiSelect { order:-5; }
+.mobile #editorToolbar #undo { order:-4; }
+.mobile #editorToolbar #redo { order:-3; }
+.mobile #editorToolbar #mobileFormatting { order:-2; font-size:12px; }
+.mobile #editorToolbar [data-select-id="listType"] { order:-1; }
+.mobile #editorToolbar [data-select-id="headingLevel"] { display:none !important; }
+.mobile #editorToolbar:not(.formatting-open) > :is([data-select-id="font"],#size,#bold,#italic,.color-control,#clear) { display:none; }
+.mobile #editorToolbar #size { width:68px !important; min-width:68px; height:28px; min-height:28px; padding-inline:6px; }
+.mobile #editorToolbar .color-control { height:28px; min-width:28px; display:flex; align-items:center; justify-content:center; }
+.mobile #editorToolbar :is(#batchControls,#hierarchyControls,#copyAll) { flex-basis:auto; }
+.mobile .workspace #batchControls { flex-flow:row wrap; align-items:center; justify-content:flex-end; }
+.mobile .workspace #hierarchyControls { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; }
+.mobile #hierarchyControls label { min-width:0; font-size:12px; }
+.mobile .toolbar .select-shell { min-width:0; width:auto !important; max-width:100%; }
+.mobile .toolbar button { padding:6px; line-height:1.3; }
+.mobile .button-state.状态类样式:hover { transform:none; }
+.mobile .workspace .toolbar :is(button,.dropdown-trigger) { min-height:28px; }
+.mobile .header-tab-pointer { display:none; }
+.mobile .dropdown-trigger { height:28px; font-size:13px; }
+.mobile .dropdown-option { min-height:28px; font-size:15px; white-space:normal; overflow-wrap:anywhere; }
+.mobile .dropdown-popup { max-width:calc(100vw - 16px); overscroll-behavior:contain; }
+/* Leading marker, editable content and compact actions share a single row. */
+.mobile :is(.display-area,#paper,#previewPaper,#comparePanel,.settings-card,#libraryDisplay) { width:100% !important; max-width:100% !important; min-width:0; margin:10px 0; padding:12px 8px; overflow-wrap:anywhere; }
+.mobile #paper { padding:8px; }
+.mobile #paper .row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:2px; margin:8px 0; padding:6px 0; min-width:0; }
+.mobile #paper .row-leading { grid-column:1; grid-row:1; align-self:center; display:flex; align-items:center; gap:0; min-width:0; padding:0; min-height:28px; }
+.mobile #paper .row-leading .marker { font-size:12px; min-width:18px; width:18px; padding:0; line-height:1.4; text-align:center; }
+.mobile #paper .row-leading :is(.fold,.fold-spacer) { width:16px; min-width:16px; height:28px; padding:0; font-size:22px; }
+.mobile #paper .row-leading .fold-spacer { display:none; }
+.mobile #paper .row-leading input { width:20px; height:20px; min-width:20px; margin:0 2px 0 0; }
+.mobile #paper .row-leading:has(input) .marker { display:none; }
+.mobile #paper .drag-handle { display:none; }
+.mobile #paper .content { grid-column:2; grid-row:1; width:100%; min-width:0; min-height:28px; padding:7px 2px; overflow-wrap:anywhere; word-break:break-word; scroll-margin-block:16px 80px; }
+.mobile #paper .row-controls { grid-column:3; grid-row:1; align-self:center; display:flex; flex-wrap:nowrap; justify-content:flex-end; gap:0; min-width:0; margin:0; padding:0; }
+.mobile #paper .row-controls :is(button,.button-frameless) { width:22px; height:26px; min-width:22px; min-height:26px; margin:0; padding:3px; }
+.mobile #paper .row-controls .copy-branch { width:auto; min-width:0; padding:3px; font-size:11px; }
+.mobile #paper .row-controls svg { width:18px; height:18px; }
+.mobile #paper .row:not(:last-child) { border-bottom:1px solid var(--line); }
+.mobile #headingMenu { max-width:calc(100vw - 16px); max-height:65dvh; overflow-y:auto; }
+/* Files use stacked cards, with a full-width name and wrapping actions. */
+.mobile #libraryPanel { min-width:0; }
+.mobile :is(#libraryGroups,#libraryForm,.library-card) { position:static !important; width:100% !important; min-width:0; margin:8px 0; padding:12px 8px; }
+.mobile #libraryDisplay { min-height:0; padding:8px; }
+.mobile #libraryGroups::before, .mobile .workspace::before { display:none; }
+.mobile #libraryGroups { background:var(--app-bar-background); border-radius:12px; }
+.mobile #libraryGroups h2 { font-size:16px; margin:0 0 8px; }
+.mobile #groupsList { display:flex; flex-wrap:wrap; gap:4px; }
+.mobile .library-create-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+.mobile #libraryNameLabel { grid-column:1 / -1; min-width:0; }
+.mobile #libraryName { width:100%; min-height:28px; }
+.mobile #createTemporarySet { grid-column:1 / -1; }
+.mobile :is(.set-row,.set-info,.set-name-line) { min-width:0; width:100%; }
+.mobile .set-name-line { display:flex; flex-direction:column; align-items:stretch; gap:4px; }
+.mobile .set-name-line .set-name { width:100%; max-width:100%; min-height:28px; text-align:left; }
+.mobile .set-actions { display:flex; flex-wrap:wrap; width:100%; gap:4px; }
+.mobile .set-info small { white-space:normal; overflow-wrap:anywhere; }
+.mobile .library-popover { max-width:calc(100vw - 16px); max-height:60dvh; overflow-y:auto; }
+/* Attachments remain in the content flow; no reserved desktop side gutter. */
+.mobile #attachmentGallery { position:static; display:flex; flex-direction:column; width:100%; height:auto; min-height:0; max-height:none; margin:16px 0 0; padding:8px; overflow:visible; transform:none; }
+.mobile #attachmentGallery .attachment-items { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; height:auto; overflow:visible; flex:none; gap:4px; }
+.mobile #attachmentGallery :is(.attachment-add,.attachment-toggle) { grid-column:1 / -1; min-height:28px; }
 .mobile #attachmentGallery.collapsed { display:flex; flex-direction:column; }
-.mobile .attachment-card { min-width:0; width:100%; }
-.mobile .attachment-card img { max-width:100%; }
+.mobile .attachment-actions { flex-wrap:wrap; }
+.mobile .attachment-reference { flex:1; min-width:50px; overflow-wrap:anywhere; }
+.mobile .attachment-card { width:100%; min-width:0; }
+.mobile .attachment-card :is(img,video) { max-width:100%; }
+/* History pairs stack with per-cell labels instead of two narrow columns. */
+.mobile .workspace #compareToolbar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.mobile #compareToolbar label { min-width:0; width:auto; font-size:12px; }
+.mobile #compareToolbar .toolbar-note { grid-column:1 / -1; }
+.mobile #comparePanel .comparison-head { display:none; }
 .mobile #diffScroll { height:auto; max-height:none; overflow:visible; }
 .mobile #diffRows { min-width:0; }
-.mobile :is(.diff-row,.diff-head) { display:flex; flex-direction:column; }
-.mobile :is(.diff-cell,.diff-line,pre,code,.markdown-preview) { min-width:0; max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; overflow-x:visible; }
+.mobile .diff-row { display:flex; flex-direction:column; border-bottom:1px solid var(--line); }
+.mobile .diff-cell { display:grid; grid-template-columns:24px minmax(0,1fr); gap:4px; padding:8px; border-left:0; min-width:0; }
+.mobile .diff-cell::before { content:attr(data-round); grid-column:1 / -1; font:12px/1.4 system-ui,sans-serif; color:var(--muted); }
+.mobile .diff-cell + .diff-cell { border-top:1px dashed var(--line); }
+.mobile .line-number { font-size:11px; flex-basis:24px; }
+.mobile :is(.diff-text,pre,code,.markdown-preview) { min-width:0; max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; overflow-x:visible; }
 .mobile :is(table,img,video) { max-width:100%; }
 .mobile .markdown-preview table { table-layout:fixed; width:100%; }
-.mobile .copy-jump-target { display:flex; flex-wrap:wrap; min-width:0; }
-.mobile footer { flex:none; padding:8px 10px; min-height:40px; gap:8px; font-size:11px; }
+.mobile #previewToolbar > button, .mobile #settingsToolbar > button { flex:0 1 auto; width:auto; }
+.mobile .settings-card h2 { font-size:20px; }
+.mobile .other-section { display:flex; flex-wrap:wrap; gap:10px; }
+.mobile .other-section h3 { flex-basis:100%; margin:0 0 4px; }
+.mobile .setting-switch { flex:1 1 110px; min-height:28px; padding:10px; font-size:14px; text-align:center; }
+.mobile .copy-jump-target { display:grid; grid-template-columns:minmax(0,1fr) max-content; width:100%; gap:4px; }
+.mobile .copy-jump-target > label { grid-column:1 / -1; }
+.mobile .copy-jump-target .select-shell { width:100% !important; min-width:0; }
+.mobile #copyJumpUrlRow { width:100%; }
+.mobile #copyJumpUrl { width:100%; min-height:28px; }
+.mobile .other-section .muted { width:100%; margin:0; font-size:12px; }
+.mobile #updatesPanel .update-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.mobile footer { flex:none; padding:6px 10px; min-height:28px; gap:4px; font-size:11px; }
 .mobile #status { max-width:38%; overflow-wrap:anywhere; }
-.mobile #stats { margin-left:auto; }
-.mobile #headingMenu { max-width:calc(100vw - 20px); }
-.mobile .dropdown-popup { max-width:calc(100vw - 16px); }
-.mobile .dropdown-option { white-space:normal; overflow-wrap:anywhere; }
-/* Compact touch controls; desktop sidebar widths never leak into the phone rail. */
-.mobile header.window-chrome { position:relative; background:var(--paper); border-radius:0 0 16px 16px; }
-.mobile .window-header #editorTab { grid-column:span 2; }
-.mobile .window-header #copy { grid-column:3; }
-.mobile .window-header #template { grid-column:1; }
-.mobile .window-controls { position:absolute; top:14px; right:0; width:calc(25% - 6px); gap:0; }
-.mobile .window-controls #settingsTab, .mobile .window-controls #theme { width:50%; min-width:0; }
-.mobile .window-header > button, .mobile .window-header .dropdown-trigger { min-height:38px !important; height:auto; }
-.mobile .tool-rail { background:var(--paper); border-radius:14px; padding:10px; }
-.mobile .tool-rail .toolbar > button { width:auto !important; min-width:38px; flex:0 0 auto; }
-.mobile #voiceInput { width:38px !important; }
-.mobile .tool-rail .toolbar > .select-shell { flex:1 1 90px; width:auto !important; }
-.mobile .tool-rail .toolbar .color-control { width:38px !important; }
-.mobile .comparison-head { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
-.mobile .diff-cell { padding:8px; }
-.mobile .diff-cell + .diff-cell { border-top:1px dashed var(--line); }
+.mobile #stats { margin-left:auto; white-space:nowrap; }
+.mobile .attachment-card > span:not(.attachment-kind) { white-space:normal; overflow:visible; overflow-wrap:anywhere; text-overflow:clip; }
+.mobile .attachment-actions button { min-width:44px; min-height:28px; }
+@media (max-width:360px) {
+  .mobile #attachmentGallery .attachment-items { grid-template-columns:minmax(0,1fr); }
+}
 
-.mobile #updatesPanel .update-actions { display:none; }
+/* Native scrollbars stay hidden while touch, wheel and footer navigation still scroll. */
+.mobile * { scrollbar-width:none; }
+.mobile *::-webkit-scrollbar { display:none; }
+.mobile button, .mobile .dropdown-trigger { min-height:28px; width:auto; padding:4px 7px; line-height:1.25; }
+.mobile .dropdown-trigger { height:30px; }
+.mobile .dropdown-option { min-height:30px; padding:6px 9px; }
+.mobile #paper .content { font-size:var(--mobile-doc-size,12pt); padding:4px 1px; min-height:28px; }
+.mobile #paper .heading.h1 .content { font-size:15pt; }
+.mobile #paper .heading.h2 .content { font-size:14pt; }
+.mobile #paper .heading.h3 .content { font-size:13pt; }
+.mobile #paper .heading:is(.h4,.h5,.h6) .content { font-size:12pt; }
+.mobile .marker-control { position:relative; display:inline-flex; align-items:center; justify-content:center; min-width:18px; min-height:28px; }
+.mobile #paper .row-leading .marker { color:var(--text); font-family:system-ui,sans-serif; font-weight:700; }
+.mobile .marker-level { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.mobile .setting-switch { flex:0 1 auto; min-height:28px; padding:6px 9px; }
+.mobile #clearUserData { display:block; width:max-content; max-width:100%; margin:20px auto 8px; background:#e58a91; color:#fff; border-color:#e58a91; }
+.mobile .mobile-theme [role="tablist"] { display:flex; flex-wrap:wrap; gap:6px; }
+.mobile .mobile-theme [aria-selected="true"] { color:#fff; background:var(--blue); }
+.mobile .mobile-tooltip { position:fixed; z-index:10000; max-width:calc(100vw - 24px); padding:8px 10px; border-radius:8px; background:var(--text); color:var(--paper); font:12px/1.5 system-ui; pointer-events:none; box-shadow:var(--shadow); }
+
+.mobile #paper .row-leading:has(input) .marker-control { display:none; }
+
+.mobile .library-create-row > button { justify-self:start; }

@@ -1,3 +1,4 @@
+import { isMobile } from "../editor/platform";
 // Existing markup and identifiers are preserved for desktop integration.
 export function EditorToolbar() {
   return (
@@ -7,6 +8,10 @@ export function EditorToolbar() {
       role="toolbar"
       aria-label="文字格式"
     >
+      {isMobile && <button id="mobileFormatting" aria-expanded="false" onClick={event => {
+        const expanded = event.currentTarget.closest(".toolbar")!.classList.toggle("formatting-open");
+        event.currentTarget.setAttribute("aria-expanded", String(expanded));
+      }}>格式</button>}
       <button
         id="voiceInput"
         aria-pressed="false"
