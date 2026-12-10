@@ -18,11 +18,11 @@ class ApplePackagingTests(unittest.TestCase):
         spec=importlib.util.spec_from_file_location('ios_build',ROOT/'build_tools/ios/build.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         with tempfile.TemporaryDirectory() as folder:
             stage=module.stage(Path(folder))
-            config=tomllib.loads((stage/'pyproject.toml').read_text())
+            config=tomllib.loads((stage/'pyproject.toml').read_text(encoding='utf-8'))
             self.assertIn('toga-iOS==0.6.0',config['tool']['briefcase']['app']['prombee_mobile']['iOS']['requires'])
             self.assertTrue((stage/'src/prombee_mobile/frontend/dist/index.html').is_file())
             self.assertTrue((stage/'src/prombee/services/library.py').is_file())
-            compile((stage/'src/prombee_mobile/__main__.py').read_text(),'ios entry','exec')
+            compile((stage/'src/prombee_mobile/__main__.py').read_text(encoding='utf-8'),'ios entry','exec')
             self.assertFalse((stage/'data').exists())
             self.assertFalse(any(stage.rglob('*.lock')))
     def test_ios_host_reuses_shared_workspace_and_native_copy_without_desktop_features(self):
@@ -116,7 +116,7 @@ class ApplePackagingTests(unittest.TestCase):
             root=Path(folder);project=root/'Prombee.xcodeproj';project.mkdir()
             config=root/'ExportOptions.plist';config.write_bytes(plistlib.dumps({'method':'release-testing','teamID':'EXAMPLE123'}))
             destination=root/'dist/new.ipa';calls=[]
-            version=json.loads((ROOT/'frontend/package.json').read_text())['version']
+            version=json.loads((ROOT/'frontend/package.json').read_text(encoding='utf-8'))['version']
             generated_version=[version]
             def run(command,**kwargs):
                 calls.append(command)

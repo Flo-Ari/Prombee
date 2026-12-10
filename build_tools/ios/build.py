@@ -12,18 +12,18 @@ ROOT=Path(__file__).resolve().parents[2]
 
 
 def stage(destination):
-    version=json.loads((ROOT/'frontend/package.json').read_text())['version']
+    version=json.loads((ROOT/'frontend/package.json').read_text(encoding='utf-8'))['version']
     destination.mkdir(parents=True,exist_ok=True)
     def copy(source,target):
         if target.exists():shutil.rmtree(target)
         shutil.copytree(source,target,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
     copy(ROOT/'backend/prombee',destination/'src/prombee')
     package=destination/'src/prombee_mobile';package.mkdir(parents=True,exist_ok=True)
-    (package/'__init__.py').write_text('')
-    (package/'__main__.py').write_text('from prombee.adapters.ios.app import main\nmain().main_loop()\n')
+    (package/'__init__.py').write_text('',encoding='utf-8')
+    (package/'__main__.py').write_text('from prombee.adapters.ios.app import main\nmain().main_loop()\n',encoding='utf-8')
     copy(ROOT/'frontend/dist',package/'frontend/dist')
     copy(ROOT/'backend/prombee/resources',package/'backend/prombee/resources')
-    (destination/'pyproject.toml').write_text((ROOT/'build_tools/ios/pyproject.toml.in').read_text().replace('@VERSION@',version))
+    (destination/'pyproject.toml').write_text((ROOT/'build_tools/ios/pyproject.toml.in').read_text(encoding='utf-8').replace('@VERSION@',version),encoding='utf-8')
     shutil.copy2(ROOT/'LICENSE',destination/'LICENSE')
     shutil.copy2(ROOT/'NOTICE',destination/'NOTICE')
     return destination
@@ -78,7 +78,7 @@ def main():
     if args.package:
         projects=list((output/'build').rglob('Prombee.xcodeproj'))
         if len(projects)!=1:raise SystemExit('没有找到唯一的 Prombee Xcode 项目')
-        version=json.loads((ROOT/'frontend/package.json').read_text())['version']
+        version=json.loads((ROOT/'frontend/package.json').read_text(encoding='utf-8'))['version']
         artifact=ROOT/'dist'/f'Prombee-{version}-iOS-arm64-Install.ipa'
         print(export_ipa(projects[0],args.export_options,artifact,version))
     else:
