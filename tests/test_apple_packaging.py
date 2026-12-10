@@ -1,7 +1,7 @@
 """Check Apple staging and shared iOS APIs on Linux without pretending to run UIKit."""
 import importlib.util
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import sys
 import tempfile
 import tomllib
@@ -77,7 +77,7 @@ class ApplePackagingTests(unittest.TestCase):
         board=Board()
         native=SimpleNamespace(NSPasteboard=SimpleNamespace(generalPasteboard=lambda:board),NSPasteboardItem=Item,
                                NSPasteboardTypeString='text',NSPasteboardTypeFileURL='file')
-        foundation=SimpleNamespace(NSURL=SimpleNamespace(fileURLWithPath_=lambda path:SimpleNamespace(absoluteString=lambda:Path(path).as_uri())))
+        foundation=SimpleNamespace(NSURL=SimpleNamespace(fileURLWithPath_=lambda path:SimpleNamespace(absoluteString=lambda:PurePosixPath(path).as_uri())))
         with patch.dict(sys.modules,{'AppKit':native,'Foundation':foundation}):
             clipboard_text('提示词原文',['/tmp/a.png','/tmp/含空格 文档.pdf'])
             self.assertEqual([item.values['text'] for item in board.items],['提示词原文','提示词原文'])
