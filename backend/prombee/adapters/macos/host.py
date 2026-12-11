@@ -84,5 +84,5 @@ def main():
                 point=NSEvent.mouseLocation();height=NSScreen.mainScreen().frame().size.height
                 emit('cursor',{'x':point.x-orb.x,'y':height-point.y-orb.y})
             except Exception: pass
-    try: webview.start(track,gui='cocoa')
+    try: webview.start(track,gui='cocoa',private_mode=False,storage_path=str(data/'webview'))
     finally: stop.set();server.server_close()

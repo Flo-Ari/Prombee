@@ -140,7 +140,7 @@ class GtkFloating:
         self.orb.add_css_class('prombee-orb')
         css=Gtk.CssProvider();css.load_from_data(b'window.prombee-orb {background: transparent; box-shadow:none; border:none;}')
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(),css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        self.view=WebKit.WebView();rgba=Gdk.RGBA();rgba.parse('rgba(0,0,0,0)');self.view.set_background_color(rgba)
+        self.view=WebKit.WebView(network_session=editor.get_network_session());rgba=Gdk.RGBA();rgba.parse('rgba(0,0,0,0)');self.view.set_background_color(rgba)
         self.orb.set_child(self.view)
         # Handle the grab at the native parent, before WebKit's pointer capture.
         # The window manager owns movement; no JS/Python/resize loop runs per pixel.

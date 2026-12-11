@@ -20,7 +20,9 @@ test('mobile one-click update stays visible and checks, downloads and opens the 
  }});
  try{
   await ui.show();assert.equal($('installUpdate').hidden,false);assert.equal($('installUpdate').textContent,'一键更新');
-  assert.match($('currentVersion').textContent,/修订 2/);
+  assert.equal($('currentVersion').textContent,'0.9.26');
+  assert.equal($('latestVersion').textContent,'最新版本 0.9.26');
+  assert.doesNotMatch($('settingsTab').title,/修订/);
   await $('installUpdate').onclick();assert.deepEqual(actions,['check','install']);assert.ok(saves>=2);assert.equal(closed,0);
   assert.equal($('installUpdate').disabled,false);
   await $('installUpdate').onclick();assert.deepEqual(actions,['check','install','install']);

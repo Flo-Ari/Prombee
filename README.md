@@ -33,7 +33,7 @@ macOS 与 iOS 正在适配，尚未提供可安装的发布包。
 
 联网启动后自动检查并缓存可用更新，不会在下载时要求管理员密码。在“设置 → 更新”中确认安装；也可下载新安装包，覆盖原安装位置。Android 安装更新时可能需要允许安装来自本应用的软件。
 
-Windows 在“设置 → 应用”中卸载；Linux 使用 `sudo dnf remove prombee` 或 `sudo apt remove prombee`，也可使用安装包自带的卸载入口。桌面卸载保留词集与用户数据。Android 使用系统卸载功能，卸载前请另存需要保留的词集。详见 [卸载说明](docs/UNINSTALL.md)。
+Windows 在“设置 → 应用”中卸载；Linux 从应用菜单选择“卸载提示蜂”或运行 `prombee-uninstall`。完整卸载会删除本地词集、附件、设置与缓存，卸载前请另存需要保留的词集。Android 使用系统卸载功能。详见 [卸载说明](docs/UNINSTALL.md)。
 
 ## 保存与携带
 

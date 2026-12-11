@@ -65,7 +65,8 @@ def main():
             titlebar.set_visible(False)
             self.window.set_titlebar(titlebar)
             server.pick_path = self.pick_path
-            self.web=WebKit.WebView()
+            session=WebKit.NetworkSession.new(str(data/'webview/data'),str(data/'webview/cache'))
+            self.web=WebKit.WebView(network_session=session)
             self.closing=False
             self.saved_close=False
             self.file_picker_cancel=None

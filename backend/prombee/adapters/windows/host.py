@@ -36,6 +36,12 @@ def main():
     args = parser.parse_args()
     if os.name != 'nt':
         parser.error('This entry point requires Windows; use backend/prombee/__main__.py on Linux.')
+    # Inno's uninstaller asks the user to close every editor/orb before cleanup.
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+    kernel.CreateMutexW.restype = wintypes.HANDLE
+    instance_mutex = kernel.CreateMutexW(None, False, 'Prombee.Desktop')
+    if not instance_mutex: raise ctypes.WinError(ctypes.get_last_error())
     from prombee.adapters.data_location import resolve_data_folder
     from prombee.adapters.windows.picker import choose_windows_folder
     application = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else ROOT

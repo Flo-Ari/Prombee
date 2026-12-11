@@ -132,7 +132,7 @@ jobs:
           fi
           gh release upload "v$VERSION" "release/Prombee-$VERSION-Linux-RedHat-noarch.rpm" "release/Prombee-$VERSION-Linux-Debian-all.deb" "release/Prombee-$VERSION-SHA256.txt" "release/Prombee-$VERSION-Windows-x64-Setup.exe" --clobber
           if [ -n "$ANDROID_RUN" ]; then gh release upload "v$VERSION" "release/Prombee-$VERSION-Android-arm64-x86_64-Release.apk" --clobber; fi
-          gh release edit "v$VERSION" --draft=false --prerelease --notes-file release/notes.md
+          gh release edit "v$VERSION" --draft=false --prerelease --title "Prombee $VERSION" --notes-file release/notes.md
           python3 build_tools/release_retention.py --apply --backup release/previous-releases.json
 
       - uses: actions/upload-artifact@v4

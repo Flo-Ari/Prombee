@@ -68,7 +68,7 @@ jobs:
           $version = (Get-Content frontend/package.json -Raw | ConvertFrom-Json).version
           & $compiler "/DAppVersion=$version" build_tools/packaging/windows/prombee.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Install, verify application-folder data and preserve it during uninstall
+      - name: Install, upgrade without data loss and verify complete uninstall
         shell: pwsh
         run: |
           $version = (Get-Content frontend/package.json -Raw | ConvertFrom-Json).version
@@ -83,8 +83,39 @@ jobs:
           if (-not ($result.headerDrag -and $result.resizeBorders -and $result.startupEditorOnly -and $result.closeSave)) { throw 'Native drag/startup/save checks failed.' }
           if ($result.dataDir -ne (Join-Path $install 'data')) { throw 'Data was saved outside the application folder.' }
           Get-Content $report
-          $uninstall = Start-Process (Join-Path $install 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
-          if ($uninstall.ExitCode -ne 0 -or -not (Test-Path (Join-Path $install 'data/library.json'))) { throw 'Uninstall removed user data.' }
+          # Updating must retain every saved byte; only explicit uninstall purges.
+          $saved = Get-FileHash (Join-Path $install 'data/library.json')
+          $upgrade = Start-Process "dist/windows/Prombee-$version-Windows-x64-Setup.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$install`"" -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0 -or (Get-FileHash (Join-Path $install 'data/library.json')).Hash -ne $saved.Hash) { throw 'Upgrade lost user data.' }
+          $registry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{E7B57908-C881-4A19-BD64-25713CDCBF48}_is1'
+          if (-not (Test-Path $registry)) { throw 'Installer did not register its uninstaller.' }
+          $local = Join-Path $env:RUNNER_TEMP 'prombee-uninstall-local'
+          $private = Join-Path $local 'Prombee'
+          $chosen = Join-Path $env:RUNNER_TEMP 'prombee-chosen-data'
+          New-Item -ItemType Directory -Force "$private/data/updates", "$private/data/webview", $chosen | Out-Null
+          Set-Content "$private/data/other.json" '{}'
+          Set-Content "$private/data/updates/cached.exe" 'test cached package'
+          Set-Content "$private/data/webview/profile" 'test browser profile'
+          Set-Content "$chosen/library.json" '{"sets":[]}'
+          Set-Content "$chosen/kept.txt" 'Unrelated user document'
+          Set-Content "$chosen/managed.txt" "Prombee TXT 1`n@settings {}"
+          @{path=$chosen;application=$install} | ConvertTo-Json | Set-Content (Join-Path $install 'data-location.json')
+          New-Item 'HKCU:\Software\Prombee' -Force | Out-Null
+          New-Item 'HKCU:\Software\Prombee-Uninstall-Control' -Force | Out-Null
+          $previousLocal = $env:LOCALAPPDATA
+          try {
+            $env:LOCALAPPDATA = $local
+            $uninstall = Start-Process (Join-Path $install 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+            if ($uninstall.ExitCode -ne 0) { throw 'Uninstaller failed.' }
+          } finally { $env:LOCALAPPDATA = $previousLocal }
+          for ($i=0; $i -lt 40 -and (Test-Path $install); $i++) { Start-Sleep -Milliseconds 250 }
+          if (Test-Path $install) { Get-ChildItem $install -Recurse; throw 'Installation files remain after uninstall.' }
+          if ((Test-Path $private) -or (Test-Path "$chosen/library.json") -or (Test-Path "$chosen/managed.txt")) { throw 'Application data remains after uninstall.' }
+          if ((Test-Path $registry) -or (Test-Path 'HKCU:\Software\Prombee')) { throw 'Prombee registry keys remain after uninstall.' }
+          if (-not (Test-Path "$chosen/kept.txt") -or -not (Test-Path 'HKCU:\Software\Prombee-Uninstall-Control')) { throw 'Uninstaller removed unrelated data.' }
+          $shortcuts = Join-Path ([Environment]::GetFolderPath('Programs')) 'Prombee'
+          if (Test-Path $shortcuts) { throw 'Start menu shortcuts remain after uninstall.' }
+          Remove-Item 'HKCU:\Software\Prombee-Uninstall-Control' -Force
       - uses: actions/upload-artifact@v4
         with:
           name: Prombee-Windows-x64

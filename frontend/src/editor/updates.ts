@@ -52,18 +52,17 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
   async function paint(value) {
     if (disposed) return;
     canInstall = !!value.canInstall;
-    const buildLabel = value.latestBuild > 1 ? `（修订 ${value.latestBuild}）` : "";
     const available =
       value.updateAvailable ??
       (!!value.latest &&
         !["current", "installed", "restart"].includes(value.status));
     updateHint = available
-      ? `可更新至 ${value.latest || "新版本"}${buildLabel}，${value.cached || value.status === "ready" ? "已缓存，点击安装更新" : value.status === "downloading" ? "正在后台下载缓存，安装需手动确认" : "等待下载缓存，安装需手动确认"}`
+      ? `可更新至 ${value.latest || "新版本"}，${value.cached || value.status === "ready" ? "已缓存，点击安装更新" : value.status === "downloading" ? "正在后台下载缓存，安装需手动确认" : "等待下载缓存，安装需手动确认"}`
       : "";
     refreshHints();
-    $("currentVersion").textContent = (value.current || "—") + (value.currentBuild > 1 ? `（修订 ${value.currentBuild}）` : "");
+    $("currentVersion").textContent = value.current || "—";
     $("latestVersion").textContent = value.latest
-      ? "最新版本 " + value.latest + buildLabel
+      ? "最新版本 " + value.latest
       : "";
     $("updateStatus").textContent =
       value.message ||

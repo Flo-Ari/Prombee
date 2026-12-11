@@ -9,9 +9,14 @@ if not getattr(sys, 'frozen', False):
 
 
 def main():
+    if sys.argv[1:] == ['--uninstall-data']:
+        from prombee.adapters.uninstall import main as uninstall
+        application = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parents[2]
+        sys.argv = [sys.argv[0]]
+        return uninstall(application)
     platform = 'windows' if os.name == 'nt' else 'macos' if sys.platform == 'darwin' else 'linux'
-    import_module(f'prombee.adapters.{platform}.host').main()
+    return import_module(f'prombee.adapters.{platform}.host').main()
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
