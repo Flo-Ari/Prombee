@@ -115,7 +115,16 @@ def cleanup(application, *, user=None, temporary=None, auxiliary=()):
             if os.name != 'nt' and path.stat(follow_symlinks=False).st_uid != os.getuid(): continue
             remove(path)
         except FileNotFoundError: pass
-    prune(temporary / 'prombee-file-locks')
+    lock_folder = temporary / 'prombee-file-locks'
+    if lock_folder.is_dir() and not lock_folder.is_symlink() and not (hasattr(lock_folder, 'is_junction') and lock_folder.is_junction()):
+        # Deleted/renamed collections no longer appear in library.json. Their
+        # hashed lock files still belong to Prombee, not to another application.
+        for path in lock_folder.iterdir():
+            if len(path.name) != 64 or any(c not in '0123456789abcdef' for c in path.name): continue
+            try:
+                if os.name == 'nt' or path.stat(follow_symlinks=False).st_uid == os.getuid(): remove(path)
+            except FileNotFoundError: pass
+    prune(lock_folder)
     for path in auxiliary: remove(Path(path))
     # Distribution package managers do not own bytecode from earlier launches.
     for name in ('backend', 'frontend'):
