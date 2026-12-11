@@ -192,10 +192,12 @@ def main():
                 result['foregroundRestore']=True
             result['floatingRoundTrip']=True
             marker = 'Prombee Windows 测试 🐝'
-            attachment=data/'clipboard-附件.txt';attachment.write_text('fixture',encoding='utf-8')
-            clipboard_text(marker,[str(attachment.resolve())])
-            assert clipboard_text() == marker, 'Unicode clipboard round trip failed'
-            assert clipboard_files()==[str(attachment.resolve())], 'File clipboard round trip failed'
+            import tempfile
+            with tempfile.TemporaryDirectory(prefix='prombee-smoke-') as fixtures:
+                attachment=Path(fixtures)/'clipboard-附件.txt';attachment.write_text('fixture',encoding='utf-8')
+                clipboard_text(marker,[str(attachment.resolve())])
+                assert clipboard_text() == marker, 'Unicode clipboard round trip failed'
+                assert clipboard_files()==[str(attachment.resolve())], 'File clipboard round trip failed'
             result['attachmentClipboard']=True
             window.run_js("document.getElementById('newDoc').click(); const e=document.querySelector('.content'); e.textContent='Windows close-save 测试'; e.dispatchEvent(new Event('input',{bubbles:true}));")
             result.update(ok=True, ui=state, clipboard=True)

@@ -41,7 +41,7 @@ jobs:
       - name: Verify complete native uninstall
         run: |
           printf 'y\n' | sudo env -u SUDO_USER HOME="$RUNNER_TEMP/prombee-uninstall-home" XDG_DATA_HOME="$RUNNER_TEMP/prombee-smoke" XDG_CACHE_HOME="$RUNNER_TEMP/prombee-uninstall-cache" XDG_CONFIG_HOME="$RUNNER_TEMP/prombee-uninstall-config" /usr/bin/prombee-uninstall --deb
-          test ! -e "$RUNNER_TEMP/prombee-smoke/prombee"
+          if [ -e "$RUNNER_TEMP/prombee-smoke/prombee" ]; then find "$RUNNER_TEMP/prombee-smoke/prombee" -print; exit 1; fi
           test ! -e /usr/bin/prombee
           test ! -e /usr/bin/prombee-uninstall
           test ! -e /usr/share/applications/prombee.desktop

@@ -17,6 +17,7 @@ DATA_FILES = (
     'library.json', 'library-v1-backup.json', 'workspace.json', '.workspace.lock',
     '.rename-pending.json', 'other.json', 'shortcuts.json', 'shortcuts-version.json',
     'floating.json', 'display.json', 'shortcuts.lock', 'display.lock',
+    'floating.lock', 'other.lock', 'floating.tmp', 'other.tmp', 'display.tmp',
     '提示峰常用词集.lock', 'speech-session.cookie', 'startup.log',
 )
 DATA_DIRECTORIES = ('attachments', 'updates', 'recovery', 'webview')

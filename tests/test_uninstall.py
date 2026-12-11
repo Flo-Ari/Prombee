@@ -51,6 +51,21 @@ class CleanupTests(unittest.TestCase):
         self.assertTrue(external.exists()); self.assertTrue((shared/'runtime').exists())
         self.assertEqual(self.clean(), [], 'cleanup is idempotent')
 
+    def test_real_application_preferences_leave_no_lock_or_cache_files(self):
+        from prombee.services.application import ApplicationServices
+        data=self.app/'data'
+        services=ApplicationServices(ROOT,data,dev=True)
+        try:
+            services.floating.save_position((40,60,520,420))
+            services.other.theme('dark')
+            services.display.save({'width':900})
+            services.shortcuts.load()
+        finally: services.close()
+        self.assertTrue((data/'floating.lock').exists())
+        self.assertTrue((data/'other.lock').exists())
+        self.assertEqual(self.clean(),[])
+        self.assertFalse(data.exists(),list(data.rglob('*')) if data.exists() else [])
+
     def test_selected_folder_keeps_unrelated_files_and_removes_managed_prompts(self):
         selected = self.root / 'project'; selected.mkdir()
         kept = selected/'notes.txt'; kept.write_text('unrelated')
