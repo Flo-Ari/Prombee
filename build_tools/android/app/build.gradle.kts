@@ -5,6 +5,8 @@ plugins {
 }
 val repo = rootProject.projectDir.resolve("../..").canonicalFile
 val appVersion = Regex("__version__ = \"([^\"]+)\"").find(repo.resolve("backend/prombee/__init__.py").readText())!!.groupValues[1]
+val appBuild = Regex("__build__ = (\\d+)").find(repo.resolve("backend/prombee/__init__.py").readText())!!.groupValues[1].toInt()
+require(appBuild in 1..99) { "Build revision must fit the Android versionCode revision slot" }
 android {
     namespace = "io.prombee.android"
     compileSdk = 36
@@ -13,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionName = appVersion
-        versionCode = appVersion.split('.').map(String::toInt).let { it[0]*1000000 + it[1]*1000 + it[2] }
+        versionCode = appVersion.split('.').map(String::toInt).let { (it[0]*1000000 + it[1]*1000 + it[2])*100 + appBuild }
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     sourceSets["main"].java.srcDir(repo.resolve("backend/prombee/adapters/android/native"))

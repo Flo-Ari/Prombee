@@ -10,7 +10,7 @@ import subprocess
 import sys
 import threading
 import urllib.request
-from .. import __version__
+from .. import __version__, __build__
 from ..adapters.storage import atomic_write
 
 REPOSITORY = 'Flo-Ari/Prombee'
@@ -22,6 +22,12 @@ MAX_DOWNLOAD = 400 * 1024 * 1024
 def version_key(value):
     match = VERSION.fullmatch(value or '')
     return tuple(map(int, match.groups())) if match else None
+
+
+def release_build(release):
+    """Old releases are build 1; replacement releases declare their revision."""
+    match = re.search(r'<!--\s*prombee-build:\s*([1-9]\d{0,3})\s*-->', release.get('body') or '')
+    return int(match.group(1)) if match else 1
 
 
 def choose_asset(names, version, mode):
@@ -65,7 +71,7 @@ class Updater:
                 self.mode = distribution_package_mode(os_release)
         if self.mode in ('linux','windows') and platform.machine().lower() not in ('x86_64','amd64'): self.mode='source'
         if package_mode is not None: self.mode = package_mode
-        self.state = {'current':__version__, 'status':'idle', 'latest':None, 'progress':0, 'message':'', 'mode':self.mode,
+        self.state = {'current':__version__, 'currentBuild':__build__, 'latestBuild':None, 'status':'idle', 'latest':None, 'progress':0, 'message':'', 'mode':self.mode,
                       'canInstall':self.mode != 'source', 'channel':'preview',
                       'updateAvailable':False, 'cached':False, 'lastError':''}
         self.candidate = None
@@ -83,7 +89,7 @@ class Updater:
             value = json.loads(self.record.read_text(encoding='utf-8'))
             candidate = value['candidate']
             version, name = candidate['version'], candidate['name']
-            if (version_key(version) is None or version_key(version) <= version_key(__version__)
+            if (version_key(version) is None or (version_key(version), candidate.get('build', 1)) <= (version_key(__version__), __build__)
                     or value['mode'] != self.mode or choose_asset([name], version, self.mode) != name
                     or candidate['manifest'] != f'Prombee-{version}-SHA256.txt'
                     or not re.fullmatch(r'[a-f0-9]{64}', value['digest'])): return
@@ -91,7 +97,7 @@ class Updater:
             if not package.is_file() or not 0 < package.stat().st_size <= MAX_DOWNLOAD: return
             self.candidate, self.package, self.digest = candidate, package, value['digest']
             # Large files are verified by the worker, never on the UI startup thread.
-            self.change(latest=version, status='available', updateAvailable=True,
+            self.change(latest=version, latestBuild=candidate.get('build', 1), status='available', updateAvailable=True,
                         message='发现已缓存的新版本，等待校验')
         except (OSError, ValueError, KeyError, TypeError):
             pass
@@ -212,23 +218,24 @@ class Updater:
             name=choose_asset(assets,version,self.mode)
             manifest=f'Prombee-{version}-SHA256.txt'
             if (name or self.mode=='source') and manifest in assets:
-                candidates.append((key,version,name,manifest))
+                candidates.append((key,release_build(release),version,name,manifest))
         if not candidates:
             self.clear_cache(); self.candidate=None
-            self.change(status='current', latest=None, updateAvailable=False, lastError='', message='暂无已发布的兼容更新');return
-        key,version,name,manifest=max(candidates)
-        self.change(latest=version)
-        if key <= version_key(__version__):
+            self.change(status='current', latest=None, latestBuild=None, updateAvailable=False, lastError='', message='暂无已发布的兼容更新');return
+        key,build,version,name,manifest=max(candidates)
+        self.change(latest=version, latestBuild=build)
+        if (key,build) <= (version_key(__version__),__build__):
             self.clear_cache(); self.candidate=None
             self.change(status='current', updateAvailable=False, lastError='', message='已是最新版本');return
-        candidate={'version':version,'name':name,'manifest':manifest}
+        candidate={'version':version,'build':build,'name':name,'manifest':manifest}
         if self.candidate != candidate: self.clear_cache()
         self.candidate=candidate
         self.change(status='available', updateAvailable=True, lastError='', message='发现新版本' if self.mode!='source' else '发现新版本，请在桌面版中更新')
 
     def url(self, name):
         from urllib.parse import quote
-        return f'https://github.com/{REPOSITORY}/releases/download/v{self.candidate["version"]}/{quote(name)}'
+        suffix = '?build='+str(self.candidate.get('build',1)) if self.candidate.get('build',1)>1 else ''
+        return f'https://github.com/{REPOSITORY}/releases/download/v{self.candidate["version"]}/{quote(name)}'+suffix
 
     def download(self):
         candidate=dict(self.candidate)

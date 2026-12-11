@@ -44,6 +44,7 @@ def main():
     parser.add_argument('--version', default=json.loads((ROOT / 'frontend/package.json').read_text())['version'])
     parser.add_argument('--output', type=Path, default=ROOT / 'dist')
     args = parser.parse_args()
+    build=int(re.search(r'__build__ = (\d+)',(ROOT/'backend/prombee/__init__.py').read_text(encoding='utf-8'))[1])
     if not re.fullmatch(r'[0-9][0-9A-Za-z.+~:-]*', args.version):
         parser.error('invalid Debian package version')
     timestamp = int(os.environ.get('SOURCE_DATE_EPOCH', time.time()))
@@ -64,7 +65,7 @@ def main():
     add(ROOT / 'build_tools/packaging/linux/prombee-uninstall.desktop', 'usr/share/applications/prombee-uninstall.desktop')
     add(ROOT / 'frontend/dist/logo.svg', 'usr/share/icons/hicolor/scalable/apps/prombee.svg')
     size = (sum(len(data) for data, _ in files.values()) + 1023) // 1024
-    control = (ROOT / 'build_tools/packaging/debian/control.in').read_text().replace('@VERSION@', args.version).replace('@SIZE@', str(size))
+    control = (ROOT / 'build_tools/packaging/debian/control.in').read_text().replace('@VERSION@', args.version+'-'+str(build)).replace('@SIZE@', str(size))
     md5sums = ''.join(f'{hashlib.md5(content).hexdigest()}  {name}\n' for name, (content, _) in sorted(files.items()))
     control_archive = tar_bytes({'control': (control.encode(), 0o644), 'md5sums': (md5sums.encode(), 0o644)}, timestamp)
     args.output.mkdir(parents=True, exist_ok=True)

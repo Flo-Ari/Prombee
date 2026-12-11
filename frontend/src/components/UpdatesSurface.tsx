@@ -1,3 +1,4 @@
+import { isMobile } from "../editor/platform";
 export function UpdatesSurface() {
   return (
     <section
@@ -23,8 +24,8 @@ export function UpdatesSurface() {
       ></progress>
       <div className="update-actions">
         <button id="checkUpdate">{"检查更新"}</button>
-        <button id="installUpdate" className="primary" hidden={true}>
-          {"更新并重启"}
+        <button id="installUpdate" className="primary" hidden={!isMobile} title={isMobile ? "检查、下载并校验更新，在系统中确认安装" : "更新并重启"}>
+          {isMobile ? "一键更新" : "更新并重启"}
         </button>
       </div>
     </section>

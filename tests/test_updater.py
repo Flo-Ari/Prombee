@@ -112,6 +112,43 @@ class UpdateTests(unittest.TestCase):
         helper=Path(arguments[1]).read_text()
         self.assertIn('PROMBEE_DATA_DIR="$data_dir" /usr/bin/gio launch /usr/share/applications/prombee.desktop',helper)
 
+    def test_windows_detects_same_version_setup_revision_and_preserves_cache_until_installed(self):
+        from prombee.services import updater as module
+        version=module.__version__;name=f'Prombee-{version}-Windows-x64-Setup.exe'
+        manifest=f'Prombee-{version}-SHA256.txt';raw=b'Windows setup revision 2'
+        release={'tag_name':'v'+version,'body':'<!-- prombee-build: 2 -->','prerelease':True,
+                 'assets':[{'name':n,'state':'uploaded'} for n in (name,manifest)]}
+        def connect(updater):
+            updater.fetch=lambda url,limit=0:json.dumps([release]).encode() if url==API else (hashlib.sha256(raw).hexdigest()+'  '+name).encode()
+        with patch.object(module,'__build__',1):
+            updater=Updater(ROOT,self.path,package_mode='windows');connect(updater)
+            with patch('urllib.request.urlopen',return_value=Response(raw)):updater.refresh()
+            self.assertEqual(updater.snapshot()['currentBuild'],1)
+            self.assertEqual(updater.snapshot()['latestBuild'],2)
+            self.assertEqual(updater.snapshot()['status'],'ready')
+            self.assertTrue(updater.url(name).endswith('?build=2'))
+            restored=Updater(ROOT,self.path,package_mode='windows');restored.verify()
+            self.assertEqual(restored.candidate['build'],2)
+        with patch.object(module,'__build__',2):
+            current=Updater(ROOT,self.path,package_mode='windows');connect(current);current.refresh()
+            self.assertEqual(current.snapshot()['status'],'current')
+            self.assertFalse(current.snapshot()['updateAvailable']);self.assertFalse(updater.record.exists())
+
+    def test_same_version_new_revision_invalidates_old_cache_and_downloads_fresh_bytes(self):
+        from prombee.services import updater as module
+        version=module.__version__;name=f'Prombee-{version}-Windows-x64-Setup.exe';manifest=f'Prombee-{version}-SHA256.txt'
+        updater=Updater(ROOT,self.path,package_mode='windows')
+        raw=[b'revision 3'];build=[module.__build__+1]
+        def fetch(url,limit=0):
+            if url==API:return json.dumps([{'tag_name':'v'+version,'body':f'<!-- prombee-build: {build[0]} -->','assets':[{'name':n,'state':'uploaded'} for n in (name,manifest)]}]).encode()
+            return (hashlib.sha256(raw[0]).hexdigest()+'  '+name).encode()
+        updater.fetch=fetch
+        with patch('urllib.request.urlopen',side_effect=lambda *args,**kwargs:Response(raw[0])):updater.refresh()
+        first=updater.digest;raw[0]=b'revision 4';build[0]+=1
+        with patch('urllib.request.urlopen',side_effect=lambda *args,**kwargs:Response(raw[0])):updater.refresh()
+        self.assertNotEqual(updater.digest,first);self.assertEqual(updater.package.read_bytes(),raw[0])
+        self.assertEqual(updater.candidate['build'],build[0]);updater.verify()
+
 
 class PlatformArtifactTests(unittest.TestCase):
     def test_only_installers_are_selected_even_when_legacy_portables_exist(self):

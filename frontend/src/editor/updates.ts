@@ -7,7 +7,8 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
     closing = false,
     started = false,
     disposed = false,
-    updateHint = "";
+    updateHint = "",
+    canInstall = false;
   const busy = ["checking", "downloading", "installing", "restart"];
   function refreshHints() {
     for (const [id, label] of [
@@ -46,21 +47,23 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
     clearTimeout(timer);
     $("updateStatus").textContent = message;
     $("checkUpdate").disabled = false;
-    $("installUpdate").disabled = false;
+    $("installUpdate").disabled = !canInstall;
   }
   async function paint(value) {
     if (disposed) return;
+    canInstall = !!value.canInstall;
+    const buildLabel = value.latestBuild > 1 ? `（修订 ${value.latestBuild}）` : "";
     const available =
       value.updateAvailable ??
       (!!value.latest &&
         !["current", "installed", "restart"].includes(value.status));
     updateHint = available
-      ? `可更新至 ${value.latest || "新版本"}，${value.cached || value.status === "ready" ? "已缓存，点击安装更新" : value.status === "downloading" ? "正在后台下载缓存，安装需手动确认" : "等待下载缓存，安装需手动确认"}`
+      ? `可更新至 ${value.latest || "新版本"}${buildLabel}，${value.cached || value.status === "ready" ? "已缓存，点击安装更新" : value.status === "downloading" ? "正在后台下载缓存，安装需手动确认" : "等待下载缓存，安装需手动确认"}`
       : "";
     refreshHints();
-    $("currentVersion").textContent = value.current || "—";
+    $("currentVersion").textContent = (value.current || "—") + (value.currentBuild > 1 ? `（修订 ${value.currentBuild}）` : "");
     $("latestVersion").textContent = value.latest
-      ? "最新版本 " + value.latest
+      ? "最新版本 " + value.latest + buildLabel
       : "";
     $("updateStatus").textContent =
       value.message ||
@@ -71,11 +74,11 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
     $("updateProgress").value = value.progress || 0;
     $("checkUpdate").disabled = busy.includes(value.status) || working;
     $("installUpdate").hidden =
-      !value.canInstall ||
-      !["available", "ready", "installed", "installer"].includes(value.status);
-    $("installUpdate").disabled = working;
+      !isMobile && (!canInstall ||
+      !["available", "ready", "installed", "installer"].includes(value.status));
+    $("installUpdate").disabled = working || busy.includes(value.status) || !canInstall;
     $("installUpdate").textContent =
-      (isMobile || value.mode?.startsWith("macos-")) ? "安装更新" : value.status === "installed" ? "重启应用" : "更新并重启";
+      isMobile ? "一键更新" : value.mode?.startsWith("macos-") ? "安装更新" : value.status === "installed" ? "重启应用" : "更新并重启";
     if (["current", "error", "installer"].includes(value.status)) {
       installRequested = false;
       working = false;
@@ -132,7 +135,8 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
       const value = await api();
       if (value.status === "installer") { await beforeInstall(); await paint(await api("install")); }
       else if (["ready", "installed"].includes(value.status)) await paint(value);
-      else await paint(await api("download"));
+      else if (busy.includes(value.status)) await paint(value);
+      else await paint(await api(value.status === "available" ? "download" : "check"));
     } catch (e) {
       error(e.message);
     }

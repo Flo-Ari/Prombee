@@ -1,6 +1,6 @@
 Name:           prombee
 Version:        @VERSION@
-Release:        1
+Release:        @REVISION@
 Summary:        Lightweight desktop prompt editor
 License:        Apache-2.0
 URL:            https://github.com/Flo-Ari/Prombee

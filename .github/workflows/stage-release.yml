@@ -2,6 +2,11 @@ name: Stage tested preview release
 on:
   workflow_dispatch:
     inputs:
+      replace_existing:
+        description: Replace this published version only after all new packages pass validation
+        type: boolean
+        default: false
+        required: false
       target:
         description: Exact commit already tested on every platform
         required: true
@@ -35,14 +40,15 @@ jobs:
       REDHAT_RUN: ${{ inputs.redhat_run }}
       DEBIAN_RUN: ${{ inputs.debian_run }}
       ANDROID_RUN: ${{ inputs.android_run }}
+      REPLACE_EXISTING: ${{ inputs.replace_existing }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.target }}
-      - name: Validate exact successful runs and a private draft
+      - name: Validate exact successful runs and release replacement authorization
         run: |
           python3 - <<'PY'
-          import json,os,re,subprocess
+          import ast,json,os,re,subprocess
           from pathlib import Path
           def gh(*args):return json.loads(subprocess.check_output(['gh',*args]))
           version=os.environ['VERSION'];target=os.environ['TARGET']
@@ -56,8 +62,20 @@ jobs:
           if os.environ.get('ANDROID_RUN'):
               value=gh('api',f"repos/{repo}/actions/runs/{os.environ['ANDROID_RUN']}")
               assert value['head_sha']==target and value['conclusion']=='success' and value['path']=='.github/workflows/android.yml'
-          draft=gh('release','view','v'+version,'--json','isDraft,targetCommitish')
-          assert draft['isDraft'] and draft['targetCommitish']==target
+          release=gh('api',f'repos/{repo}/releases/tags/v{version}')
+          build=next(ast.literal_eval(n.value) for n in ast.parse(Path('backend/prombee/__init__.py').read_text()).body if isinstance(n,ast.Assign) and any(getattr(t,'id','')=='__build__' for t in n.targets))
+          assert isinstance(build,int) and 1<=build<=99
+          if os.environ.get('REPLACE_EXISTING')=='true':
+              old=re.search(r'<!--\s*prombee-build:\s*(\d+)\s*-->',release.get('body') or '')
+              assert (not release['draft'] or release['target_commitish']==target) and not release.get('immutable') and build>int(old.group(1) if old else 1)
+          else:
+              assert release['draft'] and release['target_commitish']==target
+          notes=Path(f'docs/releases/{version}.md')
+          body=notes.read_text(encoding='utf-8') if notes.exists() else release.get('body') or ''
+          body=re.sub(r'<!--\s*prombee-build:.*?-->','',body)
+          Path('release').mkdir(exist_ok=True)
+          Path('release/previous-release.json').write_text(json.dumps(release),encoding='utf-8')
+          Path('release/notes.md').write_text(body.rstrip()+f'\n\n<!-- prombee-build: {build} -->\n',encoding='utf-8')
           PY
       - uses: actions/download-artifact@v4
         with:
@@ -108,7 +126,18 @@ jobs:
           PY
       - name: Publish only after all tested packages are available
         run: |
+          if [ "$REPLACE_EXISTING" = true ]; then
+            gh release edit "v$VERSION" --draft=true --target "$TARGET"
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/v$VERSION" -f sha="$TARGET" -F force=true
+          fi
           gh release upload "v$VERSION" "release/Prombee-$VERSION-Linux-RedHat-noarch.rpm" "release/Prombee-$VERSION-Linux-Debian-all.deb" "release/Prombee-$VERSION-SHA256.txt" "release/Prombee-$VERSION-Windows-x64-Setup.exe" --clobber
           if [ -n "$ANDROID_RUN" ]; then gh release upload "v$VERSION" "release/Prombee-$VERSION-Android-arm64-x86_64-Release.apk" --clobber; fi
-          gh release edit "v$VERSION" --draft=false --prerelease
+          gh release edit "v$VERSION" --draft=false --prerelease --notes-file release/notes.md
           python3 build_tools/release_retention.py --apply --backup release/previous-releases.json
+
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.replace_existing
+        with:
+          name: Prombee-release-replacement-metadata
+          path: release/previous-release.json
+          if-no-files-found: ignore

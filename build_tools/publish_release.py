@@ -3,6 +3,8 @@
 import argparse
 import hashlib
 import json
+import re
+import tempfile
 from pathlib import Path
 import shutil
 import subprocess
@@ -43,7 +45,14 @@ def main():
     manifest=folder/f'Prombee-{version}-SHA256.txt'
     manifest.write_text(''.join(hashlib.sha256((folder/name).read_bytes()).hexdigest()+'  '+name+'\n' for name in inputs))
     tag='v'+version
-    subprocess.run(['gh','release','create',tag,'--repo','Flo-Ari/Prombee','--target',args.commit,'--draft','--prerelease','--title','Prombee '+version+' 预览版','--notes-file',str(args.notes_file)],check=True)
+    source=ROOT/'backend/prombee/__init__.py'
+    revision=re.search(r'__build__ = (\d+)',source.read_text(encoding='utf-8')) if source.exists() else None
+    build=int(revision.group(1)) if revision else 1
+    body=re.sub(r'<!--\s*prombee-build:.*?-->','',args.notes_file.read_text(encoding='utf-8'))
+    with tempfile.TemporaryDirectory(prefix='prombee-release-notes-') as temporary:
+        notes=Path(temporary)/'notes.md'
+        notes.write_text(body.rstrip()+f'\n\n<!-- prombee-build: {build} -->\n',encoding='utf-8')
+        subprocess.run(['gh','release','create',tag,'--repo','Flo-Ari/Prombee','--target',args.commit,'--draft','--prerelease','--title','Prombee '+version+' 预览版','--notes-file',str(notes)],check=True)
     subprocess.run(['gh','release','upload',tag,'--repo','Flo-Ari/Prombee',*[str(folder/name) for name in inputs],str(manifest)],check=True)
     subprocess.run(['gh','release','edit',tag,'--repo','Flo-Ari/Prombee','--draft=false','--prerelease'],check=True)
     prune_releases(apply=True, backup=folder/'previous-releases.json')
