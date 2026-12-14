@@ -78,8 +78,28 @@ jobs:
         run: |
           $version = (Get-Content frontend/package.json -Raw | ConvertFrom-Json).version
           $install = Join-Path $env:RUNNER_TEMP 'Prombee installed 测试'
-          $setup = Start-Process "dist/windows/Prombee-$version-Windows-x64-Setup.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$install`"" -Wait -PassThru
-          if ($setup.ExitCode -ne 0) { throw 'Installation failed.' }
+          function Invoke-InstallerPhase($phase, $program, $flags) {
+            $log = Join-Path $env:RUNNER_TEMP "prombee-$phase.log"
+            Write-Host "Prombee installer test: $phase"
+            $process = Start-Process $program -ArgumentList ($flags + "/LOG=`"$log`"") -PassThru
+            try {
+              if (-not $process.WaitForExit(120000)) {
+                $process.Kill($true)
+                throw "Prombee installer phase $phase timed out."
+              }
+              if ($process.ExitCode -ne 0) {
+                throw "Prombee installer phase $phase exited with code $($process.ExitCode)."
+              }
+            } catch {
+              if (Test-Path $log) { Get-Content $log -Tail 80 }
+              throw
+            }
+          }
+          $quiet = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
+          $setup = "dist/windows/Prombee-$version-Windows-x64-Setup.exe"
+          $installFlags = $quiet + "/DIR=`"$install`""
+          Invoke-InstallerPhase 'install' $setup $installFlags
+          Write-Host 'Prombee installer test: launch installed application'
           $report = Join-Path $env:GITHUB_WORKSPACE 'dist/windows/installer-smoke.json'
           $process = Start-Process (Join-Path $install 'Prombee.exe') -ArgumentList '--smoke-test', '--smoke-result', "`"$report`"" -PassThru
           if (-not $process.WaitForExit(180000)) { $process.Kill(); throw 'Installed application timed out.' }
@@ -90,8 +110,8 @@ jobs:
           Get-Content $report
           # Updating must retain every saved byte; only explicit uninstall purges.
           $saved = Get-FileHash (Join-Path $install 'data/library.json')
-          $upgrade = Start-Process "dist/windows/Prombee-$version-Windows-x64-Setup.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$install`"" -Wait -PassThru
-          if ($upgrade.ExitCode -ne 0 -or (Get-FileHash (Join-Path $install 'data/library.json')).Hash -ne $saved.Hash) { throw 'Upgrade lost user data.' }
+          Invoke-InstallerPhase 'upgrade' $setup $installFlags
+          if ((Get-FileHash (Join-Path $install 'data/library.json')).Hash -ne $saved.Hash) { throw 'Upgrade lost user data.' }
           $registry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{E7B57908-C881-4A19-BD64-25713CDCBF48}_is1'
           if (-not (Test-Path $registry)) { throw 'Installer did not register its uninstaller.' }
           $local = Join-Path $env:RUNNER_TEMP 'prombee-uninstall-local'
@@ -110,8 +130,7 @@ jobs:
           $previousLocal = $env:LOCALAPPDATA
           try {
             $env:LOCALAPPDATA = $local
-            $uninstall = Start-Process (Join-Path $install 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
-            if ($uninstall.ExitCode -ne 0) { throw 'Uninstaller failed.' }
+            Invoke-InstallerPhase 'uninstall' (Join-Path $install 'unins000.exe') $quiet
           } finally { $env:LOCALAPPDATA = $previousLocal }
           for ($i=0; $i -lt 40 -and (Test-Path $install); $i++) { Start-Sleep -Milliseconds 250 }
           if (Test-Path $install) { Get-ChildItem $install -Recurse; throw 'Installation files remain after uninstall.' }
@@ -133,4 +152,7 @@ jobs:
           path: |
             dist/windows/smoke-result.json
             dist/windows/installer-smoke.json
+            ${{ runner.temp }}/prombee-install.log
+            ${{ runner.temp }}/prombee-upgrade.log
+            ${{ runner.temp }}/prombee-uninstall.log
           if-no-files-found: ignore
