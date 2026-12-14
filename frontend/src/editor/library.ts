@@ -140,7 +140,6 @@ export function createLibraryUI({
   function paint() {
     if (isMobile && registry.temporaryDirectory) {
       location = registry.temporaryDirectory;
-      $("chosenLocation").textContent = "应用内 data 文件夹";
       $("libraryCreate").disabled = false;
     }
     if (registry.temporaryDirectory)

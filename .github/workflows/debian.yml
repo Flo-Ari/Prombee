@@ -2,8 +2,11 @@ name: Debian package
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
   workflow_dispatch:
 
 permissions:
@@ -12,11 +15,10 @@ permissions:
 jobs:
   debian:
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.target || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:

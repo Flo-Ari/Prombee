@@ -73,7 +73,7 @@ class Updater:
         if self.mode in ('linux','windows') and platform.machine().lower() not in ('x86_64','amd64'): self.mode='source'
         if package_mode is not None: self.mode = package_mode
         self.state = {'current':__version__, 'currentBuild':__build__, 'latestBuild':None, 'status':'idle', 'latest':None, 'progress':0, 'message':'', 'mode':self.mode,
-                      'canInstall':self.mode != 'source', 'channel':'preview',
+                      'canInstall':self.mode != 'source', 'channel':'stable',
                       'updateAvailable':False, 'cached':False, 'lastError':''}
         self.candidate = None
         self.package = None
@@ -212,8 +212,7 @@ class Updater:
         for release in releases:
             key=version_key(release.get('tag_name'))
             if release.get('draft') or key is None: continue
-            # Pre-1.0 users follow preview releases; stable users stay on stable releases.
-            if version_key(__version__)[0] >= 1 and release.get('prerelease'): continue
+            if release.get('prerelease'): continue
             version='.'.join(map(str,key))
             assets={a['name']:a for a in release.get('assets',[]) if a.get('state')=='uploaded'}
             name=choose_asset(assets,version,self.mode)

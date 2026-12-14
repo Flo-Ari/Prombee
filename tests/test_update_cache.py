@@ -39,7 +39,7 @@ class UpdateCacheTests(unittest.TestCase):
         return ('verified package ' + version).encode()
 
     def release(self, version):
-        return {'tag_name': 'v' + version, 'draft': False, 'prerelease': True,
+        return {'tag_name': 'v' + version, 'draft': False, 'prerelease': False,
                 'assets': [{'name': name, 'state': 'uploaded'} for name in
                            [f'Prombee-{version}-Linux-RedHat-noarch.rpm', f'Prombee-{version}-SHA256.txt']]}
 

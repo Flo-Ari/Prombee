@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish a complete preview release; never expose a partial update manifest."""
+"""Publish a complete release; never expose a partial update manifest."""
 import argparse
 import hashlib
 import json
@@ -20,7 +20,7 @@ def main():
     parser.add_argument("--android-artifact",type=Path)
     args=parser.parse_args()
     version=json.loads((ROOT/'frontend/package.json').read_text())['version']
-    if not version.startswith('0.'):parser.error('This publisher is for pre-1.0 preview releases')
+    if not re.fullmatch(r'\d+\.\d+\.\d+',version):parser.error('Invalid release version')
     folder=ROOT/'dist'/('release-'+version)
     folder.mkdir(exist_ok=True)
     inputs={f'Prombee-{version}-Linux-Debian-all.deb':ROOT/f'dist/Prombee-{version}-Linux-Debian-all.deb'}
@@ -52,9 +52,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix='prombee-release-notes-') as temporary:
         notes=Path(temporary)/'notes.md'
         notes.write_text(body.rstrip()+f'\n\n<!-- prombee-build: {build} -->\n',encoding='utf-8')
-        subprocess.run(['gh','release','create',tag,'--repo','Flo-Ari/Prombee','--target',args.commit,'--draft','--prerelease','--title','Prombee '+version,'--notes-file',str(notes)],check=True)
+        subprocess.run(['gh','release','create',tag,'--repo','Flo-Ari/Prombee','--target',args.commit,'--draft','--title','Prombee '+version,'--notes-file',str(notes)],check=True)
     subprocess.run(['gh','release','upload',tag,'--repo','Flo-Ari/Prombee',*[str(folder/name) for name in inputs],str(manifest)],check=True)
-    subprocess.run(['gh','release','edit',tag,'--repo','Flo-Ari/Prombee','--draft=false','--prerelease'],check=True)
+    subprocess.run(['gh','release','edit',tag,'--repo','Flo-Ari/Prombee','--draft=false','--prerelease=false','--latest'],check=True)
     prune_releases(apply=True, backup=folder/'previous-releases.json')
 
 if __name__=='__main__':main()

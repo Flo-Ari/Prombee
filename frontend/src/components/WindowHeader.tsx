@@ -26,6 +26,15 @@ export function WindowHeader() {
       <span className="update-dot" aria-hidden="true"></span>
     </button>
   );
+  const templateTab = <button id="template" role="tab" aria-controls="editorPanel">模板</button>;
+  const libraryTab = <button id="libraryTab" role="tab" aria-controls="libraryPanel">文件</button>;
+  const pageTabs = (
+    <>
+      <button id="compare" role="tab" aria-controls="comparePanel">历史</button>
+      <button id="preview" role="tab" aria-controls="previewPanel">预览</button>
+      <button id="commonTab" role="tab" aria-controls="editorPanel">常用</button>
+    </>
+  );
   return (
     <header className="window-chrome app-bar">
       <div className="window-header">
@@ -63,9 +72,7 @@ export function WindowHeader() {
             <path d="m5 12 4 4L20 5"></path>
           </svg>
         </button>
-        <button id="template" role="tab" aria-controls="editorPanel">
-          {"\n          模板\n        "}
-        </button>
+        {!isMobile && templateTab}
         <button id="newDoc" aria-label="新建" title="新建">
           {"＋"}
         </button>
@@ -74,24 +81,20 @@ export function WindowHeader() {
           {"−"}
         </button>
         <span className="separator header-separator" aria-hidden="true"></span>
-        <button id="libraryTab" role="tab" aria-controls="libraryPanel">
-          {"\n          文件\n        "}
-        </button>
+        {!isMobile && libraryTab}
         <select id="recentSets" aria-label="最近使用的提示词集"></select>
         <span className="separator header-separator" aria-hidden="true"></span>
-        <button id="compare" role="tab" aria-controls="comparePanel">
-          {"\n          历史\n        "}
-        </button>
-        <button id="preview" role="tab" aria-controls="previewPanel">
-          {"\n          预览\n        "}
-        </button>
-        <button id="commonTab" role="tab" aria-controls="editorPanel">
-          {"\n          常用\n        "}
-        </button>
-        {isMobile && <>
-          {settingsButton}
-          <button id="updatesTab" role="tab" aria-controls="updatesPanel">更新<span className="update-dot" aria-hidden="true"></span></button>
-        </>}
+        {isMobile ? (
+          <div className="window-page-tabs">
+            {templateTab}
+            {libraryTab}
+            {pageTabs}
+            <button id="updatesTab" role="tab" aria-controls="updatesPanel">
+              更新<span className="update-dot" aria-hidden="true"></span>
+            </button>
+            {settingsButton}
+          </div>
+        ) : pageTabs}
         <div className="spacer drag-space" aria-hidden="true"></div>
       </div>
       <div className="window-controls">

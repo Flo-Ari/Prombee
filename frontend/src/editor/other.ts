@@ -1,3 +1,4 @@
+import { isMobile } from "./platform";
 import { byId as $ } from "./dom";
 export function mountOtherSettings({
   request = fetch,
@@ -143,7 +144,7 @@ export function mountOtherSettings({
       .then(async () => {
         preferences = values(await api(payload));
         $("otherStatus").textContent =
-          requested && !target ? "请选择跳转目标" : "已保存";
+          requested && !target ? "请选择跳转目标" : isMobile ? "" : "已保存";
       })
       .catch((error) => {
         $("otherStatus").textContent = error.message;
@@ -190,7 +191,7 @@ export function mountOtherSettings({
         .then(() => ready)
         .then(async () => {
           preferences = values(await api({ action, [id]: value }));
-          $("otherStatus").textContent = "已保存";
+          $("otherStatus").textContent = isMobile ? "" : "已保存";
         })
         .catch((error) => {
           $("otherStatus").textContent = error.message;
@@ -208,7 +209,7 @@ export function mountOtherSettings({
       .then(() => ready)
       .then(async () => {
         preferences = values(await api({ action: "agent", targetAgent }));
-        $("otherStatus").textContent = "已保存";
+        $("otherStatus").textContent = isMobile ? "" : "已保存";
       })
       .catch((error) => {
         $("otherStatus").textContent = error.message;
@@ -243,7 +244,7 @@ export function mountOtherSettings({
           onAgentChange();
         });
       await tail;
-      $("otherStatus").textContent = "已保存";
+      $("otherStatus").textContent = isMobile ? "" : "已保存";
     } catch (error) {
       $("otherStatus").textContent = error.message;
     } finally {

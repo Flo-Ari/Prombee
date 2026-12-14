@@ -72,12 +72,9 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
     $("updateProgress").hidden = value.status !== "downloading";
     $("updateProgress").value = value.progress || 0;
     $("checkUpdate").disabled = busy.includes(value.status) || working;
-    $("installUpdate").hidden =
-      !isMobile && (!canInstall ||
-      !["available", "ready", "installed", "installer"].includes(value.status));
+    $("checkUpdate").hidden = isMobile || canInstall;
+    $("installUpdate").hidden = !isMobile && !canInstall;
     $("installUpdate").disabled = working || busy.includes(value.status) || !canInstall;
-    $("installUpdate").textContent =
-      isMobile ? "更新" : value.mode?.startsWith("macos-") ? "安装更新" : value.status === "installed" ? "重启应用" : "更新并重启";
     if (["current", "error", "installer"].includes(value.status)) {
       installRequested = false;
       working = false;

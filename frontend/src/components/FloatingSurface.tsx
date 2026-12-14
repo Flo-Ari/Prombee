@@ -8,15 +8,17 @@ export function FloatingSurface() {
       hidden={true}
     >
       <h2>{"悬浮球"}</h2>
-      <label className="setting-switch">
-        <input
-          id="floatingEnabled"
-          type="checkbox"
-          role="switch"
-          defaultChecked={true}
-        />
-        {"启用悬浮球"}
-      </label>
+      <div className="floating-actions">
+        <label className="setting-switch">
+          <input
+            id="floatingEnabled"
+            type="checkbox"
+            role="switch"
+            defaultChecked={true}
+          />
+          {"启用悬浮球"}
+        </label>
+      </div>
       <p id="floatingStatus" role="status"></p>
     </section>
   );

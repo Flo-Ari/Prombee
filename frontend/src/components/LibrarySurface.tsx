@@ -1,3 +1,4 @@
+import { isMobile } from "../editor/platform";
 export function LibrarySurface() {
   return (
     <section id="libraryPanel" role="tabpanel" hidden={true}>
@@ -40,7 +41,7 @@ export function LibrarySurface() {
               {"临时词集"}
             </button>
           </div>
-          <span id="chosenLocation">{"尚未选择保存位置"}</span>
+          <span id="chosenLocation" hidden={isMobile}>{"尚未选择保存位置"}</span>
         </div>
         <div className="library-card set-list-card">
           <h2>{"提示词集"}</h2>

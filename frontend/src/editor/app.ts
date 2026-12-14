@@ -2017,7 +2017,7 @@ async function manualSave() {
   }
   try {
     await flushWorkspace(true);
-    saveStatus.success("已保存到本机");
+    if (!isMobile) saveStatus.success("已保存到本机");
   } catch (error) {
     $("status").textContent = error.message;
   }

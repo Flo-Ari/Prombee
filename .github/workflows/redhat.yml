@@ -1,8 +1,11 @@
 name: Red Hat family RPM
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,6 +16,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target || github.sha }}
       - name: Install RPM packaging and headless test tools
         run: dnf install -y rpm-build python3 tar gzip libatomic xorg-x11-server-Xvfb dbus-daemon desktop-file-utils
       - uses: actions/setup-node@v4

@@ -149,29 +149,8 @@ body.dark[data-page="compare"] {
   color: var(--blue);
   background: var(--hover);
 }
-/* General controls use the same restrained outline as the numeric size input. */
-.button-standard.一般按钮样式 {
-  border: 1px solid var(--line);
-}
-.dropdown-trigger {
-  border: 1px dashed var(--line);
-  border-image: none;
-}
-/* A repeated SVG stroke provides longer dashes than platform-dependent CSS dashed. */
-.select-shell {
-  border-radius: 7px;
-}
-.dropdown-trigger:not(:focus-visible):not([aria-expanded="true"]) {
-  border-color: transparent;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='40' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Crect x='.6' y='.6' width='198.8' height='38.8' rx='6' fill='none' stroke='%23a6b6ce' stroke-width='1' stroke-dasharray='12 7'/%3E%3C/svg%3E");
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-}
-body.dark .dropdown-trigger:not(:focus-visible):not([aria-expanded="true"]) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='40' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Crect x='.6' y='.6' width='198.8' height='38.8' rx='6' fill='none' stroke='%23455c79' stroke-width='1' stroke-dasharray='12 7'/%3E%3C/svg%3E");
-}
-.window-header > button:not(#editorTab):not(#copy),
-.window-header .dropdown-trigger {
+html:not(.mobile) .window-header > button:not(#editorTab):not(#copy),
+html:not(.mobile) .window-header .dropdown-trigger {
   height: 24px;
   min-height: 24px;
   padding: 2px 8px;

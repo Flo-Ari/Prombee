@@ -28,7 +28,7 @@ class MobileUpdateTests(unittest.TestCase):
         version=version or self.next
         name=f'Prombee-{version}-Android'+('-arm64-x86_64-Release' if legacy else '')+'.apk';raw=b'fake APK for test '+version.encode()
         manifest=f'Prombee-{version}-SHA256.txt'
-        releases=[{'tag_name':'v'+version,'prerelease':True,'assets':[{'name':n,'state':'uploaded'} for n in (name,manifest)]}]
+        releases=[{'tag_name':'v'+version,'prerelease':False,'assets':[{'name':n,'state':'uploaded'} for n in (name,manifest)]}]
         self.updater.fetch=lambda url,limit=0:json.dumps(releases).encode() if url==API else (hashlib.sha256(raw).hexdigest()+'  '+name).encode()
         with patch('urllib.request.urlopen',return_value=Response(raw)):self.updater.refresh()
         return self.updater.package

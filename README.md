@@ -29,7 +29,7 @@
 
 Linux 需要系统仓库提供 Python 3.10+、FastAPI、Uvicorn、GTK 4、WebKitGTK 6 与 XWayland；请先确认所用发行版提供这些依赖。RPM 格式不代表兼容所有 Red Hat 系统版本。安装后从应用菜单打开“提示蜂”，也可运行 `prombee`。
 
-macOS 安装包提供 Apple Silicon 与 Intel 两种架构，将 DMG 中的应用拖入 Applications 安装。当前为未公证的预览包，首次打开可能需要按照 [Apple 说明](https://support.apple.com/en-us/102445) 在“系统设置 → 隐私与安全”中单独确认打开。
+macOS 安装包提供 Apple Silicon 与 Intel 两种架构，将 DMG 中的应用拖入 Applications 安装。安装包尚未经 Apple 公证，首次打开可能需要按照 [Apple 说明](https://support.apple.com/en-us/102445) 在“系统设置 → 隐私与安全”中单独确认打开。
 
 ### 更新与卸载
 

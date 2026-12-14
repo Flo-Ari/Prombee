@@ -22,7 +22,7 @@
   min-width: 0;
   height: 33px;
   padding: 5px 7px;
-  border: 1px solid var(--control-outline);
+  border: var(--control-border);
   border-radius: 7px;
   background: var(--button-face);
   color: var(--text);
@@ -51,8 +51,7 @@
   white-space: nowrap;
 }
 .dropdown-trigger:is(:focus-visible, [aria-expanded="true"]) {
-  border: 2px solid var(--blue);
-  border-radius: 8px;
+  border-color: var(--blue);
   outline: 0;
 }
 .dropdown-popup {
@@ -62,7 +61,7 @@
   padding: 8px;
   background: var(--paper);
   border-radius: 8px;
-  border: 1px solid var(--control-outline);
+  border: var(--control-border);
   box-shadow:
     3px 3px 7px var(--paper-button-shadow),
     -3px -3px 7px var(--paper-button-highlight),
@@ -133,7 +132,7 @@
   max-height: 240px;
   overflow: auto;
   padding: 7px;
-  border: 1px solid var(--control-outline);
+  border: var(--control-border);
   border-radius: 9px;
   background: var(--paper);
   box-shadow:
@@ -172,16 +171,6 @@
   color: var(--muted);
 }
 
-/* Jump target uses its actual dimensions, keeping dash lengths independent of width. */
-.select-shell[data-select-id="copyJumpTarget"]
-  .dropdown-trigger:not(:focus-visible):not([aria-expanded="true"]) {
-  background-image: var(--jump-outline-light, none);
-}
-body.dark
-  .select-shell[data-select-id="copyJumpTarget"]
-  .dropdown-trigger:not(:focus-visible):not([aria-expanded="true"]) {
-  background-image: var(--jump-outline-dark, none);
-}
 .dropdown-trigger.list-state {
   color: var(--blue);
   background-color: var(--hover);

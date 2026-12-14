@@ -135,8 +135,6 @@ export function mountDropdowns(root = document) {
       popup,
       label,
       paint: () => {},
-      measure: () => {},
-      outlineObserver: null,
     };
     controls.set(select, control);
     const paint = () => {
@@ -148,32 +146,8 @@ export function mountDropdowns(root = document) {
       );
       trigger.title = select.dataset.shortcutHint || label.textContent;
       trigger.disabled = select.disabled;
-      control.measure();
     };
     control.paint = paint;
-    if (select.id === "copyJumpTarget") {
-      const paintOutline = () => {
-        const { width, height } = trigger.getBoundingClientRect();
-        if (!width || !height) return;
-        for (const [theme, color] of [
-          ["light", "#a6b6ce"],
-          ["dark", "#455c79"],
-        ]) {
-          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect x=".6" y=".6" width="${width - 1.2}" height="${height - 1.2}" rx="6" fill="none" stroke="${color}" stroke-width="1" stroke-dasharray="18 6"/></svg>`;
-          trigger.style.setProperty(
-            `--jump-outline-${theme}`,
-            `url("data:image/svg+xml,${encodeURIComponent(svg)}")`,
-          );
-        }
-      };
-      control.measure = paintOutline;
-      if (window.ResizeObserver) {
-        control.outlineObserver = new window.ResizeObserver(paintOutline);
-        control.outlineObserver.observe(trigger);
-      }
-      paintOutline();
-    }
-
     select.addEventListener("change", paint);
     new window.MutationObserver(paint).observe(select, {
       childList: true,

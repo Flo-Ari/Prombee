@@ -28,45 +28,51 @@ export function OtherSurface() {
       </section>
       <section className="other-section">
         <h3>{"条目内容"}</h3>
-        <label
-          className="setting-switch"
-          title="自动把正文中的 Markdown 标题与列表整合为条目层级；关闭后按原始文字保留"
-        >
-          <input id="recognizeMarkdown" type="checkbox" defaultChecked={true} />
-          {"识别md"}
-        </label>
-        <label
-          className="setting-switch"
-          title="输入中英文引号、括号或反引号时自动补齐另一半，光标置于中间"
-        >
-          <input id="pairDelimiters" type="checkbox" defaultChecked={true} />
-          {"成对输入"}
-        </label>
+        <div className="setting-options">
+          <label
+            className="setting-switch"
+            title="自动把正文中的 Markdown 标题与列表整合为条目层级；关闭后按原始文字保留"
+          >
+            <input id="recognizeMarkdown" type="checkbox" defaultChecked={true} />
+            {"识别md"}
+          </label>
+          <label
+            className="setting-switch"
+            title="输入中英文引号、括号或反引号时自动补齐另一半，光标置于中间"
+          >
+            <input id="pairDelimiters" type="checkbox" defaultChecked={true} />
+            {"成对输入"}
+          </label>
+        </div>
       </section>
       <section className="other-section">
         <h3>{"新轮次"}</h3>
-        <label className="setting-switch" title="新建一轮时，收起上一轮没有正文的标题及其子层级；不修改上一轮">
-          <input id="collapseEmptyHeadings" type="checkbox" defaultChecked={true} />
-          {"收起空标题"}
-        </label>
-        <label
-          className="setting-switch"
-          title="新建一轮时，把上一轮无正文的标题及子层级移到父层级末尾；原有内容不删除"
-        >
-          <input id="autoSort" type="checkbox" defaultChecked={false} />
-          {"改变条目顺序"}
-        </label>
+        <div className="setting-options">
+          <label className="setting-switch" title="新建一轮时，收起上一轮没有正文的标题及其子层级；不修改上一轮">
+            <input id="collapseEmptyHeadings" type="checkbox" defaultChecked={true} />
+            {"收起空标题"}
+          </label>
+          <label
+            className="setting-switch"
+            title="新建一轮时，把上一轮无正文的标题及子层级移到父层级末尾；原有内容不删除"
+          >
+            <input id="autoSort" type="checkbox" defaultChecked={false} />
+            {"改变条目顺序"}
+          </label>
+        </div>
       </section>
       <section className="other-section">
         <h3>{"复制提示词"}</h3>
-        {isMobile && <button id="deleteEmpty" aria-pressed="true" title="复制时排除空标题和空正文；保留原始条目">排除空项</button>}
-        <label
-          className="setting-switch"
-          title="复制提示词成功后，切换到选择的已打开窗口、应用或网页；剪切条目不触发"
-        >
-          <input id="copyJumpEnabled" type="checkbox" defaultChecked={true} />
-          {"应用跳转"}
-        </label>
+        <div className="setting-options">
+          {isMobile && <button id="deleteEmpty" aria-pressed="true" title="复制时排除空标题和空正文；保留原始条目">排除空项</button>}
+          <label
+            className="setting-switch"
+            title="复制提示词成功后，切换到选择的已打开窗口、应用或网页；剪切条目不触发"
+          >
+            <input id="copyJumpEnabled" type="checkbox" defaultChecked={true} />
+            {"应用跳转"}
+          </label>
+        </div>
         <div className="copy-jump-target">
           <label htmlFor="copyJumpTarget">{"跳转目标"}</label>
           <select id="copyJumpTarget" aria-label="跳转目标"></select>

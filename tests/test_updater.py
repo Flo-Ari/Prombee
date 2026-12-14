@@ -23,9 +23,9 @@ class UpdateTests(unittest.TestCase):
         self.updater=Updater(ROOT,self.path,dev=True)
     def tearDown(self):self.temp.cleanup()
     def release(self,version='0.9.5'):
-        return {'tag_name':'v'+version,'draft':False,'prerelease':True,'assets':[
+        return {'tag_name':'v'+version,'draft':False,'prerelease':False,'assets':[
             {'name':n,'state':'uploaded'} for n in [f'prombee-{version}-1.fc44.noarch.rpm',f'Prombee-{version}-SHA256.txt']]}
-    def test_platform_selection_and_preview_channel_require_complete_release(self):
+    def test_platform_selection_and_stable_channel_require_complete_release(self):
         self.assertEqual(version_key('v0.9.10'),(0,9,10));self.assertIsNone(version_key('v0.9.5-beta'))
         self.assertIsNone(choose_asset(['../../arbitrary.exe'],'0.9.5','windows'))
         self.updater.mode='rpm'
@@ -34,6 +34,7 @@ class UpdateTests(unittest.TestCase):
         next_version=f'{major}.{minor}.{patch_version+1}'
         releases=[self.release(next_version),self.release(f'{major}.{minor}.{patch_version+2}')]
         releases[1]['assets'].pop() # Incomplete upload is not offered.
+        releases.append({**self.release(f'{major}.{minor}.{patch_version+3}'), 'prerelease': True})
         self.updater.fetch=lambda url,limit:json.dumps(releases).encode()
         self.updater.check()
         self.assertEqual(self.updater.snapshot()['latest'],next_version)
@@ -116,7 +117,7 @@ class UpdateTests(unittest.TestCase):
         from prombee.services import updater as module
         version=module.__version__;name=f'Prombee-{version}-Windows-x64-Setup.exe'
         manifest=f'Prombee-{version}-SHA256.txt';raw=b'Windows setup revision 2'
-        release={'tag_name':'v'+version,'body':'<!-- prombee-build: 2 -->','prerelease':True,
+        release={'tag_name':'v'+version,'body':'<!-- prombee-build: 2 -->','prerelease':False,
                  'assets':[{'name':n,'state':'uploaded'} for n in (name,manifest)]}
         def connect(updater):
             updater.fetch=lambda url,limit=0:json.dumps([release]).encode() if url==API else (hashlib.sha256(raw).hexdigest()+'  '+name).encode()

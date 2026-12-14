@@ -7,6 +7,7 @@
   --button-radius: 7px;
   --brand-accent: #2563eb;
   --control-outline: #8a98ad;
+  --control-border: 1px solid var(--line);
   --paper-button-shadow: #b3bcc840;
   --paper-button-highlight: #fff;
   --state-accent: #2563eb;
@@ -21,7 +22,7 @@ body.dark {
 }
 /* Embossed paper, observed in Amelia's supplied video: raised paper settles into its surface on press. */
 .button-standard.一般按钮样式 {
-  border: 1px solid var(--control-outline);
+  border: var(--control-border);
   border-radius: 7px;
   background: var(--button-face);
   color: var(--text);
@@ -62,11 +63,13 @@ body.dark {
 .button-state.状态类样式 {
   cursor: pointer;
   position: relative;
+  box-sizing: border-box;
   min-height: 33px;
-  padding: 6px 10px;
-  color: var(--control-outline);
-  border: 2px solid var(--control-outline);
-  border-radius: 34px;
+  padding: 4px 9px;
+  line-height: 1.25;
+  color: var(--text);
+  border: var(--control-border);
+  border-radius: var(--button-radius);
   background: transparent;
   font-weight: 600;
   text-align: center;
@@ -93,27 +96,22 @@ body.dark {
   pointer-events: none;
 }
 .button-state.状态类样式:is(
-    :hover,
-    :focus-visible,
     [aria-pressed="true"],
-    .active,
+    [aria-selected="true"],
     :has(input:checked)
   )::before {
   transform: scale(1.5);
 }
 .button-state.状态类样式:is(
-    :hover,
-    :focus-visible,
     [aria-pressed="true"],
-    .active,
+    [aria-selected="true"],
     :has(input:checked)
   ) {
   color: #fff;
   background: transparent;
 }
 .button-state.状态类样式:hover {
-  transform: scale(1.1);
-  box-shadow: 0 0 20px var(--state-glow);
+  box-shadow: 0 0 12px var(--state-glow);
 }
 .button-state.状态类样式:active {
   transform: scale(1);
@@ -139,8 +137,8 @@ body.dark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
-  padding: 6px 14px;
+  min-height: 33px;
+  padding: 4px 9px;
   cursor: pointer;
 }
 .setting-switch.状态类样式 input {

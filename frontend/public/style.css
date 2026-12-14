@@ -1229,12 +1229,6 @@ body.dark .fold {
     color 0.16s;
 }
 
-#deleteEmpty[aria-pressed="true"] {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: white;
-}
-
 #editorTab.brand {
   border: 0;
   background: transparent;

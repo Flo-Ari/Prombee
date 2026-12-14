@@ -1,14 +1,14 @@
-# 0.9.28 更新指南
+# 0.9.29 更新指南
 
-在 GitHub 下载 0.9.28 中适合系统的文件，或使用“设置 → 更新”。安装前保存内容并退出旧进程，安装完成后重新打开。以下本地指令适用于项目输出目录，也可将路径替换为下载文件所在位置。
+在 GitHub 下载 0.9.29 中适合系统的文件，或使用“设置 → 更新”。安装前保存内容并退出旧进程，安装完成后重新打开。以下本地指令适用于项目输出目录，也可将路径替换为下载文件所在位置。
 
 ## Fedora / Red Hat 系列
 
 在终端运行：
 
 ```bash
-cd /home/casm/Projects/Prombee/dist/local-0.9.28
-sudo dnf install ./Prombee-0.9.28-Linux-RedHat-noarch.rpm
+cd /home/casm/Projects/Prombee/dist/local-0.9.29
+sudo dnf install ./Prombee-0.9.29-Linux-RedHat-noarch.rpm
 ```
 
 确认安装后，从应用菜单打开“提示蜂”。输入管理员密码属于本次主动安装操作。
@@ -16,13 +16,13 @@ sudo dnf install ./Prombee-0.9.28-Linux-RedHat-noarch.rpm
 ## Debian / Ubuntu 系列
 
 ```bash
-cd /home/casm/Projects/Prombee/dist/local-0.9.28
-sudo apt install ./Prombee-0.9.28-Linux-Debian-all.deb
+cd /home/casm/Projects/Prombee/dist/local-0.9.29
+sudo apt install ./Prombee-0.9.29-Linux-Debian-all.deb
 ```
 
 ## Windows
 
-下载 `Prombee-0.9.28-Windows-x64-Setup.exe`，运行并选择原安装位置即可更新。
+下载 `Prombee-0.9.29-Windows-x64-Setup.exe`，运行并选择原安装位置即可更新。
 
 ## 保留原有内容
 
@@ -32,7 +32,7 @@ sudo apt install ./Prombee-0.9.28-Linux-Debian-all.deb
 
 1. 联网启动软件后，会在后台检查版本并下载、校验更新包。此阶段只缓存，不安装，也不会请求管理员密码。
 2. 有更新时，“设置”按钮与其中的“更新”标签右上角出现红点，悬停可查看版本及缓存状态。
-3. 打开“设置 → 更新”，主动点击“更新并重启”。只有此时才开始安装，系统可能要求授权。
+3. 打开“设置 → 更新”，主动点击“更新”。只有此时才开始安装，系统可能要求授权。
 4. 更新完成后红点消失。仅查看更新页面不会清除红点。
 
 已验证的缓存会在重启后复用；发现更新的版本时，会替换旧缓存。此流程以 GitHub 已发布版本为准，本地未发布版本不会自动出现在更新列表中。
@@ -41,7 +41,7 @@ sudo apt install ./Prombee-0.9.28-Linux-Debian-all.deb
 
 - 序号类型中的“全部”选项会保存为当前编辑页的状态，并在下拉框及选项中高亮。
 - “局部”选项只执行一次，不保留高亮，也不会改变“全部”状态。
-- 应用跳转目标下拉框使用独立的固定长度虚线，避免宽度变化时虚线被拉伸。
+- 下拉框和状态按钮统一使用普通按钮的实线轮廓。
 
 ## 默认值及卸载
 

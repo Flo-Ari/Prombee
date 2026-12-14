@@ -1,5 +1,13 @@
-name: Stage tested preview release
+name: Publish tested release
 on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       replace_existing:
@@ -11,7 +19,7 @@ on:
         description: Exact commit already tested on every platform
         required: true
       version:
-        description: Preview version (0.x.y)
+        description: Release version (major.minor.patch)
         required: true
       windows_run:
         description: Successful Windows run ID
@@ -40,6 +48,7 @@ jobs:
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
+      AUTOMATIC_RELEASE: ${{ inputs.windows_run == '' }}
       TARGET: ${{ inputs.target }}
       VERSION: ${{ inputs.version }}
       WINDOWS_RUN: ${{ inputs.windows_run }}
@@ -60,24 +69,30 @@ jobs:
           from pathlib import Path
           def gh(*args):return json.loads(subprocess.check_output(['gh',*args]))
           version=os.environ['VERSION'];target=os.environ['TARGET']
-          assert re.fullmatch(r'0\.\d+\.\d+',version) and re.fullmatch(r'[0-9a-f]{40}',target)
+          assert re.fullmatch(r'\d+\.\d+\.\d+',version) and re.fullmatch(r'[0-9a-f]{40}',target)
           assert json.loads(Path('frontend/package.json').read_text())['version']==version
           repo=os.environ['GITHUB_REPOSITORY']
-          for key,path in [('WINDOWS_RUN','.github/workflows/windows.yml'),('REDHAT_RUN','.github/workflows/redhat.yml'),('DEBIAN_RUN','.github/workflows/debian.yml')]:
-              run=os.environ[key];assert run.isdigit()
-              value=gh('api',f'repos/{repo}/actions/runs/{run}')
-              assert value['head_sha']==target and value['conclusion']=='success' and value['path']==path
-          if os.environ.get('ANDROID_RUN'):
-              value=gh('api',f"repos/{repo}/actions/runs/{os.environ['ANDROID_RUN']}")
-              assert value['head_sha']==target and value['conclusion']=='success' and value['path']=='.github/workflows/android.yml'
-          for key in ('MACOS_ARM_RUN','MACOS_INTEL_RUN'):
-              if not os.environ.get(key): continue
-              assert os.environ[key].isdigit()
-              value=gh('api',f"repos/{repo}/actions/runs/{os.environ[key]}")
-              assert value['head_sha']==target and value['conclusion']=='success' and value['path']=='.github/workflows/apple.yml'
+          automatic=os.environ.get('AUTOMATIC_RELEASE')=='true'
+          if not automatic:
+              for key,path in [('WINDOWS_RUN','.github/workflows/windows.yml'),('REDHAT_RUN','.github/workflows/redhat.yml'),('DEBIAN_RUN','.github/workflows/debian.yml')]:
+                  run=os.environ[key];assert run.isdigit()
+                  value=gh('api',f'repos/{repo}/actions/runs/{run}')
+                  assert value['head_sha']==target and value['conclusion']=='success' and value['path']==path
+              if os.environ.get('ANDROID_RUN'):
+                  value=gh('api',f"repos/{repo}/actions/runs/{os.environ['ANDROID_RUN']}")
+                  assert value['head_sha']==target and value['conclusion']=='success' and value['path']=='.github/workflows/android.yml'
+              for key in ('MACOS_ARM_RUN','MACOS_INTEL_RUN'):
+                  if not os.environ.get(key): continue
+                  assert os.environ[key].isdigit()
+                  value=gh('api',f"repos/{repo}/actions/runs/{os.environ[key]}")
+                  assert value['head_sha']==target and value['conclusion']=='success' and value['path']=='.github/workflows/apple.yml'
           # GitHub's by-tag endpoint omits unpublished drafts. Authenticated
           # release listing includes them without making partial assets public.
           matches=[item for item in gh('api',f'repos/{repo}/releases?per_page=100') if item['tag_name']=='v'+version]
+          if automatic and not matches:
+              subprocess.run(['gh','release','create','v'+version,'--target',target,'--draft',
+                              '--title','Prombee '+version,'--generate-notes'],check=True)
+              matches=[item for item in gh('api',f'repos/{repo}/releases?per_page=100') if item['tag_name']=='v'+version]
           assert len(matches)==1, 'Expected exactly one prepared release'
           release=matches[0]
           build=next(ast.literal_eval(n.value) for n in ast.parse(Path('backend/prombee/__init__.py').read_text()).body if isinstance(n,ast.Assign) and any(getattr(t,'id','')=='__build__' for t in n.targets))
@@ -99,40 +114,40 @@ jobs:
           name: Prombee-Windows-x64
           path: staged/windows
           run-id: ${{ inputs.windows_run }}
-          github-token: ${{ github.token }}
+          github-token: ${{ inputs.windows_run != '' && github.token || '' }}
       - uses: actions/download-artifact@v4
         with:
           name: Prombee-Linux-RedHat-RPM
           path: staged/redhat
           run-id: ${{ inputs.redhat_run }}
-          github-token: ${{ github.token }}
+          github-token: ${{ inputs.redhat_run != '' && github.token || '' }}
       - uses: actions/download-artifact@v4
         with:
           name: Prombee-Debian
           path: staged/debian
           run-id: ${{ inputs.debian_run }}
-          github-token: ${{ github.token }}
+          github-token: ${{ inputs.debian_run != '' && github.token || '' }}
       - uses: actions/download-artifact@v4
-        if: inputs.android_run != ''
+        if: env.AUTOMATIC_RELEASE == 'true' || inputs.android_run != ''
         with:
           name: Prombee-Android-release
           path: staged/android
           run-id: ${{ inputs.android_run }}
-          github-token: ${{ github.token }}
+          github-token: ${{ inputs.android_run != '' && github.token || '' }}
       - uses: actions/download-artifact@v4
-        if: inputs.macos_arm_run != ''
+        if: env.AUTOMATIC_RELEASE == 'true' || inputs.macos_arm_run != ''
         with:
           name: Prombee-macOS-arm64
           path: staged/macos-arm64
           run-id: ${{ inputs.macos_arm_run }}
-          github-token: ${{ github.token }}
+          github-token: ${{ inputs.macos_arm_run != '' && github.token || '' }}
       - uses: actions/download-artifact@v4
-        if: inputs.macos_intel_run != ''
+        if: env.AUTOMATIC_RELEASE == 'true' || inputs.macos_intel_run != ''
         with:
           name: Prombee-macOS-x86_64
           path: staged/macos-x86_64
           run-id: ${{ inputs.macos_intel_run }}
-          github-token: ${{ github.token }}
+          github-token: ${{ inputs.macos_intel_run != '' && github.token || '' }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -148,13 +163,13 @@ jobs:
           for source,name in zip(sources,names):
               assert source.is_file() and source.stat().st_size>1000000
               shutil.copy2(source,out/name)
-          if os.environ.get('ANDROID_RUN'):
+          if os.environ['AUTOMATIC_RELEASE']=='true' or os.environ.get('ANDROID_RUN'):
               name=f'Prombee-{version}-Android.apk'
               source=Path('staged/android')/name
               assert source.is_file() and source.stat().st_size>1000000
               shutil.copy2(source,out/name);names.append(name)
           for key,arch in [('MACOS_ARM_RUN','arm64'),('MACOS_INTEL_RUN','x86_64')]:
-              if not os.environ.get(key): continue
+              if os.environ['AUTOMATIC_RELEASE']!='true' and not os.environ.get(key): continue
               name=f'Prombee-{version}-macOS-{arch}-Installer.dmg'
               source=Path('staged')/('macos-'+arch)/name
               assert source.is_file() and source.stat().st_size>1000000
@@ -168,10 +183,10 @@ jobs:
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/v$VERSION" -f sha="$TARGET" -F force=true
           fi
           gh release upload "v$VERSION" "release/Prombee-$VERSION-Linux-RedHat-noarch.rpm" "release/Prombee-$VERSION-Linux-Debian-all.deb" "release/Prombee-$VERSION-SHA256.txt" "release/Prombee-$VERSION-Windows-x64-Setup.exe" --clobber
-          if [ -n "$ANDROID_RUN" ]; then gh release upload "v$VERSION" "release/Prombee-$VERSION-Android.apk" --clobber; fi
-          if [ -n "$MACOS_ARM_RUN" ]; then gh release upload "v$VERSION" "release/Prombee-$VERSION-macOS-arm64-Installer.dmg" --clobber; fi
-          if [ -n "$MACOS_INTEL_RUN" ]; then gh release upload "v$VERSION" "release/Prombee-$VERSION-macOS-x86_64-Installer.dmg" --clobber; fi
-          gh release edit "v$VERSION" --draft=false --prerelease --title "Prombee $VERSION" --notes-file release/notes.md
+          if [ "$AUTOMATIC_RELEASE" = true ] || [ -n "$ANDROID_RUN" ]; then gh release upload "v$VERSION" "release/Prombee-$VERSION-Android.apk" --clobber; fi
+          if [ "$AUTOMATIC_RELEASE" = true ] || [ -n "$MACOS_ARM_RUN" ]; then gh release upload "v$VERSION" "release/Prombee-$VERSION-macOS-arm64-Installer.dmg" --clobber; fi
+          if [ "$AUTOMATIC_RELEASE" = true ] || [ -n "$MACOS_INTEL_RUN" ]; then gh release upload "v$VERSION" "release/Prombee-$VERSION-macOS-x86_64-Installer.dmg" --clobber; fi
+          gh release edit "v$VERSION" --draft=false --prerelease=false --latest --title "Prombee $VERSION" --notes-file release/notes.md
           python3 build_tools/release_retention.py --apply --backup release/previous-releases.json
 
       - uses: actions/upload-artifact@v4

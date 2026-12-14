@@ -1,5 +1,13 @@
 name: macOS native builds
 on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+      runner:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       runner:
@@ -14,6 +22,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

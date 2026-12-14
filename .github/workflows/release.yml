@@ -1,0 +1,100 @@
+name: Automatic release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prombee-automatic-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      target: ${{ steps.version.outputs.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare version and exact build commit
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch origin main --tags
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+            echo "A newer main commit includes this push."
+            exit 0
+          fi
+          version="$(python3 build_tools/prepare_release.py)"
+          if [ -z "$version" ]; then exit 0; fi
+          if ! git diff --quiet; then
+            git add backend/prombee/__init__.py frontend/package.json frontend/package-lock.json
+            git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Release $version"
+            git push origin HEAD:main
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "target=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: prepare
+    if: needs.prepare.outputs.version != ''
+    uses: ./.github/workflows/windows.yml
+    with:
+      target: ${{ needs.prepare.outputs.target }}
+
+  redhat:
+    needs: prepare
+    if: needs.prepare.outputs.version != ''
+    uses: ./.github/workflows/redhat.yml
+    with:
+      target: ${{ needs.prepare.outputs.target }}
+
+  debian:
+    needs: prepare
+    if: needs.prepare.outputs.version != ''
+    uses: ./.github/workflows/debian.yml
+    with:
+      target: ${{ needs.prepare.outputs.target }}
+
+  android:
+    needs: prepare
+    if: needs.prepare.outputs.version != ''
+    uses: ./.github/workflows/android.yml
+    with:
+      target: ${{ needs.prepare.outputs.target }}
+    secrets:
+      PROMBEE_ANDROID_KEYSTORE_B64: ${{ secrets.PROMBEE_ANDROID_KEYSTORE_B64 }}
+      PROMBEE_ANDROID_STORE_PASSWORD: ${{ secrets.PROMBEE_ANDROID_STORE_PASSWORD }}
+      PROMBEE_ANDROID_KEY_PASSWORD: ${{ secrets.PROMBEE_ANDROID_KEY_PASSWORD }}
+
+  macos:
+    needs: prepare
+    if: needs.prepare.outputs.version != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    uses: ./.github/workflows/apple.yml
+    with:
+      target: ${{ needs.prepare.outputs.target }}
+      runner: ${{ matrix.runner }}
+
+  publish:
+    needs: [prepare, windows, redhat, debian, android, macos]
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/stage-release.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      target: ${{ needs.prepare.outputs.target }}

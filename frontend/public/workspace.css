@@ -68,9 +68,12 @@ body.dark
     top 0.26s ease,
     opacity 0.2s ease;
 }
-#editorTab.brand img.brand-lockup {
-  width: 136px;
-  height: 46px;
+html:not(.mobile) #editorTab.brand {
+  height: 36px;
+}
+html:not(.mobile) #editorTab.brand img.brand-lockup {
+  width: auto;
+  height: 32px;
   object-fit: contain;
 }
 #editorTab.brand.LOGO按钮样式 {
@@ -246,13 +249,6 @@ footer #status {
     rgb(var(--edge-fade-rgb) / 0)
   );
 }
-/* Longer perimeter dashes keep dropdowns distinct from ordinary input outlines. */
-.dropdown-trigger:not(:focus-visible):not([aria-expanded="true"]) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='40' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Crect x='.6' y='.6' width='198.8' height='38.8' rx='6' fill='none' stroke='%23a6b6ce' stroke-width='1' stroke-dasharray='28 9'/%3E%3C/svg%3E");
-}
-body.dark .dropdown-trigger:not(:focus-visible):not([aria-expanded="true"]) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='40' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Crect x='.6' y='.6' width='198.8' height='38.8' rx='6' fill='none' stroke='%23455c79' stroke-width='1' stroke-dasharray='28 9'/%3E%3C/svg%3E");
-}
 @media (prefers-reduced-motion: reduce) {
   .header-tab-pointer,
   footer #edgeNavigation button {
@@ -337,3 +333,26 @@ body.with-attachments.attachments-collapsed .workspace > main {
 /* Attachment background only: content stays fully opaque in both themes. */
 #attachmentGallery { background: rgb(255 255 255 / 50%); }
 body.dark #attachmentGallery { background: rgb(17 17 17 / 50%); }
+
+html:not(.mobile) #floatingPanel .floating-actions,
+html:not(.mobile) #updatesPanel .update-actions,
+html:not(.mobile) #otherPanel .setting-options,
+html:not(.mobile) #otherPanel .agent-settings,
+html:not(.mobile) #otherPanel .copy-jump-target {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  gap: 10px;
+}
+html:not(.mobile) #otherPanel .agent-settings h3 {
+  flex-basis: 100%;
+}
+#otherPanel .setting-options > .setting-switch,
+#floatingPanel .setting-switch {
+  margin: 0;
+}
+html:not(.mobile) #otherPanel #clearUserData {
+  display: block;
+  margin: 16px auto 0;
+}

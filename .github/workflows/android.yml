@@ -1,5 +1,17 @@
 name: Android mobile
 on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+    secrets:
+      PROMBEE_ANDROID_KEYSTORE_B64:
+        required: true
+      PROMBEE_ANDROID_STORE_PASSWORD:
+        required: true
+      PROMBEE_ANDROID_KEY_PASSWORD:
+        required: true
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,6 +21,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
