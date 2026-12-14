@@ -45,7 +45,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           script: |
-            adb install dist/Prombee-*-Android-*-Debug.apk
+            adb install dist/Prombee-*-Android-Debug.apk
             adb shell am start -W -n io.prombee.android/.MainActivity
             sleep 20
             adb shell uiautomator dump /sdcard/prombee.xml
@@ -67,7 +67,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Prombee-Android-release
-          path: dist/*-Release.apk
+          path: dist/Prombee-*-Android.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()

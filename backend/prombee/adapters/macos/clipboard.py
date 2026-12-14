@@ -12,3 +12,15 @@ def clipboard_text(text, paths):
         items.append(item)
     board=NSPasteboard.generalPasteboard();board.clearContents()
     if not board.writeObjects_(items):raise ValueError('无法写入系统剪贴板')
+
+
+def clipboard_files():
+    from AppKit import NSPasteboard, NSPasteboardTypeFileURL
+    from Foundation import NSURL
+    paths=[]
+    for item in NSPasteboard.generalPasteboard().pasteboardItems() or []:
+        value=item.stringForType_(NSPasteboardTypeFileURL)
+        if value:
+            url=NSURL.URLWithString_(value)
+            if url and url.isFileURL():paths.append(str(url.path()))
+    return paths

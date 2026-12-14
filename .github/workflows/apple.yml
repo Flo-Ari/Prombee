@@ -1,15 +1,10 @@
-name: Apple local-equivalent validation
+name: macOS native builds
 on:
   workflow_dispatch:
     inputs:
-      platform:
-        description: Platform to build (no publishing)
-        type: choice
-        options: [macOS, iOS-simulator]
-        required: true
       runner:
-        description: GitHub macOS runner label; the output name uses its actual CPU architecture
-        default: macos-latest
+        description: macos-15 for Apple Silicon; macos-15-intel for Intel
+        default: macos-15
         required: true
 permissions:
   contents: read
@@ -21,31 +16,34 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '22'
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
-      - run: npm --prefix frontend ci
-      - run: npm --prefix frontend test
-      - name: Build macOS application and unsigned validation DMG
-        if: inputs.platform == 'macOS'
+          python-version: '3.12'
+      - name: Determine native architecture
+        id: native
+        run: echo "arch=$(uname -m)" >> "$GITHUB_OUTPUT"
+      - name: Build and test the shared editor
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run build
+          npm --prefix frontend test
+      - name: Build macOS application and DMG
         run: |
           python -m pip install -r backend/requirements/macos-build.txt
+          PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p test_macos.py -v
           python build_tools/macos/build.py
-      - name: Build iOS simulator application (not an installable IPA)
-        if: inputs.platform == 'iOS-simulator'
-        run: |
-          python -m pip install -r backend/requirements/ios-build.txt
-          python build_tools/ios/build.py --device auto
+      - name: Verify installed macOS app, save, clipboard and cleanup
+        run: python build_tools/macos/verify.py dist/Prombee-*-macOS-*-Installer.dmg
       - uses: actions/upload-artifact@v4
-        if: inputs.platform == 'macOS'
         with:
-          name: Prombee-macOS-validation-DMG
+          name: Prombee-macOS-${{ steps.native.outputs.arch }}
           path: dist/Prombee-*-macOS-*-Installer.dmg
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: inputs.platform == 'iOS-simulator'
+        if: always()
         with:
-          name: Prombee-iOS-simulator-validation-not-an-installer
-          path: .cache/prombee/ios-project/build/prombee_mobile/ios/xcode/build/
-          if-no-files-found: error
+          name: macOS-validation-${{ steps.native.outputs.arch }}
+          path: |
+            dist/*smoke*.json
+          if-no-files-found: ignore

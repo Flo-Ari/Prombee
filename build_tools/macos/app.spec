@@ -11,4 +11,5 @@ exe=EXE(pyz,a.scripts,[],exclude_binaries=True,name='Prombee',console=False)
 coll=COLLECT(exe,a.binaries,a.datas,name='Prombee')
 app=BUNDLE(coll,name='Prombee.app',bundle_identifier='io.prombee.desktop',
  info_plist={'CFBundleShortVersionString':__import__('json').loads((root/'frontend/package.json').read_text(encoding='utf-8'))['version'],
- 'NSHighResolutionCapable':True,'NSMicrophoneUsageDescription':'语音输入提示词','NSAppTransportSecurity':{'NSAllowsLocalNetworking':True}})
+ 'CFBundleVersion':__import__('json').loads((root/'frontend/package.json').read_text(encoding='utf-8'))['version'],
+ 'LSMinimumSystemVersion':'12.0','NSHighResolutionCapable':True,'NSMicrophoneUsageDescription':'语音输入提示词','NSAppTransportSecurity':{'NSAllowsLocalNetworking':True}})

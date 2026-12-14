@@ -27,7 +27,7 @@ def main():
     subprocess.run([gradle, '--no-daemon', '-p', str(ROOT / 'build_tools/android'), ':app:assemble' + mode.capitalize()], check=True)
     source = ROOT / f'.cache/prombee/android-build/app/outputs/apk/{mode}/app-{mode}.apk'
     version = re.search(r'__version__ = "([^"]+)"', (ROOT / 'backend/prombee/__init__.py').read_text())[1]
-    target = ROOT / 'dist' / f'Prombee-{version}-Android-arm64-x86_64-{mode.capitalize()}.apk'
+    target = ROOT / 'dist' / f'Prombee-{version}-Android{"" if args.release else "-Debug"}.apk'
     target.parent.mkdir(exist_ok=True)
     shutil.copy2(source, target)
     print(target)

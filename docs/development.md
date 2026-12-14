@@ -31,7 +31,6 @@ npm --prefix frontend run build
 - Red Hat 系 RPM：先构建前端，再执行 `python3 build_tools/linux/build_rpm.py`
 - Debian：先构建前端，再执行 `python3 build_tools/linux/build_deb.py`
 - macOS：`python build_tools/macos/build.py`，按当前 Mac 的架构生成带卸载入口的 DMG。
-- iOS：`python build_tools/ios/build.py`，使用 Briefcase / Xcode，详见 [Apple 平台说明](apple.md)。
 - Windows：`build_tools/windows/build.ps1`，还需准备经签名验证的离线 WebView2 组件，完整流程见 Windows 工作流。
 
 构建前端会生成 `frontend/dist/`；它与 `frontend/node_modules/` 均不提交 Git。正式桌面程序使用本地 FastAPI 服务提供已编译界面，无需启动 Vite 或安装 Node.js。

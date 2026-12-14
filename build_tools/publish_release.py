@@ -17,7 +17,7 @@ def main():
     parser.add_argument('--commit',required=True)
     parser.add_argument('--notes-file',type=Path,required=True)
     parser.add_argument("--macos-artifact",type=Path,action="append",default=[])
-    parser.add_argument("--ios-artifact",type=Path)
+    parser.add_argument("--android-artifact",type=Path)
     args=parser.parse_args()
     version=json.loads((ROOT/'frontend/package.json').read_text())['version']
     if not version.startswith('0.'):parser.error('This publisher is for pre-1.0 preview releases')
@@ -32,9 +32,9 @@ def main():
     for artifact in args.macos_artifact:
         if artifact.name not in (f'Prombee-{version}-macOS-arm64-Installer.dmg',f'Prombee-{version}-macOS-x86_64-Installer.dmg'):parser.error('macOS installer name/version mismatch')
         inputs[artifact.name]=artifact
-    if args.ios_artifact:
-        if args.ios_artifact.name != f'Prombee-{version}-iOS-arm64-Install.ipa':parser.error('iOS installer name/version mismatch')
-        inputs[args.ios_artifact.name]=args.ios_artifact
+    if args.android_artifact:
+        if args.android_artifact.name != f'Prombee-{version}-Android.apk':parser.error('Android installer name/version mismatch')
+        inputs[args.android_artifact.name]=args.android_artifact
     # Only tested installation packages are published.
     for name,source in inputs.items():
         if not source.is_file() or source.stat().st_size<1000000:parser.error('Missing tested artifact: '+str(source))
@@ -52,7 +52,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='prombee-release-notes-') as temporary:
         notes=Path(temporary)/'notes.md'
         notes.write_text(body.rstrip()+f'\n\n<!-- prombee-build: {build} -->\n',encoding='utf-8')
-        subprocess.run(['gh','release','create',tag,'--repo','Flo-Ari/Prombee','--target',args.commit,'--draft','--prerelease','--title','Prombee '+version+' 预览版','--notes-file',str(notes)],check=True)
+        subprocess.run(['gh','release','create',tag,'--repo','Flo-Ari/Prombee','--target',args.commit,'--draft','--prerelease','--title','Prombee '+version,'--notes-file',str(notes)],check=True)
     subprocess.run(['gh','release','upload',tag,'--repo','Flo-Ari/Prombee',*[str(folder/name) for name in inputs],str(manifest)],check=True)
     subprocess.run(['gh','release','edit',tag,'--repo','Flo-Ari/Prombee','--draft=false','--prerelease'],check=True)
     prune_releases(apply=True, backup=folder/'previous-releases.json')

@@ -5,18 +5,23 @@ import os
 from pathlib import Path
 import sys
 import threading
+import time
 from ..branding import app_name, ui_language
 from .data_location import resolve_mac_data
 from ...server import start_server
 from .targets import MacTargets
-from .clipboard import clipboard_text
+from .clipboard import clipboard_text, clipboard_files
 
 
 def main():
     if sys.platform != 'darwin': raise SystemExit('macOS host requires macOS')
     import webview
     from AppKit import NSEvent, NSScreen, NSOpenPanel
-    parser=argparse.ArgumentParser();parser.add_argument('--data-dir');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--data-dir')
+    parser.add_argument('--smoke-test',action='store_true',help=argparse.SUPPRESS)
+    parser.add_argument('--smoke-result',type=Path,help=argparse.SUPPRESS)
+    args=parser.parse_args()
+    report={'ok':False}
     from ...paths import resource_root
     root=resource_root()
     def choose_data():
@@ -31,6 +36,8 @@ def main():
     def emit(command,value=None):
         if orb: orb.evaluate_js('window.prombeeMascot?.receive('+json.dumps(command)+','+json.dumps(value or {})+')')
     class Api:
+        def clipboard_files(self):return clipboard_files()
+
         def clipboard(self,text,files=None):
             paths=server.attachments.clipboard_paths(text,files or [])
             clipboard_text(text,paths)
@@ -47,6 +54,7 @@ def main():
                 if server.services.floating.orb_enabled: orb.show();emit('show')
             elif action=='open': orb.hide();emit('pause');window.restore();window.show()
             elif action=='hide': orb.hide();emit('pause')
+            elif action=='windowDrag': frame.drag()
             elif action=='maximize': window.toggle_fullscreen()
             elif action=='close': window.destroy()
             elif action=='windowState': window.evaluate_js("window.dispatchEvent(new CustomEvent('prombee-window-state',{detail:{maximized:false}}))")
@@ -56,9 +64,12 @@ def main():
             elif action=='settings':
                 server.services.floating.save(msg.get('enabled',True),msg.get('direction'));emit('settings',msg)
     api=Api()
-    webview.settings['DRAG_REGION_SELECTOR']='.drag-space'
+    webview.settings['DRAG_REGION_SELECTOR']='.native-drag-disabled'
     window=webview.create_window(app_name(),f'http://127.0.0.1:{server.server_port}/?desktop=macos&lang={ui_language()}',
-        js_api=api,width=1080,height=800,min_size=(360,400),frameless=True,easy_drag=False,text_select=True)
+        js_api=api,width=1080,height=800,min_size=(640,450),frameless=True,easy_drag=False,text_select=True)
+    from .frame import CocoaFrame
+    frame=CocoaFrame(window)
+    window.events.before_show+=frame.install
     orb=webview.create_window(app_name(),f'http://127.0.0.1:{server.server_port}/mascot.html?host=macos',js_api=api,
         width=360,height=300,hidden=True,frameless=True,transparent=True,on_top=True,easy_drag=False,shadow=False)
     def choose(kind,initial=''):
@@ -76,13 +87,32 @@ def main():
     if server.services.floating.position:
         x,y,width,height=server.services.floating.position;orb.move(x,y);orb.resize(width,height)
     server.floating_changed=lambda: (server.services.floating.reload(),orb.hide() if not server.services.floating.orb_enabled else None)
+    window.events.maximized+=lambda:window.evaluate_js("window.dispatchEvent(new CustomEvent('prombee-window-state',{detail:{maximized:true}}))")
+    window.events.restored+=lambda:window.evaluate_js("window.dispatchEvent(new CustomEvent('prombee-window-state',{detail:{maximized:false}}))")
     window.events.closing+=before_close
     orb.events.closing+=lambda: closing.is_set()
     def track():
+        if args.smoke_test:
+            try:
+                from .smoke import exercise
+                exercise(window,orb,api,data,report)
+            except Exception as error:
+                report.update(ok=False,error=str(error));api.close_finished()
+            return
         while not stop.wait(.04):
             try:
                 point=NSEvent.mouseLocation();height=NSScreen.mainScreen().frame().size.height
                 emit('cursor',{'x':point.x-orb.x,'y':height-point.y-orb.y})
             except Exception: pass
     try: webview.start(track,gui='cocoa',private_mode=False,storage_path=str(data/'webview'))
-    finally: stop.set();server.server_close()
+    finally:
+        stop.set();frame.close();server.server_close()
+        if args.smoke_test and report['ok']:
+            try:
+                from .smoke import verify_saved
+                verify_saved(data);report['closeSave']=True
+            except Exception as error:report.update(ok=False,error=str(error))
+        if args.smoke_result:
+            args.smoke_result.parent.mkdir(parents=True,exist_ok=True)
+            args.smoke_result.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
+    return 0 if not args.smoke_test or report['ok'] else 1

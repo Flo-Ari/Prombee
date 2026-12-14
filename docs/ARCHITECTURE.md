@@ -88,4 +88,4 @@ PyInstaller 显式收集对应平台宿主，资源通过 `paths.py` 定位。�
 常用提示词由 `services/common.py` 独立保存到实际 `data/提示峰常用词集.txt`，通过单独的版本号阻止跨窗口覆盖。旧词集内容迁移一次；临时附件仍只在进程生命周期内保留。
 
 
-Apple 与移动适配：`adapters/mobile/` 是 Android / iOS 共用的标准库 HTTP 传输；`adapters/android/`、`adapters/ios/` 只组装平台能力。`adapters/macos/` 提供 Cocoa 桌面宿主。Apple 构建入口分别在 `build_tools/macos/` 和 `build_tools/ios/`，生成目录只使用 `.cache/prombee/`、`dist/`，不会把设备数据装进分发包。
+平台适配：`adapters/mobile/` 为 Android 提供标准库 HTTP 传输；`adapters/android/` 组装 Android 原生能力，`adapters/macos/` 提供 Cocoa 桌面宿主。对应构建入口位于 `build_tools/android/` 和 `build_tools/macos/`，生成目录只使用 `.cache/prombee/`、`dist/`，不会把设备数据装进分发包。

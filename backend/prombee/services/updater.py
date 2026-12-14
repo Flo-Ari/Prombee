@@ -36,13 +36,14 @@ def choose_asset(names, version, mode):
     canonical = {'rpm': f'Prombee-{version}-Linux-RedHat-noarch.rpm',
                  'deb': f'Prombee-{version}-Linux-Debian-all.deb',
                  'windows': f'Prombee-{version}-Windows-x64-Setup.exe',
-                 'android': f'Prombee-{version}-Android-arm64-x86_64-Release.apk',
+                 'android': f'Prombee-{version}-Android.apk',
                  'macos-arm64': f'Prombee-{version}-macOS-arm64-Installer.dmg',
                  'macos-x86_64': f'Prombee-{version}-macOS-x86_64-Installer.dmg'}
     preferred = canonical.get(mode)
     if preferred in names: return preferred
     legacy = {'rpm': rf'prombee-{escaped}-\d+(?:\.fc\d+)?\.noarch\.rpm',
-              'deb': rf'prombee_{escaped}_all\.deb'}
+              'deb': rf'prombee_{escaped}_all\.deb',
+              'android': rf'Prombee-{escaped}-Android-arm64-x86_64-Release\.apk'}
     return next((name for name in names if mode in legacy and re.fullmatch(legacy[mode], name)), None)
 
 
@@ -104,7 +105,7 @@ class Updater:
 
     def prune_packages(self, keep=None):
         if not self.cache.exists(): return
-        patterns = (r'Prombee-\d+\.\d+\.\d+(?:-macOS-(?:arm64|x86_64)-Installer\.dmg|-Android-arm64-x86_64-Release\.apk|-Windows-x64-(?:Portable|Setup)\.exe|-Linux-RedHat-noarch\.rpm|-Linux-Debian-all\.deb|-Linux-x86_64-Portable|-Setup-x64\.exe|\.exe)?',
+        patterns = (r'Prombee-\d+\.\d+\.\d+(?:-macOS-(?:arm64|x86_64)-Installer\.dmg|-Android(?:-arm64-x86_64-Release)?\.apk|-Windows-x64-(?:Portable|Setup)\.exe|-Linux-RedHat-noarch\.rpm|-Linux-Debian-all\.deb|-Linux-x86_64-Portable|-Setup-x64\.exe|\.exe)?',
                     r'prombee-\d+\.\d+\.\d+-\d+(?:\.fc\d+)?\.noarch\.rpm',
                     r'prombee_\d+\.\d+\.\d+_all\.deb')
         for file in self.cache.iterdir():
@@ -279,7 +280,7 @@ class Updater:
     def install(self):
         self.verify()
         if self.mode.startswith('macos-'):
-            # The signed DMG includes the app, install destination and uninstall action.
+            # The DMG includes the app, install destination and uninstall action.
             subprocess.run(['/usr/bin/open',str(self.package)],check=True,timeout=15)
             self.change(status='installer',message='已打开安装包，请退出提示蜂后将新版拖入 Applications 覆盖安装；词集保留',cached=True)
         elif self.mode in ('rpm','deb'):

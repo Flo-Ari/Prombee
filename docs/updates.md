@@ -10,7 +10,7 @@
 
 只发布安装包，不发布便携程序或独立卸载工具。Windows Setup、Red Hat RPM、Debian DEB 及 SHA-256 清单必须来自同一提交并通过对应平台验证。
 
-本地发布入口为 `build_tools/publish_release.py --commit COMMIT --notes-file NOTES`，支持额外传入已验证的 macOS / iOS 安装包。CI 的 `stage-release.yml` 从指定成功运行中取出安装包，可选加入 Android APK；先验证产物再发布完整清单。常规构建只上传安装包构件，不会自动发布 Releases。
+本地发布入口为 `build_tools/publish_release.py --commit COMMIT --notes-file NOTES`，支持额外传入已验证的 macOS / Android 安装包。CI 的 `stage-release.yml` 从指定成功运行中取出安装包，可选加入 Android APK；先验证产物再发布完整清单。常规构建只上传安装包构件，不会自动发布 Releases。
 
 Windows 的 `dist/windows/Prombee.exe` 是封装进 Setup 的内部载荷，不作为下载文件。Linux 安装包直接包含 Python 与界面资源，没有单文件可执行构建目标。
 

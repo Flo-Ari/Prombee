@@ -18,11 +18,11 @@ prombee-uninstall
 
 ## macOS
 
-macOS 安装包发布后可使用附带的 `Uninstall-Prombee.command`，确认后清理应用数据并移除 Applications 中的 Prombee。直接把应用移入废纸篓不会清理用户数据。目前尚无 macOS 安装包。
+使用 macOS 安装包附带的 `Uninstall-Prombee.command`，确认后清理应用数据并移除 Applications 中的 Prombee。直接把应用移入废纸篓不会清理用户数据。
 
-## Android / iOS
+## Android
 
-使用系统的卸载应用功能，并选择删除应用数据，不要选择“保留数据”或“卸载但保留文稿”。卸载前请另存需要保留的词集。iOS 尚未提供安装包。
+使用系统的卸载应用功能，并选择删除应用数据，不要选择“保留数据”或“卸载但保留文稿”。卸载前请另存需要保留的词集。
 
 ## 清理范围
 

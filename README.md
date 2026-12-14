@@ -23,11 +23,13 @@
 | Windows 10 22H2 / 11，64 位 Intel / AMD | `Prombee-版本号-Windows-x64-Setup.exe` | 双击安装，包含 WebView2 运行环境与系统卸载入口 |
 | Red Hat 系 Linux | `Prombee-版本号-Linux-RedHat-noarch.rpm` | `sudo dnf install ./下载文件.rpm` |
 | Debian / Ubuntu | `Prombee-版本号-Linux-Debian-all.deb` | `sudo apt install ./下载文件.deb` |
-| Android，arm64 / x86_64 | `Prombee-版本号-Android-arm64-x86_64-Release.apk` | 在设备上打开 APK，按系统提示确认安装 |
+| macOS，Apple Silicon（M 系列） | `Prombee-版本号-macOS-arm64-Installer.dmg` | 将应用拖入 Applications |
+| macOS，Intel | `Prombee-版本号-macOS-x86_64-Installer.dmg` | 将应用拖入 Applications |
+| Android，arm64 / x86_64 | `Prombee-版本号-Android.apk` | 在设备上打开 APK，按系统提示确认安装 |
 
 Linux 需要系统仓库提供 Python 3.10+、FastAPI、Uvicorn、GTK 4、WebKitGTK 6 与 XWayland；请先确认所用发行版提供这些依赖。RPM 格式不代表兼容所有 Red Hat 系统版本。安装后从应用菜单打开“提示蜂”，也可运行 `prombee`。
 
-macOS 与 iOS 正在适配，尚未提供可安装的发布包。
+macOS 安装包提供 Apple Silicon 与 Intel 两种架构，将 DMG 中的应用拖入 Applications 安装。当前为未公证的预览包，首次打开可能需要按照 [Apple 说明](https://support.apple.com/en-us/102445) 在“系统设置 → 隐私与安全”中单独确认打开。
 
 ### 更新与卸载
 

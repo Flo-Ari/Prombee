@@ -21,7 +21,7 @@ npm --prefix frontend ci
 python build_tools/android/build.py
 ```
 
-输出 `dist/Prombee-<版本>-Android-arm64-x86_64-Debug.apk`，包含 ARM64 真机和 x86_64 模拟器运行库，最低 Android 8.0。Debug APK 仅用于本地验证，不应作为正式发布包。
+输出 `dist/Prombee-<版本>-Android-Debug.apk`，包含 ARM64 真机和 x86_64 模拟器运行库，最低 Android 8.0。Debug APK 仅用于本地验证，不应作为正式发布包。
 
 正式包需要维护者提供固定签名密钥，设置 `PROMBEE_ANDROID_KEYSTORE`、`PROMBEE_ANDROID_STORE_PASSWORD`、`PROMBEE_ANDROID_KEY_ALIAS`、`PROMBEE_ANDROID_KEY_PASSWORD`，然后执行：
 
@@ -29,7 +29,7 @@ python build_tools/android/build.py
 python build_tools/android/build.py --release
 ```
 
-签名材料不提交到仓库。`build_tools/android/build.py` 只执行本地构建；GitHub 的 Android 工作流由维护者手动启动，先验证调试版在模拟器中启动，再用仓库 Secrets 内的固定密钥生成签名安装包。发布工作流检查同一提交上的构建结果，再上传签名 APK 和校验清单。
+签名发布包命名为 `Prombee-<版本>-Android.apk`，包含 arm64 与 x86_64。签名材料不提交到仓库。`build_tools/android/build.py` 只执行本地构建；GitHub 的 Android 工作流由维护者手动启动，先验证调试版在模拟器中启动，再用仓库 Secrets 内的固定密钥生成签名安装包。发布工作流检查同一提交上的构建结果，再上传签名 APK 和校验清单。
 
 浏览器中可在开发服务地址后增加 `?mobile=1` 预览手机布局；它不能代替 Android 真机上的文件选择、系统剪贴板、输入法及生命周期验证。
 
