@@ -10,6 +10,7 @@ export const BUTTON_STYLES = {
 export function mountButtonStyles(root = document) {
   const stateIds = new Set([
     "deleteEmpty",
+    "outlineToggle",
     "bold",
     "italic",
     "multiSelect",
@@ -30,7 +31,7 @@ export function mountButtonStyles(root = document) {
       }
       if (
         element.matches(
-          ".fold,[data-edge],.drag-handle,.dropdown-trigger,.dropdown-option,.skill-option,#theme,#listType",
+          ".fold,.outline-entry,[data-edge],.drag-handle,.dropdown-trigger,.dropdown-option,.skill-option,#theme,#listType",
         ) ||
         element.closest("[contenteditable],.markdown-preview,#diffRows")
       )

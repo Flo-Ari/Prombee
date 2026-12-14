@@ -175,3 +175,5 @@
   color: var(--blue);
   background-color: var(--hover);
 }
+
+.dropdown-option.dropdown-action { margin-top: 4px; }

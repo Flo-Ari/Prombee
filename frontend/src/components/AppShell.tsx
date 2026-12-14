@@ -1,3 +1,4 @@
+import { Outline } from "./Outline";
 import { isMobile } from "../editor/platform";
 import { WindowHeader } from "./WindowHeader";
 import { EditorToolbar } from "./EditorToolbar";
@@ -24,6 +25,7 @@ export function AppShell() {
     <>
       <WindowHeader />
       <div className="workspace">
+        <Outline />
         <aside className="tool-rail app-bar" aria-label="页面工具栏">
           <EditorToolbar />
           <PreviewToolbar />

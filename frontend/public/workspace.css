@@ -356,3 +356,50 @@ html:not(.mobile) #otherPanel #clearUserData {
   display: block;
   margin: 16px auto 0;
 }
+
+.outline {
+  --outline-default-width: calc(2 * var(--app-bar-sidebar-width));
+  box-sizing: border-box;
+  position: relative;
+  flex: 0 0 auto;
+  width: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--paper);
+  transition: width .3s ease-in-out;
+}
+.outline[data-open="true"] {
+  width: min(var(--outline-width, var(--outline-default-width)), 45%);
+}
+.outline[data-resizing] { transition: none; }
+.outline nav {
+  height: 100%;
+  overflow: auto;
+  padding-inline-end: 6px;
+}
+.outline-entry {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: start;
+  padding-inline-start: calc(8px + var(--heading-indent) * 6px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.outline-entry:is(:hover, :focus-visible) {
+  background: var(--brand-accent);
+  color: white;
+}
+#outlineResize {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+#outlineResize:is(:hover, :focus-visible) { background: var(--blue); }
+@media (prefers-reduced-motion: reduce) {
+  .outline { transition: none; }
+}

@@ -1,6 +1,6 @@
 # Prombee 架构
 
-前端使用 React、Vite、TypeScript；后端使用 FastAPI、Uvicorn。Linux 桌面使用 GTK / WebKitGTK，Windows 使用 WebView2。正式版通过本地 FastAPI 服务提供预编译界面与 API，用户无需安装 Node.js。
+前端使用 React、Vite、TypeScript；后端使用 FastAPI、Uvicorn。Linux 桌面使用 GTK / WebKitGTK，Windows 使用 WebView2。安装版通过本地 FastAPI 服务提供预编译界面与 API，用户无需安装 Node.js。
 
 ## 目录
 
@@ -53,7 +53,7 @@ npm --prefix frontend run dev
 
 Windows 的 Python 路径为 `.venv\Scripts\python.exe`，也可通过 `PROMBEE_PYTHON` 指定。联合预览在 127.0.0.1:5173 提供 Vite、在 127.0.0.1:8765 提供 API；退出时一起关闭。修改前端后在保存完成时自动刷新，修改 Python 后重启预览。
 
-`python backend/prombee/preview.py --data-dir <目录>` 可隔离开发数据；默认使用项目内原有 `data/`。开发 API 文档位于 `/api/docs`，正式版不开放文档界面。
+`python backend/prombee/preview.py --data-dir <目录>` 可隔离开发数据；默认使用项目内原有 `data/`。开发 API 文档位于 `/api/docs`，安装版不开放文档界面。
 
 ```sh
 npm --prefix frontend test

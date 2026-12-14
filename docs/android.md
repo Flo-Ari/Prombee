@@ -21,7 +21,7 @@ npm --prefix frontend ci
 python build_tools/android/build.py
 ```
 
-输出 `dist/Prombee-<版本>-Android-Debug.apk`，包含 ARM64 真机和 x86_64 模拟器运行库，最低 Android 8.0。Debug APK 仅用于本地验证，不应作为正式发布包。
+输出 `dist/Prombee-<版本>-Android-Debug.apk`，包含 ARM64 真机和 x86_64 模拟器运行库，最低 Android 8.0。Debug APK 仅用于本地验证，不应作为公开发布包。
 
 正式包需要维护者提供固定签名密钥，设置 `PROMBEE_ANDROID_KEYSTORE`、`PROMBEE_ANDROID_STORE_PASSWORD`、`PROMBEE_ANDROID_KEY_ALIAS`、`PROMBEE_ANDROID_KEY_PASSWORD`，然后执行：
 

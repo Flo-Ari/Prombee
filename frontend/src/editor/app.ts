@@ -1,3 +1,4 @@
+import { mountOutline } from "./outline";
 import { isMobile } from "./platform";
 import { installCommonPresets, mergeLegacyCommonDraft } from "./common-presets";
 import { editorSession, restoreSession } from "./session";
@@ -267,6 +268,26 @@ function applyTheme() {
   $("size").value = String(isMobile ? mobileSize : state.size);
   $("font").value = state.font;
 }
+const outline = mountOutline(id => {
+  if (!editing()) return;
+  const nodes = doc().nodes;
+  const index = nodes.findIndex(node => node.id === id);
+  if (index < 0) return;
+  if (foldedNodes(nodes).has(id)) {
+    for (let i = 0; i < index; i++) {
+      if (nodes[i].kind === "heading" && nodes[i].collapsed && scopeEnd(nodes, i) > index)
+        nodes[i].collapsed = false;
+    }
+    render();
+    changed();
+  }
+  focus(id);
+});
+document.getElementById("outlineToggle")!.onclick = () => {
+  outline.toggle();
+  outline.show(editing(), doc().nodes);
+};
+
 function render() {
   applyTheme();
   $("documents").replaceChildren();
@@ -277,6 +298,7 @@ function render() {
   }
   $("documents").value = currentDoc().id;
   updatePages();
+  outline.show(editing(), doc().nodes);
   renderEntries($("paper"), {
     nodes: doc().nodes,
     folded: foldedNodes(doc().nodes),
@@ -659,6 +681,7 @@ function syncLatestTemplate() {
   state.template.nodes = hierarchyNodes(latest.nodes);
 }
 function changed() {
+  outline.show(editing(), doc().nodes);
   if (page !== "template") syncLatestTemplate();
   dirty = true;
   saveStatus.dismiss();
@@ -901,7 +924,7 @@ function updateBatch() {
   $("multiSelect").textContent = !multi
     ? "多选"
     : selected.size && selected.size === doc().nodes.length
-      ? "取消全选"
+      ? (isMobile ? "取消" : "取消全选")
       : "全选";
   $("multiSelect").setAttribute("aria-pressed", String(multi));
   $("batchControls").hidden = !multi;

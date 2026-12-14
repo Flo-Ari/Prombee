@@ -43,7 +43,6 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
 .mobile .workspace .toolbar.app-bar { justify-content:space-evenly; display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; gap:4px; width:100%; height:auto; padding:0; overflow:visible; }
 .mobile .workspace #editorToolbar { justify-content:space-evenly; display:flex; flex-wrap:wrap; gap:4px; }
 .mobile .workspace #editorToolbar > * { min-width:0; max-width:100%; width:auto !important; margin:0; }
-.mobile #editorToolbar #voiceInput { order:-6; }
 .mobile #editorToolbar #multiSelect { order:-5; }
 .mobile #editorToolbar #undo { order:-4; }
 .mobile #editorToolbar #redo { order:-3; }
@@ -189,7 +188,6 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
 .mobile #updatesPanel .update-actions { justify-content:center; }
 .mobile .window-chrome [data-select-id="recentSets"] { width:96px !important; max-width:96px; }
 .mobile .window-chrome [data-select-id="documents"] { width:70px !important; max-width:70px; }
-.mobile .workspace #editorToolbar [data-select-id="listType"] { min-width:88px; }
 
 .mobile .button-state.状态类样式 { min-height:28px; }
 .mobile .button-state.状态类样式:hover { box-shadow:none; }
@@ -197,3 +195,22 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
   background:transparent;
   color:var(--text);
 }
+
+.mobile header.window-chrome,
+.mobile .window-chrome .window-page-tabs { justify-content:space-between; }
+.mobile #editorToolbar #outlineToggle { order:-8; }
+.mobile #editorToolbar #voiceInput { order:0; }
+.mobile #editorPanel { display:flex; align-items:stretch; }
+.mobile #editorPanel .outline { --outline-default-width:calc(100% / 3); }
+.mobile #editorPanel .outline[data-open="true"] { width:min(var(--outline-width, var(--outline-default-width)), 60%); }
+.mobile #editorPanel > #paper { flex:1; width:0 !important; }
+.mobile #editorPanel .outline nav { height:auto; max-height:70dvh; position:sticky; top:0; }
+.mobile #editorPanel .outline-entry { font-size:12px; padding-inline-start:calc(5px + var(--heading-indent) * 4px); }
+
+.mobile #editorToolbar > :is([data-select-id="font"],#size,#bold,#italic,.color-control,#clear,#batchControls,#hierarchyControls,#copyAll) { order:1; }
+.mobile .workspace #editorToolbar { justify-content:space-between; gap:4px 2px; }
+.mobile .workspace #editorToolbar [data-select-id="listType"] { min-width:55px; width:55px !important; }
+.mobile #editorToolbar [data-select-id="listType"] .dropdown-trigger { padding-inline:8px 13px; }
+
+.mobile #listType-popup { padding:2px; }
+.mobile #listType-popup :is(.dropdown-option,.dropdown-group) { padding-inline:2px; font-size:12px; }

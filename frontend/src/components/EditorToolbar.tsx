@@ -8,6 +8,7 @@ export function EditorToolbar() {
       role="toolbar"
       aria-label="文字格式"
     >
+      <button id="outlineToggle" aria-controls="outline" aria-pressed="false">目录</button>
       {isMobile && <button id="mobileFormatting" aria-expanded="false" onClick={event => {
         const expanded = event.currentTarget.closest(".toolbar")!.classList.toggle("formatting-open");
         event.currentTarget.setAttribute("aria-expanded", String(expanded));
@@ -32,9 +33,6 @@ export function EditorToolbar() {
         </svg>
       </button>
       <button id="multiSelect">{"多选"}</button>
-      {!isMobile && (<button id="deleteEmpty" aria-pressed="true" title="复制时排除空项">
-        {"\n        排除空项\n      "}
-      </button>)}
       <button id="undo" title="撤销 Ctrl+Z" aria-label="撤销">
         {"↶"}
       </button>
@@ -84,7 +82,7 @@ export function EditorToolbar() {
         <option value="5">{"五级标题"}</option>
         <option value="6">{"六级标题"}</option>
       </select>
-      <select id="listType" aria-label="序号类型" defaultValue="all-unordered">
+      <select id="listType" aria-label="正文序号" defaultValue="all-unordered">
         <optgroup label="局部">
           <option value="unordered">{"局部无序"}</option>
           <option value="ordered">{"局部有序"}</option>

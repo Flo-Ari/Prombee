@@ -17,7 +17,10 @@ export function mountDropdowns(root = document) {
     if (!opened) return;
     const r = opened.trigger.getBoundingClientRect(),
       p = opened.popup,
-      width = Math.min(Math.max(r.width, isMobile ? 108 : 180), window.innerWidth - 16);
+      id = opened.select.id;
+    const baseWidth = Math.max(r.width, isMobile ? 108 : 180);
+    const matchTrigger = ["documents", "font", "recentSets"].includes(id) || (isMobile && id === "listType");
+    const width = Math.min(matchTrigger ? r.width : ["headingLevel", "listType"].includes(id) ? baseWidth * .6 : baseWidth, window.innerWidth - 16);
     p.style.width = width + "px";
     p.style.left =
       Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) + "px";
@@ -64,6 +67,8 @@ export function mountDropdowns(root = document) {
       button.role = "option";
       button.id = control.popup.id + "-option-" + control.popup.children.length;
       button.textContent = option.textContent;
+      if (control.select.id === "recentSets") button.title = option.textContent;
+      if (option.dataset.action) button.classList.add("dropdown-action", "button-standard", "一般按钮样式");
       if (control.select.id === "font") button.style.fontFamily = option.value;
       button.disabled =
         option.disabled || option.parentElement.disabled === true;
@@ -138,13 +143,13 @@ export function mountDropdowns(root = document) {
     };
     controls.set(select, control);
     const paint = () => {
-      label.textContent = select.selectedOptions[0]?.textContent || "";
+      label.textContent = select.id === "listType" && isMobile ? "序号" : select.selectedOptions[0]?.textContent || "";
       if (select.id === "font") label.style.fontFamily = select.value;
       trigger.classList.toggle(
         "list-state",
         select.id === "listType" && select.value.startsWith("all-"),
       );
-      trigger.title = select.dataset.shortcutHint || label.textContent;
+      trigger.title = select.id === "listType" ? "正文序号" : select.dataset.shortcutHint || label.textContent;
       trigger.disabled = select.disabled;
     };
     control.paint = paint;

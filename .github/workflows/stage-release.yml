@@ -90,9 +90,9 @@ jobs:
           # release listing includes them without making partial assets public.
           matches=[item for item in gh('api',f'repos/{repo}/releases?per_page=100') if item['tag_name']=='v'+version]
           if automatic and not matches:
-              subprocess.run(['gh','release','create','v'+version,'--target',target,'--draft',
-                              '--title','Prombee '+version,'--generate-notes'],check=True)
-              matches=[item for item in gh('api',f'repos/{repo}/releases?per_page=100') if item['tag_name']=='v'+version]
+              matches=[gh('api','--method','POST',f'repos/{repo}/releases',
+                          '-f','tag_name=v'+version,'-f','target_commitish='+target,
+                          '-f','name=Prombee '+version,'-F','draft=true','-F','generate_release_notes=true')]
           assert len(matches)==1, 'Expected exactly one prepared release'
           release=matches[0]
           build=next(ast.literal_eval(n.value) for n in ast.parse(Path('backend/prombee/__init__.py').read_text()).body if isinstance(n,ast.Assign) and any(getattr(t,'id','')=='__build__' for t in n.targets))

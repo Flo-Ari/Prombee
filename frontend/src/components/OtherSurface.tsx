@@ -64,7 +64,7 @@ export function OtherSurface() {
       <section className="other-section">
         <h3>{"复制提示词"}</h3>
         <div className="setting-options">
-          {isMobile && <button id="deleteEmpty" aria-pressed="true" title="复制时排除空标题和空正文；保留原始条目">排除空项</button>}
+          <button id="deleteEmpty" aria-pressed="true" title="复制时排除空标题和空正文；保留原始条目">排除空项</button>
           <label
             className="setting-switch"
             title="复制提示词成功后，切换到选择的已打开窗口、应用或网页；剪切条目不触发"

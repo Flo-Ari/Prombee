@@ -162,13 +162,10 @@ export function createLibraryUI({
       placeholder.disabled = true;
       $("recentSets").prepend(placeholder);
     }
-    const actions = el("optgroup");
-    actions.label = "新建";
-    const temporary = el("option", "＋ 临时词集");
+    const temporary = el("option", "新建词集");
     temporary.value = "__temporary__";
     temporary.dataset.action = "createTemporarySet";
-    actions.append(temporary);
-    $("recentSets").append(actions);
+    $("recentSets").append(temporary);
     $("recentSets").value = selected || "";
     $("recentSets").disabled = false;
     onLocation(recent.find((s) => s.id === selected));

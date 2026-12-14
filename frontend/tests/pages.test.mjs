@@ -248,7 +248,7 @@ test("folding changes visibility only; contextual add has item first and keeps a
   assert.equal(document.querySelectorAll(".row").length, 2);
   assert.equal($("headingMenu").hidden, true);
   assert.equal(document.querySelector("#editorToolbar #addItem"), null);
-  assert.equal($("editorToolbar").querySelector("button").id, "voiceInput");
+  assert.equal($("editorToolbar").querySelector("button").id, "outlineToggle");
   $("preview").click();
   assert.equal($("previewToolbar").querySelector("select"), null);
   $("previewRaw").click();
@@ -359,7 +359,7 @@ test("round deletion is reversible, numbering follows remaining rounds, and empt
   const buttons = [...$("editorToolbar").querySelectorAll("button")];
   assert.deepEqual(
     buttons.slice(0, 3).map((b) => b.id),
-    ["voiceInput", "multiSelect", "deleteEmpty"],
+    ["outlineToggle", "voiceInput", "multiSelect"],
   );
   assert.equal($("deleteRound").previousElementSibling, $("documents").parentElement);
   assert.equal($("deleteRound").parentElement.className, "window-header");
@@ -840,4 +840,23 @@ test("new rounds include Markdown hierarchy typed immediately before creation", 
   field.focus();field.innerHTML = "## 内联新结构";field.dispatchEvent(new window.Event("input",{bubbles:true}));
   $("newDoc").click();
   assert.ok([...document.querySelectorAll('.heading .content')].some(el=>el.textContent === "内联新结构"));
+});
+
+
+test("outline opens a folded heading and focuses it in the editor", () => {
+  if (document.body.dataset.page !== "editor") $("editorTab").click();
+  const headings = [...document.querySelectorAll("#paper .heading")];
+  assert.ok(headings.length >= 2);
+  const parent = headings[0], target = headings[1];
+  parent.querySelector(".fold").click();
+  $("outlineToggle").click();
+  assert.equal($("outline").dataset.open, "true");
+  const targetText = target.querySelector(".content").textContent;
+  const link = [...$("outlineEntries").querySelectorAll("button")].find(button => button.textContent === targetText);
+  assert.ok(link, "locked or folded headings remain listed");
+  link.click();
+  assert.equal(document.activeElement.textContent, targetText);
+  assert.equal(document.activeElement.closest(".row").hidden, false);
+  $("outlineToggle").click();
+  assert.equal($("outline").dataset.open, "false");
 });
