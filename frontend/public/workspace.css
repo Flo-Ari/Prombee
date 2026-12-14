@@ -348,6 +348,9 @@ html:not(.mobile) #otherPanel .copy-jump-target {
 html:not(.mobile) #otherPanel .agent-settings h3 {
   flex-basis: 100%;
 }
+html:not(.mobile) #otherPanel .agent-settings .skill-folder {
+  margin-top: 0;
+}
 #otherPanel .setting-options > .setting-switch,
 #floatingPanel .setting-switch {
   margin: 0;

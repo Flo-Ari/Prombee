@@ -10,7 +10,7 @@ export function OtherSurface() {
     >
       <h2>{isMobile ? "设置" : "其他"}</h2>
       <section className="other-section agent-settings">
-        <h3>{"目标智能体"}</h3>
+        <h3>技能</h3>
         <select id="targetAgent" aria-label="目标智能体">
           <option value="codex">{"Codex"}</option>
           <option value="claude-code">{"Claude Code"}</option>
