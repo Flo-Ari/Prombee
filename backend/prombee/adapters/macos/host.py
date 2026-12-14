@@ -41,7 +41,7 @@ def main():
         def clipboard(self,text,files=None):
             paths=server.attachments.clipboard_paths(text,files or [])
             clipboard_text(text,paths)
-        def close_finished(self,value=None):
+        def _close_finished(self,value=None):
             if closing.is_set():return
             closing.set();stop.set();before_close.cancel()
             if orb: orb.destroy()
@@ -68,7 +68,7 @@ def main():
     window=webview.create_window(app_name(),f'http://127.0.0.1:{server.server_port}/?desktop=macos&lang={ui_language()}',
         js_api=api,width=1080,height=800,min_size=(640,450),frameless=True,easy_drag=False,text_select=True)
     from .frame import CocoaFrame, SaveBeforeClose
-    frame=CocoaFrame(window,lambda:api.mascot({'action':'close'}))
+    frame=CocoaFrame(window,lambda:api.mascot({'action':'close'}),api._close_finished)
     window.events.before_show+=frame.install
     orb=webview.create_window(app_name(),f'http://127.0.0.1:{server.server_port}/mascot.html?host=macos',js_api=api,
         width=360,height=300,hidden=True,frameless=True,transparent=True,on_top=True,easy_drag=False,shadow=False)
@@ -79,7 +79,7 @@ def main():
         if isinstance(result,(list,tuple)):return result[0] if result else None
         return result
     server.pick_path=choose
-    before_close=SaveBeforeClose(window,api.close_finished,closing)
+    before_close=SaveBeforeClose(window,api._close_finished,closing)
     if server.services.floating.position:
         x,y,width,height=server.services.floating.position;orb.move(x,y);orb.resize(width,height)
     server.floating_changed=lambda: (server.services.floating.reload(),orb.hide() if not server.services.floating.orb_enabled else None)
@@ -97,7 +97,7 @@ def main():
                 from .smoke import exercise
                 exercise(window,orb,api,data,report,write_report)
             except Exception as error:
-                report.update(ok=False,error=str(error));write_report();api.close_finished()
+                report.update(ok=False,error=str(error));write_report();api._close_finished()
             return
         while not stop.wait(.04):
             try:
@@ -114,6 +114,7 @@ def main():
     finally:
         stop.set();frame.close();server.server_close()
         if trace:
+            faulthandler.dump_traceback(file=trace,all_threads=True)
             faulthandler.cancel_dump_traceback_later();trace.close()
         if args.smoke_test and report['ok']:
             try:

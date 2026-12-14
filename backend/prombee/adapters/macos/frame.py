@@ -2,11 +2,14 @@
 
 
 class CocoaFrame:
-    def __init__(self, window, request_close=None):
+    def __init__(self, window, request_close=None, close_finished=None):
         self.window = window
         self.request_close = request_close or window.destroy
         self.press = None
         self.monitor = None
+        self.close_finished = close_finished
+        self.close_controller = None
+        self.close_handler = None
 
     def install(self):
         from PyObjCTools import AppHelper
@@ -16,6 +19,8 @@ class CocoaFrame:
         from AppKit import NSEvent, NSEventMaskKeyDown, NSEventMaskLeftMouseDown
         self.monitor = NSEvent.addLocalMonitorForEventsMatchingMask_handler_(
             NSEventMaskKeyDown | NSEventMaskLeftMouseDown, self.handle)
+        if self.close_finished:
+            self.close_controller, self.close_handler = install_close_handler(self.window, self.close_finished)
 
     def handle(self, event):
         from AppKit import NSEventTypeLeftMouseDown, NSEventTypeKeyDown, NSEventModifierFlagCommand
@@ -36,6 +41,9 @@ class CocoaFrame:
         AppHelper.callAfter(begin)
 
     def close(self):
+        if self.close_controller is not None:
+            self.close_controller.removeScriptMessageHandlerForName_('close')
+            self.close_controller = self.close_handler = None
         if self.monitor is not None:
             from AppKit import NSEvent
             NSEvent.removeMonitor_(self.monitor)
@@ -72,3 +80,17 @@ class SaveBeforeClose:
 
     def cancel(self):
         if self.timer is not None: self.timer.cancel()
+
+
+def install_close_handler(window, finished):
+    """One-way WK message: no JS reply can remain blocked after WebKit closes."""
+    from AppKit import NSObject
+    from webview.platforms.cocoa import BrowserView
+    class PrombeeCloseHandler(NSObject):
+        def userContentController_didReceiveScriptMessage_(self, controller, message):
+            self.callback()
+    handler = PrombeeCloseHandler.alloc().init()
+    handler.callback = finished
+    controller = BrowserView.instances[window.uid].webview.configuration().userContentController()
+    controller.addScriptMessageHandler_name_(handler, 'close')
+    return controller, handler

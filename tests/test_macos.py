@@ -116,3 +116,20 @@ class MacPackagingTests(unittest.TestCase):
                 guard=SaveBeforeClose(window,finished.set,threading.Event(),timeout=.05)
                 try:self.assertFalse(guard());self.assertTrue(finished.wait(1))
                 finally:guard.cancel()
+    def test_close_notification_is_one_way_and_has_no_destroyed_webview_reply(self):
+        from types import SimpleNamespace
+        from prombee.adapters.macos.frame import install_close_handler
+        class Object:
+            @classmethod
+            def alloc(cls):return cls()
+            def init(self):return self
+        controller=Mock();view=Mock()
+        view.configuration.return_value.userContentController.return_value=controller
+        cocoa=SimpleNamespace(BrowserView=SimpleNamespace(instances={'editor':SimpleNamespace(webview=view)}))
+        finished=Mock()
+        with patch.dict(sys.modules,{'AppKit':SimpleNamespace(NSObject=Object),'webview':SimpleNamespace(),'webview.platforms':SimpleNamespace(),'webview.platforms.cocoa':cocoa}):
+            actual,handler=install_close_handler(SimpleNamespace(uid='editor'),finished)
+            self.assertIs(actual,controller)
+            controller.addScriptMessageHandler_name_.assert_called_once_with(handler,'close')
+            self.assertIsNone(handler.userContentController_didReceiveScriptMessage_(None,None))
+            finished.assert_called_once_with()
