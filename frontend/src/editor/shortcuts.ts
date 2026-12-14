@@ -43,7 +43,7 @@ export const SHORTCUT_GROUPS = [
       ["next", "下一条目", "ArrowDown"],
       ["fold", "折叠／展开", "Ctrl+E"],
       ["insert", "添加", "Ctrl+Q"],
-      ["level", "更改条目等级", "Ctrl+L"],
+      ["level", "更改条目等级", "Ctrl+G"],
       ["drag", "拖动排序", "Ctrl+Shift+G"],
       ["exclude", "排除本条目", "Ctrl+Shift+E"],
       ["delete", "删除本条目", "Ctrl+Shift+Backspace"],

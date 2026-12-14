@@ -77,7 +77,7 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
       !["available", "ready", "installed", "installer"].includes(value.status));
     $("installUpdate").disabled = working || busy.includes(value.status) || !canInstall;
     $("installUpdate").textContent =
-      isMobile ? "一键更新" : value.mode?.startsWith("macos-") ? "安装更新" : value.status === "installed" ? "重启应用" : "更新并重启";
+      isMobile ? "更新" : value.mode?.startsWith("macos-") ? "安装更新" : value.status === "installed" ? "重启应用" : "更新并重启";
     if (["current", "error", "installer"].includes(value.status)) {
       installRequested = false;
       working = false;

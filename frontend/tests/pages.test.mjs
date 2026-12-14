@@ -593,7 +593,7 @@ test("two-key level shortcut edits the active entry with arrows and Enter", () =
   const field = document.querySelector(".content");
   field.focus(); const id = field.dataset.id, html = field.innerHTML;
   $("headingLevel").value = "0"; $("headingLevel").dispatchEvent(new window.Event("change"));
-  assert.equal(key("l", {ctrlKey:true}).defaultPrevented, true);
+  assert.equal(key("g", {ctrlKey:true}).defaultPrevented, true);
   const trigger = document.querySelector('[data-select-id="headingLevel"] .dropdown-trigger');
   assert.equal(trigger.getAttribute("aria-expanded"), "true");
   assert.equal(document.activeElement, trigger);

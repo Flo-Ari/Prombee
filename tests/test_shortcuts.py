@@ -85,7 +85,7 @@ class ShortcutsTests(unittest.TestCase):
             store.path.write_text(json.dumps(value));store.schema.write_text('2')
             loaded=store.load()['bindings']
             self.assertEqual({k:loaded[k] for k in ('insert','newRound','editor','copy','level')},
-                             dict(insert='Ctrl+Q',newRound='Ctrl+N',editor='Ctrl+D',copy='Ctrl+P',level='Ctrl+L'))
+                             dict(insert='Ctrl+Q',newRound='Ctrl+N',editor='Ctrl+D',copy='Ctrl+P',level='Ctrl+G'))
             loaded.update(newRound='Ctrl+Shift+N',level='');store.save({'bindings':loaded})
             self.assertEqual(Shortcuts(folder).load()['bindings'],loaded)
         with tempfile.TemporaryDirectory() as folder:
@@ -94,4 +94,20 @@ class ShortcutsTests(unittest.TestCase):
             store.path.write_text(json.dumps(value));store.schema.write_text('2')
             loaded=store.load()['bindings']
             self.assertEqual(loaded['newRound'],'Ctrl+Shift+N');self.assertEqual(loaded['editor'],'Alt+E')
-            self.assertEqual(loaded['level'],'');self.assertEqual(loaded['italic'],'Ctrl+L')
+            self.assertEqual(loaded['level'],'Ctrl+G');self.assertEqual(loaded['italic'],'Ctrl+L')
+
+    def test_level_default_moves_to_an_unused_two_key_binding_once(self):
+        for occupied, expected in ((False,'Ctrl+G'),(True,'Alt+G')):
+            with self.subTest(occupied=occupied), tempfile.TemporaryDirectory() as folder:
+                store=Shortcuts(folder);value={name:'' for name in IDS}
+                value['level']='Ctrl+L'
+                if occupied:value['bold']='Ctrl+G'
+                store.path.write_text(json.dumps(value));store.schema.write_text('3')
+                loaded=store.load()['bindings'];self.assertEqual(loaded['level'],expected)
+                self.assertEqual(len([v for v in loaded.values() if v]),len(set(v for v in loaded.values() if v)))
+                loaded['level']='';store.save({'bindings':loaded})
+                self.assertEqual(Shortcuts(folder).load()['bindings']['level'],'')
+        with tempfile.TemporaryDirectory() as folder:
+            store=Shortcuts(folder);value={name:'' for name in IDS};value['level']='Alt+K'
+            store.path.write_text(json.dumps(value));store.schema.write_text('3')
+            self.assertEqual(store.load()['bindings']['level'],'Alt+K')

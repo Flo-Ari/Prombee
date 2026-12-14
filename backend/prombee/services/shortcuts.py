@@ -39,7 +39,7 @@ class Shortcuts:
             if isinstance(value,dict) and 'cutEntry' not in value:
                 value['cutEntry']='' if 'Ctrl+X' in value.values() else 'Ctrl+X'
             if isinstance(value,dict) and 'level' not in value:
-                value['level']='' if 'Ctrl+L' in value.values() else 'Ctrl+L'
+                value['level']=next((key for key in ('Ctrl+G','Alt+G','Alt+L') if key not in value.values()),'')
             value=validate(value)
             try: schema = int(self.schema.read_text())
             except (OSError, ValueError): schema = 0
@@ -51,8 +51,11 @@ class Shortcuts:
             if schema < 3:
                 for action, old, new in [('newRound', 'Ctrl+Shift+N', 'Ctrl+N'), ('editor', 'Ctrl+Alt+E', 'Ctrl+D'), ('copy', 'Ctrl+Shift+C', 'Ctrl+P')]:
                     if value.get(action) == old and new not in value.values(): value[action] = new
+            if schema < 4:
+                if value.get('level') == 'Ctrl+L':
+                    value['level']=next((key for key in ('Ctrl+G','Alt+G','Alt+L') if key not in value.values()),value['level'])
                 atomic_write(self.path,json.dumps(value,ensure_ascii=False))
-                atomic_write(self.schema,'3')
+                atomic_write(self.schema,'4')
         except (OSError,ValueError,TypeError):value={}
         return {'bindings':value}
     def save(self,payload):
@@ -60,5 +63,5 @@ class Shortcuts:
         self.path.parent.mkdir(parents=True,exist_ok=True)
         with exclusive_file_lock(self.path.with_suffix('.lock')):
             atomic_write(self.path,json.dumps(value,ensure_ascii=False))
-            atomic_write(self.schema,'3')
+            atomic_write(self.schema,'4')
         return {'bindings':value}

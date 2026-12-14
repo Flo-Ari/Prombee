@@ -8,23 +8,25 @@ const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/?mobile=1'});
 globalThis.window=dom.window;globalThis.document=dom.window.document;
 const {AppShell}=await import('../src/components/AppShell.tsx');
 const awaitStyles=await import('../src/editor/buttons.ts');
-test('mobile disclosures preserve the mounted editor and keep their accessible state in sync',()=>{
+test('mobile keeps pages visible and formatting disclosure preserves the mounted editor',()=>{
  const root=createRoot(document.getElementById('root'));
  flushSync(()=>root.render(React.createElement(AppShell)));
  const controls=[...document.querySelectorAll('[id]')].map(e=>e.id);
  assert.equal(new Set(controls).size,controls.length);
  const paper=document.getElementById('paper');
  const content=document.createElement('div');content.contentEditable='true';content.textContent='尚在编写中的内容';paper.append(content);
- const navigation=document.getElementById('mobileNavigation');
+ assert.equal(document.getElementById('mobileNavigation'),null);
  const formatting=document.getElementById('mobileFormatting');
- for(const [button,parent,className] of [[navigation,document.querySelector('header'),'navigation-open'],[formatting,document.getElementById('editorToolbar'),'formatting-open']]){
+ for(const [button,parent,className] of [[formatting,document.getElementById('editorToolbar'),'formatting-open']]){
    assert.equal(button.getAttribute('aria-expanded'),'false');
    button.click();assert.equal(button.getAttribute('aria-expanded'),'true');assert.ok(parent.classList.contains(className));
    button.click();assert.equal(button.getAttribute('aria-expanded'),'false');assert.ok(!parent.classList.contains(className));
    assert.equal(document.getElementById('paper'),paper);assert.equal(content.textContent,'尚在编写中的内容');assert.ok(content.isConnected);
  }
  assert.ok(document.querySelector('main header'));
- assert.equal(navigation.textContent,'其他');
+ for(const id of ['template','libraryTab','compare','preview','commonTab','settingsTab','updatesTab']) assert.ok(document.querySelector('header #'+id),id);
+ assert.ok(document.querySelector('#otherPanel #deleteEmpty'));
+ assert.equal(document.querySelector('#editorToolbar #deleteEmpty'),null);
  assert.equal(document.getElementById('settingsTab').textContent.trim(),'设置');
  assert.equal(document.querySelector('#settingsTab svg'),null);
  const {mountButtonStyles}=awaitStyles;

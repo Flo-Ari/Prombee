@@ -32,9 +32,9 @@ export function EditorToolbar() {
         </svg>
       </button>
       <button id="multiSelect">{"多选"}</button>
-      <button id="deleteEmpty" aria-pressed="true" title="复制时排除空项">
+      {!isMobile && (<button id="deleteEmpty" aria-pressed="true" title="复制时排除空项">
         {"\n        排除空项\n      "}
-      </button>
+      </button>)}
       <button id="undo" title="撤销 Ctrl+Z" aria-label="撤销">
         {"↶"}
       </button>

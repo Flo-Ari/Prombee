@@ -16,17 +16,15 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
 .mobile .window-chrome :is(.window-header,.window-controls) { display:contents; }
 .mobile .window-chrome :is(button,.select-shell) { min-width:0; max-width:100%; width:auto !important; margin:0; flex:0 0 auto; }
 .mobile .window-chrome button { height:30px; min-height:30px; padding:4px 7px; }
-.mobile .window-chrome #editorTab { width:38px !important; height:36px; padding:2px; border-radius:8px; order:0; }
-.mobile #editorTab .brand-lockup { width:32px; height:32px; object-fit:contain; }
+.mobile .window-chrome #editorTab { width:32px !important; height:30px; min-height:30px; padding:2px; border-radius:8px; order:0; }
+.mobile #editorTab .brand-lockup { width:26px; height:26px; object-fit:contain; }
 .mobile .window-chrome #copy { width:32px !important; height:30px; border-radius:8px; order:1; }
 .mobile .window-chrome #settingsTab { width:auto !important; padding:4px 7px; border-radius:var(--button-radius, 6px); }
-.mobile .window-chrome #mobileNavigation { order:3; font-size:12px; }
 .mobile .window-chrome [data-select-id="recentSets"] { order:4; max-width:150px; }
 .mobile .window-chrome #deleteRound { order:5; width:26px !important; height:30px; min-height:30px; display:flex; }
 .mobile .window-chrome [data-select-id="documents"] { order:6; max-width:105px; }
 .mobile .window-chrome #newDoc { order:7; width:26px !important; height:30px; min-height:30px; }
-.mobile .window-chrome :is(#template,#libraryTab,#compare,#preview,#commonTab,#settingsTab) { display:none; order:8; }
-.mobile .window-chrome.navigation-open :is(#template,#libraryTab,#compare,#preview,#commonTab,#settingsTab) { display:flex; align-items:center; justify-content:center; }
+.mobile .window-chrome :is(#template,#libraryTab,#compare,#preview,#commonTab,#settingsTab,#updatesTab) { display:inline-flex; align-items:center; justify-content:center; order:8; }
 .mobile .window-chrome #theme { display:none !important; }
 .mobile .window-chrome [role="tab"]::after { display:none !important; }
 .mobile .window-chrome [role="tab"][aria-selected="true"]:not(#editorTab) { background:var(--hover); color:var(--blue); border-radius:8px; box-shadow:inset 0 -2px var(--blue); }
@@ -162,3 +160,26 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
 .mobile #paper .row-leading:has(input) .marker-control { display:none; }
 
 .mobile .library-create-row > button { justify-self:start; }
+
+/* mobile-compact-controls — shared touch alignment and 60% dropdown widths. */
+.mobile .window-chrome :is(#newDoc,#deleteRound) { display:inline-flex; align-items:center; justify-content:center; padding:0; line-height:1; font-size:20px; }
+.mobile #copy svg { top:50%; left:50% !important; right:auto !important; transform:translate(-50%,-50%); }
+.mobile #copy .copy-arr-2 { display:none; }
+.mobile .window-chrome .select-shell,
+.mobile .workspace #editorToolbar .select-shell,
+.mobile .toolbar .select-shell,
+.mobile #otherPanel .select-shell { width:var(--mobile-select-width,72px) !important; align-self:center; align-items:center; height:30px; }
+.mobile .select-shell .dropdown-trigger { position:relative; display:flex; align-items:center; justify-content:center; width:100%; height:30px; min-height:30px; padding:2px 12px; line-height:1.2; }
+.mobile .dropdown-trigger::after { position:absolute; right:5px; top:calc(50% - 5px); margin:0; }
+.mobile .dropdown-label { display:block; flex:1; text-align:center; line-height:1.2; }
+.mobile .dropdown-option { display:flex; align-items:center; justify-content:center; text-align:center; }
+.mobile #settingsToolbar { display:none !important; }
+.mobile #otherPanel .other-section { justify-content:center; align-items:center; text-align:center; }
+.mobile #otherPanel :is(.mobile-theme [role="tablist"],.update-actions) { justify-content:center; }
+.mobile #otherPanel .copy-jump-target { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; }
+.mobile #otherPanel .copy-jump-target > label { flex-basis:100%; }
+.mobile #otherPanel .copy-jump-target .select-shell { flex:none; width:60% !important; max-width:240px; }
+.mobile #updatesPanel .update-actions { justify-content:center; }
+.mobile .window-chrome [data-select-id="recentSets"] { width:90px !important; max-width:90px; }
+.mobile .window-chrome [data-select-id="documents"] { width:64px !important; max-width:64px; }
+.mobile .workspace #editorToolbar [data-select-id="listType"] { min-width:88px; }

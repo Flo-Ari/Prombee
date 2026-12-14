@@ -7,7 +7,7 @@ export function WindowHeader() {
       aria-label="设置"
       title="设置"
       role="tab"
-      aria-controls="settingsToolbar"
+      aria-controls={isMobile ? "otherPanel" : "settingsToolbar"}
     >
       {isMobile ? "设置" : (
         <svg
@@ -28,17 +28,6 @@ export function WindowHeader() {
   );
   return (
     <header className="window-chrome app-bar">
-      {isMobile && (
-        <button
-          id="mobileNavigation"
-          aria-label="其他页面"
-          aria-expanded="false"
-          onClick={event => {
-            const expanded = event.currentTarget.closest("header")!.classList.toggle("navigation-open");
-            event.currentTarget.setAttribute("aria-expanded", String(expanded));
-          }}
-        >其他</button>
-      )}
       <div className="window-header">
         <button
           id="editorTab"
@@ -99,7 +88,10 @@ export function WindowHeader() {
         <button id="commonTab" role="tab" aria-controls="editorPanel">
           {"\n          常用\n        "}
         </button>
-        {isMobile && settingsButton}
+        {isMobile && <>
+          {settingsButton}
+          <button id="updatesTab" role="tab" aria-controls="updatesPanel">更新<span className="update-dot" aria-hidden="true"></span></button>
+        </>}
         <div className="spacer drag-space" aria-hidden="true"></div>
       </div>
       <div className="window-controls">

@@ -1,3 +1,4 @@
+import { isMobile } from "./platform";
 // Keep native select elements as the data model; render one consistent accessible popup.
 export function mountDropdowns(root = document) {
   const controls = new Map();
@@ -16,7 +17,7 @@ export function mountDropdowns(root = document) {
     if (!opened) return;
     const r = opened.trigger.getBoundingClientRect(),
       p = opened.popup,
-      width = Math.min(Math.max(r.width, 180), window.innerWidth - 16);
+      width = Math.min(Math.max(r.width, isMobile ? 108 : 180), window.innerWidth - 16);
     p.style.width = width + "px";
     p.style.left =
       Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) + "px";
@@ -101,6 +102,7 @@ export function mountDropdowns(root = document) {
     shell.dataset.selectId = select.id;
     const width = select.getBoundingClientRect().width;
     if (width) shell.style.width = width + "px";
+    if (isMobile) shell.style.setProperty("--mobile-select-width", Math.max(44, Math.round((width || 120) * .6)) + "px");
     select.before(shell);
     shell.append(select);
     select.classList.add("native-select");

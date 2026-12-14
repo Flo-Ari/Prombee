@@ -1,14 +1,14 @@
-# 0.9.27 更新指南
+# 0.9.28 更新指南
 
-在 GitHub 下载 0.9.27 中适合系统的文件，或使用“设置 → 更新”。安装前保存内容并退出旧进程，安装完成后重新打开。以下本地指令适用于项目输出目录，也可将路径替换为下载文件所在位置。
+在 GitHub 下载 0.9.28 中适合系统的文件，或使用“设置 → 更新”。安装前保存内容并退出旧进程，安装完成后重新打开。以下本地指令适用于项目输出目录，也可将路径替换为下载文件所在位置。
 
 ## Fedora / Red Hat 系列
 
 在终端运行：
 
 ```bash
-cd /home/casm/Projects/Prombee/dist/local-0.9.27
-sudo dnf install ./Prombee-0.9.27-Linux-RedHat-noarch.rpm
+cd /home/casm/Projects/Prombee/dist/local-0.9.28
+sudo dnf install ./Prombee-0.9.28-Linux-RedHat-noarch.rpm
 ```
 
 确认安装后，从应用菜单打开“提示蜂”。输入管理员密码属于本次主动安装操作。
@@ -16,13 +16,13 @@ sudo dnf install ./Prombee-0.9.27-Linux-RedHat-noarch.rpm
 ## Debian / Ubuntu 系列
 
 ```bash
-cd /home/casm/Projects/Prombee/dist/local-0.9.27
-sudo apt install ./Prombee-0.9.27-Linux-Debian-all.deb
+cd /home/casm/Projects/Prombee/dist/local-0.9.28
+sudo apt install ./Prombee-0.9.28-Linux-Debian-all.deb
 ```
 
 ## Windows
 
-下载 `Prombee-0.9.27-Windows-x64-Setup.exe`，运行并选择原安装位置即可更新。
+下载 `Prombee-0.9.28-Windows-x64-Setup.exe`，运行并选择原安装位置即可更新。
 
 ## 保留原有内容
 

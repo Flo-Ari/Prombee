@@ -91,7 +91,7 @@ let page = "editor",
 const settingsPages = ["shortcuts", "floating", "updates", "other"];
 let lastSettingsPage = isMobile ? "other" : "shortcuts";
 let previousPage = "editor";
-const pageGroup = (p) => (settingsPages.includes(p) ? "settings" : p);
+const pageGroup = (p) => (!isMobile && settingsPages.includes(p) ? "settings" : p);
 function activateTab(target) {
   switchPage(pageGroup(page) === pageGroup(target) ? previousPage : target);
 }
@@ -1186,10 +1186,6 @@ function restoreEditorView(view) {
 }
 function switchPage(next: string, roundId?: string) {
   skillCompletion.close();
-  if (isMobile) {
-    document.querySelector("header")?.classList.remove("navigation-open");
-    document.getElementById("mobileNavigation")?.setAttribute("aria-expanded", "false");
-  }
   if (next === page && (!roundId || roundId === state.current)) return;
   speech.stop();
   captureEditorView();
@@ -1255,10 +1251,10 @@ function updatePages() {
   $("floatingPanel").hidden = page !== "floating";
   $("updatesPanel").hidden = page !== "updates";
   $("otherPanel").hidden = page !== "other";
-  $("settingsToolbar").hidden = !settingsPages.includes(page);
+  $("settingsToolbar").hidden = isMobile || !settingsPages.includes(page);
   $("settingsTab").setAttribute(
     "aria-selected",
-    String(settingsPages.includes(page)),
+    String(isMobile ? page === "other" : settingsPages.includes(page)),
   );
   for (const [id, target] of [
     ["shortcutsTab", "shortcuts"],
@@ -1618,10 +1614,11 @@ $("otherTab").onclick = () => {
 };
 $("updatesTab").onclick = () => {
   lastSettingsPage = "updates";
-  switchPage("updates");
+  if (isMobile) activateTab("updates"); else switchPage("updates");
   updaterUI.show();
 };
 $("settingsTab").onclick = () => {
+  if (isMobile) { activateTab("other"); otherUI.show(); return; }
   activateTab(lastSettingsPage);
   if (lastSettingsPage === "updates") updaterUI.show();
   if (lastSettingsPage === "other") otherUI.show();

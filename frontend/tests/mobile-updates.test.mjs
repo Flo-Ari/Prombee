@@ -19,7 +19,7 @@ test('mobile one-click update stays visible and checks, downloads and opens the 
   return {ok:true,json:async()=>({current:'0.9.26',currentBuild:2,latest:'0.9.26',latestBuild:3,mode:'android',canInstall:true,status,cached:status==='ready',updateAvailable:status!=='current'})};
  }});
  try{
-  await ui.show();assert.equal($('installUpdate').hidden,false);assert.equal($('installUpdate').textContent,'一键更新');
+  await ui.show();assert.equal($('checkUpdate').hidden,true);assert.equal($('installUpdate').hidden,false);assert.equal($('installUpdate').textContent,'更新');
   assert.equal($('currentVersion').textContent,'0.9.26');
   assert.equal($('latestVersion').textContent,'最新版本 0.9.26');
   assert.doesNotMatch($('settingsTab').title,/修订/);
@@ -37,7 +37,7 @@ test('mobile current and offline states keep a one-click retry and never install
   return {ok:true,json:async()=>({current:'0.9.26',currentBuild:2,canInstall:true,status:'current',updateAvailable:false})};
  }});
  try{
-  await ui.show();assert.equal($('installUpdate').hidden,false);assert.equal($('installUpdate').disabled,false);
+  await ui.show();assert.equal($('checkUpdate').hidden,true);assert.equal($('installUpdate').hidden,false);assert.equal($('installUpdate').disabled,false);
   await $('installUpdate').onclick();assert.equal($('updateStatus').textContent,'offline');assert.equal($('installUpdate').disabled,false);
   offline=false;await $('installUpdate').onclick();assert.deepEqual(actions,['check','check']);
   assert.equal($('installUpdate').hidden,false);

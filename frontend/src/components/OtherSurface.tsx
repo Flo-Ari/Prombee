@@ -5,10 +5,10 @@ export function OtherSurface() {
       id="otherPanel"
       className="settings-card"
       role="tabpanel"
-      aria-label="其他设置"
+      aria-label={isMobile ? "设置" : "其他设置"}
       hidden={true}
     >
-      <h2>{"其他"}</h2>
+      <h2>{isMobile ? "设置" : "其他"}</h2>
       <section className="other-section agent-settings">
         <h3>{"目标智能体"}</h3>
         <select id="targetAgent" aria-label="目标智能体">
@@ -59,6 +59,7 @@ export function OtherSurface() {
       </section>
       <section className="other-section">
         <h3>{"复制提示词"}</h3>
+        {isMobile && <button id="deleteEmpty" aria-pressed="true" title="复制时排除空标题和空正文；保留原始条目">排除空项</button>}
         <label
           className="setting-switch"
           title="复制提示词成功后，切换到选择的已打开窗口、应用或网页；剪切条目不触发"
