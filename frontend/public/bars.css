@@ -198,15 +198,15 @@ header.window-chrome.app-bar {
   grid-template-columns: none;
 }
 
-/* Update notifications: shared by the window settings control and update tab. */
-:is(#settingsTab, #updatesTab) {
+/* Shared notification dot for available updates and unsaved prompt sets. */
+:is(#settingsTab, #updatesTab, #installUpdate, [data-select-id="recentSets"] .dropdown-trigger, #recentSets-popup .dropdown-option) {
   position: relative;
 }
 .update-dot {
   display: none;
   pointer-events: none;
 }
-.has-update > .update-dot {
+:is(.has-update, .has-unsaved) > .update-dot {
   display: block;
   position: absolute;
   top: 3px;
@@ -218,7 +218,7 @@ header.window-chrome.app-bar {
   box-shadow: 0 0 0 1.5px #fff;
   z-index: 2;
 }
-body.dark .has-update > .update-dot {
+body.dark :is(.has-update, .has-unsaved) > .update-dot {
   box-shadow: 0 0 0 1.5px #111;
 }
 

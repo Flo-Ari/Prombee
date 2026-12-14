@@ -11,15 +11,14 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
     canInstall = false;
   const busy = ["checking", "downloading", "installing", "restart"];
   function refreshHints() {
-    for (const [id, label] of [
-      ["settingsTab", "设置"],
-      ["updatesTab", "更新"],
-    ]) {
+    const controls = [["settingsTab", "设置"], ["updatesTab", "更新"]];
+    if (isMobile) controls.push(["installUpdate", "更新"]);
+    for (const [id, label] of controls) {
       const button = document.getElementById(id);
       if (!button) continue;
       button.classList.toggle("has-update", !!updateHint);
       button.dataset.updateHint = updateHint;
-      button.title = [button.title.split("\n")[0] || label, updateHint]
+      button.title = [(button.title || button.dataset.longpressHint || "").split("\n")[0] || label, updateHint]
         .filter(Boolean)
         .join("\n");
       if (updateHint) button.setAttribute("aria-description", updateHint);

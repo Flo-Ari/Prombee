@@ -23,6 +23,11 @@ test('mobile one-click update stays visible and checks, downloads and opens the 
   assert.equal($('currentVersion').textContent,'0.9.26');
   assert.equal($('latestVersion').textContent,'最新版本 0.9.26');
   assert.doesNotMatch($('settingsTab').title,/修订/);
+  for (const id of ['settingsTab', 'updatesTab', 'installUpdate']) {
+   assert.ok($(id).matches('.has-update'));
+   assert.ok($(id).querySelector('.update-dot'));
+   assert.match($(id).title, /可更新至 0.9.26/);
+  }
   await $('installUpdate').onclick();assert.deepEqual(actions,['check','install']);assert.ok(saves>=2);assert.equal(closed,0);
   assert.equal($('installUpdate').disabled,false);
   await $('installUpdate').onclick();assert.deepEqual(actions,['check','install','install']);
@@ -39,6 +44,8 @@ test('mobile current and offline states keep a one-click retry and never install
  try{
   await ui.show();assert.equal($('checkUpdate').hidden,true);assert.equal($('installUpdate').hidden,false);assert.equal($('installUpdate').disabled,false);
   await $('installUpdate').onclick();assert.equal($('updateStatus').textContent,'offline');assert.equal($('installUpdate').disabled,false);
+  for (const id of ['settingsTab', 'updatesTab', 'installUpdate'])
+   assert.ok(!$(id).matches('.has-update'));
   offline=false;await $('installUpdate').onclick();assert.deepEqual(actions,['check','check']);
   assert.equal($('installUpdate').hidden,false);
  }finally{ui.stop();}

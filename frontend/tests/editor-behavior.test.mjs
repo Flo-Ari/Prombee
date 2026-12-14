@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
+import { waitFor } from "./helpers/wait-for.mjs";
 import { readFile } from "./helpers/read-fixture.mjs";
 const dom = new JSDOM(
   await readFile(new URL("../dist/index.html", import.meta.url), "utf8"),
@@ -53,6 +54,11 @@ globalThis.fetch = async (url, options) => ({
         set: { id: "set", name: "测试", path: "/tmp/test.txt" },
       };
     }
+    if (url === "/api/library")
+      return { sets: [
+        { id: "set", name: "测试词集", path: "/tmp/test.txt", groupId: "ungrouped" },
+        { id: "other", name: "另一词集", path: "/tmp/other.txt", groupId: "ungrouped" },
+      ], groups: [] };
     if (url === "/api/shortcuts") return { bindings: {} };
     if (url === "/api/display") return { width: 1180 };
     if (url.startsWith("/api/attachments"))
@@ -312,4 +318,46 @@ test("new rounds never inherit copy receipts, including pending asynchronous cop
   for (let i=0;i<30 && !saved?.state.documents.find(d => d.id === created);i++) await tick();
   assert.equal(saved.state.documents.find(d => d.id === created).copied, false);
   window.pywebview.api.clipboard = oldApi;
+});
+
+test("unsaved set badges survive an in-flight or failed save and clear after a successful retry", async () => {
+  const trigger = document.querySelector('[data-select-id="recentSets"] .dropdown-trigger');
+  const dirty = () => trigger.classList.contains("has-unsaved");
+  const save = () => key(document, "s", { ctrlKey: true });
+  save();
+  await waitFor(() => !dirty());
+  const request = globalThis.fetch;
+  let finishSave;
+  globalThis.fetch = (url, options) =>
+    url === "/api/state" && options?.method === "PUT"
+      ? new Promise((resolve) => { finishSave = resolve; })
+      : request(url, options);
+  try {
+    const field = document.querySelector("#paper .content");
+    field.textContent += "未保存测试";
+    field.dispatchEvent(new window.Event("input", { bubbles: true }));
+    assert.equal(trigger.title, "测试词集\n未保存");
+    await waitFor(() => !!finishSave);
+    trigger.click();
+    const activeRow = document.querySelector('#recentSets-popup [data-value="set"]');
+    const otherRow = document.querySelector('#recentSets-popup [data-value="other"]');
+    assert.equal(activeRow.title, "测试词集\n未保存");
+    assert.ok(activeRow.matches(".has-unsaved"));
+    assert.equal(otherRow.title, "另一词集");
+    assert.ok(!otherRow.matches(".has-unsaved"));
+    finishSave({ ok: false, status: 500, json: async () => ({ error: "测试保存失败" }) });
+    await waitFor(() => $("status").textContent.startsWith("保存失败"));
+    assert.ok(dirty());
+    assert.ok(activeRow.matches(".has-unsaved"));
+    globalThis.fetch = request;
+    save();
+    await waitFor(() => !dirty());
+    assert.equal(trigger.title, "测试词集");
+    assert.equal(activeRow.title, "测试词集");
+    assert.ok(!activeRow.matches(".has-unsaved"));
+    assert.equal(trigger.getAttribute("aria-description"), null);
+  } finally {
+    globalThis.fetch = request;
+    if (trigger.getAttribute("aria-expanded") === "true") trigger.click();
+  }
 });

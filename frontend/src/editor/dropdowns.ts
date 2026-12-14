@@ -2,6 +2,22 @@ import { isMobile } from "./platform";
 // Keep native select elements as the data model; render one consistent accessible popup.
 export function mountDropdowns(root = document) {
   const controls = new Map();
+  let unsavedSetId: string | null = null;
+  function addStatusDot(button: HTMLButtonElement) {
+    const dot = document.createElement("span");
+    dot.className = "update-dot";
+    dot.setAttribute("aria-hidden", "true");
+    button.append(dot);
+  }
+  function paintRecentSetHint(button: HTMLButtonElement, name: string, id: string) {
+    const unsaved = id === unsavedSetId;
+    button.classList.toggle("has-unsaved", unsaved);
+    const title = unsaved ? name + "\n未保存" : name;
+    if (title !== (button.title || button.dataset.longpressHint))
+      button.title = title;
+    if (unsaved) button.setAttribute("aria-description", "未保存");
+    else button.removeAttribute("aria-description");
+  }
   let opened = null,
     highlight = 0,
     search = "",
@@ -67,7 +83,10 @@ export function mountDropdowns(root = document) {
       button.role = "option";
       button.id = control.popup.id + "-option-" + control.popup.children.length;
       button.textContent = option.textContent;
-      if (control.select.id === "recentSets") button.title = option.textContent;
+      if (control.select.id === "recentSets") {
+        addStatusDot(button);
+        paintRecentSetHint(button, option.textContent, option.value);
+      }
       if (option.dataset.action) button.classList.add("dropdown-action", "button-standard", "一般按钮样式");
       if (control.select.id === "font") button.style.fontFamily = option.value;
       button.disabled =
@@ -128,6 +147,7 @@ export function mountDropdowns(root = document) {
     const label = document.createElement("span");
     label.className = "dropdown-label";
     trigger.append(label);
+    if (select.id === "recentSets") addStatusDot(trigger);
     shell.append(trigger);
     const popup = document.createElement("div");
     popup.className = "dropdown-popup";
@@ -149,7 +169,15 @@ export function mountDropdowns(root = document) {
         "list-state",
         select.id === "listType" && select.value.startsWith("all-"),
       );
-      trigger.title = select.id === "listType" ? "正文序号" : select.dataset.shortcutHint || label.textContent;
+      if (select.id === "recentSets") {
+        paintRecentSetHint(trigger, label.textContent, select.value);
+        if (opened === control) {
+          for (const row of popup.querySelectorAll<HTMLButtonElement>(".dropdown-option"))
+            paintRecentSetHint(row, row.textContent, row.dataset.value);
+        }
+      } else {
+        trigger.title = select.id === "listType" ? "正文序号" : select.dataset.shortcutHint || label.textContent;
+      }
       trigger.disabled = select.disabled;
     };
     control.paint = paint;
@@ -292,6 +320,11 @@ export function mountDropdowns(root = document) {
       control.trigger.focus();
       open(control);
       return true;
+    },
+    setRecentSetUnsaved(id: string | null) {
+      if (unsavedSetId === id) return;
+      unsavedSetId = id;
+      controls.get(root.getElementById("recentSets"))?.paint();
     },
     sync() {
       for (const control of controls.values()) control.paint();

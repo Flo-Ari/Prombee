@@ -680,10 +680,14 @@ function syncLatestTemplate() {
   templateSourceSignature = signature;
   state.template.nodes = hierarchyNodes(latest.nodes);
 }
+function refreshSaveIndicator() {
+  dropdowns.setRecentSetUnsaved(!noSet && (dirty || saveRunning) ? setId : null);
+}
 function changed() {
   outline.show(editing(), doc().nodes);
   if (page !== "template") syncLatestTemplate();
   dirty = true;
+  refreshSaveIndicator();
   saveStatus.dismiss();
   try {
     localStorage.setItem(
@@ -704,6 +708,7 @@ async function save() {
   if (!dirty || saveRunning || conflict || noSet) return;
   saveRunning = true;
   dirty = false;
+  refreshSaveIndicator();
   const payload = JSON.stringify({
     state,
     baseRevision: revision,
@@ -734,6 +739,7 @@ async function save() {
     $("status").textContent = "保存失败 · " + lastSaveError;
   } finally {
     saveRunning = false;
+    refreshSaveIndicator();
     if (dirty && !conflict) {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(save, 1200);
@@ -2176,6 +2182,7 @@ function acceptWorkspace(data) {
   $("status").textContent = "";
   $("status").title = data.set?.path || "";
   if (dirty) changed();
+  else refreshSaveIndicator();
 }
 const attachments = mountAttachments({
   getDoc: doc,
@@ -2252,6 +2259,7 @@ try {
     });
     noSet = true;
     setId = null;
+    refreshSaveIndicator();
     page = "library";
     render();
     $("status").textContent = "请选择或新建词集";
@@ -2305,6 +2313,7 @@ try {
       noSet = true;
       dirty = false;
       setId = null;
+      refreshSaveIndicator();
       switchPage("library");
       $("status").textContent = "请新建或打开词集";
     },
