@@ -85,7 +85,7 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
 .mobile #libraryPanel { min-width:0; }
 .mobile :is(#libraryGroups,#libraryForm,.library-card) { position:static !important; width:100% !important; min-width:0; margin:8px 0; padding:12px 8px; }
 .mobile #libraryDisplay { min-height:0; padding:8px; }
-.mobile #libraryGroups::before, .mobile .workspace::before { display:none; }
+.mobile #libraryGroups::before { display:none; }
 .mobile #libraryGroups { background:var(--app-bar-background); border-radius:12px; }
 .mobile #libraryGroups h2 { font-size:16px; margin:0 0 8px; }
 .mobile #groupsList { display:flex; flex-wrap:wrap; justify-content:space-evenly; gap:4px; }

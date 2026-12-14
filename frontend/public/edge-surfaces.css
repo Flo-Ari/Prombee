@@ -16,7 +16,7 @@ header.window-chrome.app-bar {
   background: transparent;
 }
 header.window-chrome.app-bar::before,
-.workspace::before {
+.tool-rail-frame::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -39,14 +39,14 @@ header.window-chrome.app-bar::before {
   z-index: 1;
 }
 /* Extend only the rail's background behind the header; toolbar content starts unchanged. */
-.workspace::before {
+.tool-rail-frame::before {
   top: calc(-1 * var(--app-header-height));
   bottom: 0;
   left: 0;
-  width: calc(var(--app-bar-sidebar-width) + 12px);
+  width: calc(100% + 12px);
   --edge-fade-direction: to right;
 }
-.workspace.without-rail::before {
+.workspace.without-rail .tool-rail-frame::before {
   display: none;
 }
 .app-bar,
@@ -55,4 +55,11 @@ header.window-chrome.app-bar::before {
 }
 .tool-rail {
   position: relative;
+}
+
+.tool-rail-frame {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: none;
 }

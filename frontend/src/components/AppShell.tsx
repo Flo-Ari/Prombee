@@ -27,12 +27,14 @@ export function AppShell() {
       <WindowHeader />
       <div className="workspace">
         <Outline />
-        <aside className="tool-rail app-bar" aria-label="页面工具栏">
-          <EditorToolbar />
-          <PreviewToolbar />
-          <HistoryToolbar />
-          <SettingsToolbar />
-        </aside>
+        <div className="tool-rail-frame">
+          <aside className="tool-rail app-bar" aria-label="页面工具栏">
+            <EditorToolbar />
+            <PreviewToolbar />
+            <HistoryToolbar />
+            <SettingsToolbar />
+          </aside>
+        </div>
         <DisplayArea />
       </div>
       <StatusFooter />
