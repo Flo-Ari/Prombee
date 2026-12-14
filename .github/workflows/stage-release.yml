@@ -75,7 +75,11 @@ jobs:
               assert os.environ[key].isdigit()
               value=gh('api',f"repos/{repo}/actions/runs/{os.environ[key]}")
               assert value['head_sha']==target and value['conclusion']=='success' and value['path']=='.github/workflows/apple.yml'
-          release=gh('api',f'repos/{repo}/releases/tags/v{version}')
+          # GitHub's by-tag endpoint omits unpublished drafts. Authenticated
+          # release listing includes them without making partial assets public.
+          matches=[item for item in gh('api',f'repos/{repo}/releases?per_page=100') if item['tag_name']=='v'+version]
+          assert len(matches)==1, 'Expected exactly one prepared release'
+          release=matches[0]
           build=next(ast.literal_eval(n.value) for n in ast.parse(Path('backend/prombee/__init__.py').read_text()).body if isinstance(n,ast.Assign) and any(getattr(t,'id','')=='__build__' for t in n.targets))
           assert isinstance(build,int) and 1<=build<=99
           if os.environ.get('REPLACE_EXISTING')=='true':
