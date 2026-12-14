@@ -43,7 +43,7 @@ def main():
             clipboard_text(text,paths)
         def close_finished(self,value=None):
             if closing.is_set():return
-            closing.set();stop.set()
+            closing.set();stop.set();before_close.cancel()
             if orb: orb.destroy()
             window.destroy()
         def mascot(self,msg):
@@ -56,7 +56,7 @@ def main():
             elif action=='hide': orb.hide();emit('pause')
             elif action=='windowDrag': frame.drag()
             elif action=='maximize': window.toggle_fullscreen()
-            elif action=='close': window.destroy()
+            elif action=='close': before_close()
             elif action=='windowState': window.evaluate_js("window.dispatchEvent(new CustomEvent('prombee-window-state',{detail:{maximized:false}}))")
             elif action=='drag':
                 orb.move(int(orb.x+msg.get('dx',0)),int(orb.y+msg.get('dy',0)))
@@ -67,8 +67,8 @@ def main():
     webview.settings['DRAG_REGION_SELECTOR']='.native-drag-disabled'
     window=webview.create_window(app_name(),f'http://127.0.0.1:{server.server_port}/?desktop=macos&lang={ui_language()}',
         js_api=api,width=1080,height=800,min_size=(640,450),frameless=True,easy_drag=False,text_select=True)
-    from .frame import CocoaFrame
-    frame=CocoaFrame(window)
+    from .frame import CocoaFrame, SaveBeforeClose
+    frame=CocoaFrame(window,lambda:api.mascot({'action':'close'}))
     window.events.before_show+=frame.install
     orb=webview.create_window(app_name(),f'http://127.0.0.1:{server.server_port}/mascot.html?host=macos',js_api=api,
         width=360,height=300,hidden=True,frameless=True,transparent=True,on_top=True,easy_drag=False,shadow=False)
@@ -79,11 +79,7 @@ def main():
         if isinstance(result,(list,tuple)):return result[0] if result else None
         return result
     server.pick_path=choose
-    def before_close():
-        if closing.is_set():return True
-        threading.Timer(5,api.close_finished).start()
-        window.evaluate_js("window.dispatchEvent(new Event('prombee-close'))")
-        return False
+    before_close=SaveBeforeClose(window,api.close_finished,closing)
     if server.services.floating.position:
         x,y,width,height=server.services.floating.position;orb.move(x,y);orb.resize(width,height)
     server.floating_changed=lambda: (server.services.floating.reload(),orb.hide() if not server.services.floating.orb_enabled else None)
@@ -91,22 +87,34 @@ def main():
     window.events.restored+=lambda:window.evaluate_js("window.dispatchEvent(new CustomEvent('prombee-window-state',{detail:{maximized:false}}))")
     window.events.closing+=before_close
     orb.events.closing+=lambda: closing.is_set()
+    def write_report():
+        if args.smoke_result:
+            args.smoke_result.parent.mkdir(parents=True,exist_ok=True)
+            args.smoke_result.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
     def track():
         if args.smoke_test:
             try:
                 from .smoke import exercise
-                exercise(window,orb,api,data,report)
+                exercise(window,orb,api,data,report,write_report)
             except Exception as error:
-                report.update(ok=False,error=str(error));api.close_finished()
+                report.update(ok=False,error=str(error));write_report();api.close_finished()
             return
         while not stop.wait(.04):
             try:
                 point=NSEvent.mouseLocation();height=NSScreen.mainScreen().frame().size.height
                 emit('cursor',{'x':point.x-orb.x,'y':height-point.y-orb.y})
             except Exception: pass
+    trace=None
+    if args.smoke_test and args.smoke_result:
+        import faulthandler
+        args.smoke_result.parent.mkdir(parents=True,exist_ok=True)
+        trace=args.smoke_result.with_suffix('.trace.txt').open('w')
+        faulthandler.dump_traceback_later(75,file=trace)
     try: webview.start(track,gui='cocoa',private_mode=False,storage_path=str(data/'webview'))
     finally:
         stop.set();frame.close();server.server_close()
+        if trace:
+            faulthandler.cancel_dump_traceback_later();trace.close()
         if args.smoke_test and report['ok']:
             try:
                 from .smoke import verify_saved

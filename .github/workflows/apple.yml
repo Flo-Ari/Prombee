@@ -45,5 +45,5 @@ jobs:
         with:
           name: macOS-validation-${{ steps.native.outputs.arch }}
           path: |
-            dist/*smoke*.json
+            dist/*smoke*
           if-no-files-found: ignore

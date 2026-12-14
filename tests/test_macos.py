@@ -91,3 +91,28 @@ class MacPackagingTests(unittest.TestCase):
         foundation=SimpleNamespace(NSURL=SimpleNamespace(URLWithString_=lambda v:SimpleNamespace(isFileURL=lambda:v.startswith('file:'),path=lambda:'/tmp/a.txt')))
         with patch.dict(sys.modules,{'AppKit':native,'Foundation':foundation}):
             self.assertEqual(clipboard_files(),['/tmp/a.txt'])
+    def test_close_save_returns_immediately_and_only_requests_one_flush(self):
+        import threading
+        from prombee.adapters.macos.frame import SaveBeforeClose
+        window=Mock();entered=threading.Event();release=threading.Event();closed=threading.Event()
+        def evaluate(script):
+            self.assertNotEqual(threading.current_thread(),threading.main_thread())
+            entered.set();release.wait(2)
+        window.evaluate_js.side_effect=evaluate
+        finish=Mock();guard=SaveBeforeClose(window,finish,closed,timeout=30)
+        try:
+            self.assertFalse(guard());self.assertTrue(entered.wait(1))
+            self.assertFalse(guard());self.assertEqual(window.evaluate_js.call_count,1)
+            closed.set();self.assertTrue(guard());finish.assert_not_called()
+        finally:release.set();guard.cancel()
+
+    def test_close_save_failure_and_timeout_still_finish(self):
+        import threading
+        from prombee.adapters.macos.frame import SaveBeforeClose
+        for error in (True,False):
+            with self.subTest(error=error):
+                window=Mock();finished=threading.Event()
+                if error:window.evaluate_js.side_effect=RuntimeError('web view unavailable')
+                guard=SaveBeforeClose(window,finished.set,threading.Event(),timeout=.05)
+                try:self.assertFalse(guard());self.assertTrue(finished.wait(1))
+                finally:guard.cancel()
