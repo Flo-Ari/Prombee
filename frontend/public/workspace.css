@@ -345,6 +345,9 @@ html:not(.mobile) #otherPanel .copy-jump-target {
   justify-content: space-evenly;
   gap: 10px;
 }
+html:not(.mobile) #otherPanel .setting-options + .copy-jump-target {
+  margin-top: 8px;
+}
 html:not(.mobile) #otherPanel .agent-settings h3 {
   flex-basis: 100%;
 }
@@ -354,6 +357,11 @@ html:not(.mobile) #otherPanel .agent-settings .skill-folder {
 #otherPanel .setting-options > .setting-switch,
 #floatingPanel .setting-switch {
   margin: 0;
+}
+#otherPanel #clearUserData {
+  background: #e58a91;
+  color: #fff;
+  border-color: #e58a91;
 }
 html:not(.mobile) #otherPanel #clearUserData {
   display: block;

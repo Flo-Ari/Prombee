@@ -58,8 +58,7 @@ body.dark {
   --paper-button-highlight: #2d354340;
 }
 
-/* 状态类样式 — .状态类样式 / .button-state
-   Center-out fill and hover glow, reference supplied by user: Uiverse.io / gharsh11032000. */
+/* 状态类样式 — shared by desktop and mobile toggles. */
 .button-state.状态类样式 {
   cursor: pointer;
   position: relative;
@@ -67,40 +66,13 @@ body.dark {
   min-height: 33px;
   padding: 4px 9px;
   line-height: 1.25;
-  color: var(--blue);
+  color: #58677c;
   border: var(--control-border);
   border-radius: var(--button-radius);
-  background: transparent;
+  background: #fff;
   font-weight: 600;
   text-align: center;
-  isolation: isolate;
-  overflow: hidden;
-  transition:
-    color 0.3s cubic-bezier(0.23, 1, 0.32, 1),
-    transform 0.3s cubic-bezier(0.23, 1, 0.32, 1),
-    box-shadow 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-}
-.button-state.状态类样式::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: max(50px, 100%);
-  height: auto;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  transform: scale(0);
-  z-index: -1;
-  background: var(--state-accent);
-  transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
-  pointer-events: none;
-}
-.button-state.状态类样式:is(
-    [aria-pressed="true"],
-    [aria-selected="true"],
-    :has(input:checked)
-  )::before {
-  transform: scale(1.5);
+  transition: color .15s, background-color .15s, box-shadow .15s;
 }
 .button-state.状态类样式:is(
     [aria-pressed="true"],
@@ -108,21 +80,14 @@ body.dark {
     :has(input:checked)
   ) {
   color: #fff;
-  background: transparent;
+  background: var(--state-accent);
 }
 .button-state.状态类样式:hover {
   box-shadow: 0 0 12px var(--state-glow);
 }
-.button-state.状态类样式:active {
-  transform: scale(1);
-}
 .button-state.状态类样式:disabled {
-  transform: none;
   box-shadow: none;
   cursor: default;
-}
-.button-state.状态类样式:disabled:not([aria-pressed="true"])::before {
-  transform: scale(0);
 }
 .button-state.状态类样式.compact-state {
   padding: 0;
@@ -346,7 +311,6 @@ body.dark #copy.copied .copy-circle {
 }
 @media (prefers-reduced-motion: reduce) {
   .状态类样式,
-  .状态类样式::before,
   #editorTab.LOGO按钮样式::before,
   #editorTab.LOGO按钮样式::after,
   #copy,
