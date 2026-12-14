@@ -18,7 +18,7 @@ def main():
     arch=platform.machine()
     assert source.name==f'Prombee-{version}-macOS-{arch}-Installer.dmg'
     with tempfile.TemporaryDirectory(prefix='prombee-macos-acceptance-') as folder:
-        folder=Path(folder);mount=folder/'volume';mount.mkdir()
+        folder=Path(folder).resolve();mount=folder/'volume';mount.mkdir()
         subprocess.run(['hdiutil','attach','-readonly','-nobrowse','-mountpoint',str(mount),str(source)],check=True)
         try:
             bundle=mount/'Prombee.app'
