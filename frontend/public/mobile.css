@@ -4,15 +4,15 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
 .mobile #root { display:flex; flex-direction:column; }
 .mobile * { box-sizing:border-box; }
 .mobile [hidden], .mobile .toolbar[hidden] { display:none !important; }
-.mobile .workspace { display:block; flex:1; min-width:0; min-height:0; overflow:hidden; }
-.mobile .workspace > main { width:100%; height:100%; margin:0 !important; padding:0 10px 18px; overflow-y:auto; overflow-x:hidden; overscroll-behavior-y:contain; scroll-padding-block:12px 24px; }
+.mobile .workspace { display:flex; flex:1; min-width:0; min-height:0; overflow:hidden; }
+.mobile .workspace > main { flex:1; width:0; height:100%; margin:0 !important; padding:0 10px 18px; overflow-y:auto; overflow-x:hidden; overscroll-behavior-y:contain; scroll-padding-block:12px 24px; }
 .mobile button, .mobile .dropdown-trigger { touch-action:manipulation; min-height:28px; font-size:14px; }
 .mobile button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
 .mobile :is(input,select,textarea) { min-width:0; max-width:100%; font-size:16px; }
 .mobile :is(#minimizeWindow,#maximizeWindow,#closeWindow,#shortcutsTab,#shortcutsPanel,#floatingButton,#floatingPanel,.keys,#insertShortcutHint,.display-resizer,.agent-settings,#chooseLocation) { display:none !important; }
 .mobile :is(.window-header,.toolbar) .separator, .mobile :is(.window-header,.toolbar) .spacer { display:none !important; }
 /* Compact header wraps naturally; DOM order is retained for keyboard navigation. */
-.mobile header.window-chrome { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-evenly; gap:4px 2px; padding:6px 0; width:100%; position:relative; background:var(--paper); border-radius:0 0 10px 10px; }
+.mobile header.window-chrome { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-evenly; gap:4px 2px; padding:6px 0; margin-inline:10px; width:calc(100% - 20px); position:relative; flex:none; background:var(--paper); border-radius:0 0 10px 10px; }
 .mobile .window-chrome :is(.window-header,.window-controls) { display:contents; }
 .mobile .window-chrome :is(button,.select-shell) { min-width:0; max-width:100%; width:auto !important; margin:0; flex:0 0 auto; }
 .mobile .window-chrome button { height:30px; min-height:30px; padding:4px 7px; }
@@ -191,22 +191,15 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
 
 .mobile .button-state.状态类样式 { min-height:28px; }
 .mobile .button-state.状态类样式:hover { box-shadow:none; }
-.mobile .button-state.状态类样式:not([aria-pressed="true"]):not([aria-selected="true"]):not(:has(input:checked)):hover {
-  background:transparent;
-  color:var(--text);
-}
+
 
 .mobile header.window-chrome,
 .mobile .window-chrome .window-page-tabs { justify-content:space-between; }
 .mobile #editorToolbar #outlineToggle { order:-8; }
 .mobile #editorToolbar #voiceInput { order:0; }
-.mobile #editorPanel { display:flex; align-items:stretch; }
-.mobile #editorPanel .outline { --outline-default-width:calc(100% / 3); }
-.mobile #editorPanel .outline[data-open="true"] { width:min(var(--outline-width, var(--outline-default-width)), 60%); }
-.mobile #editorPanel > #paper { flex:1; width:0 !important; }
-.mobile #editorPanel .outline nav { height:auto; max-height:70dvh; position:sticky; top:0; }
-.mobile #editorPanel .outline-entry { font-size:12px; padding-inline-start:calc(5px + var(--heading-indent) * 4px); }
-
+.mobile .mobile-workspace > .outline { --outline-default-width:calc(100% / 3); }
+.mobile .mobile-workspace > .outline[data-open="true"] { width:min(var(--outline-width, var(--outline-default-width)), 60%); }
+.mobile .mobile-workspace .outline-entry { font-size:12px; padding-inline-start:calc(5px + var(--heading-indent) * 4px); }
 .mobile #editorToolbar > :is([data-select-id="font"],#size,#bold,#italic,.color-control,#clear,#batchControls,#hierarchyControls,#copyAll) { order:1; }
 .mobile .workspace #editorToolbar { justify-content:space-between; gap:4px 2px; }
 .mobile .workspace #editorToolbar [data-select-id="listType"] { min-width:55px; width:55px !important; }

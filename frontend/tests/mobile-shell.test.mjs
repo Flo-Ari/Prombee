@@ -23,7 +23,8 @@ test('mobile keeps pages visible and formatting disclosure preserves the mounted
    button.click();assert.equal(button.getAttribute('aria-expanded'),'false');assert.ok(!parent.classList.contains(className));
    assert.equal(document.getElementById('paper'),paper);assert.equal(content.textContent,'尚在编写中的内容');assert.ok(content.isConnected);
  }
- assert.ok(document.querySelector('main header'));
+ assert.ok(document.querySelector('#root > header + .mobile-workspace'));
+ assert.equal(document.getElementById('outline').nextElementSibling, document.querySelector('main'));
  for(const id of ['template','libraryTab','compare','preview','commonTab','settingsTab','updatesTab']) assert.ok(document.querySelector('header #'+id),id);
  assert.ok(document.querySelector('#otherPanel #deleteEmpty'));
  assert.equal(document.querySelector('#editorToolbar #deleteEmpty'),null);

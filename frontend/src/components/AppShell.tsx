@@ -11,9 +11,10 @@ import { HeadingMenu } from "./HeadingMenu";
 import { Toast } from "./Toast";
 export function AppShell() {
   if (isMobile) return <>
+    <WindowHeader />
     <div className="workspace mobile-workspace">
+      <Outline />
       <DisplayArea>
-        <WindowHeader />
         <aside className="tool-rail app-bar" aria-label="页面工具栏">
           <EditorToolbar /><PreviewToolbar /><HistoryToolbar /><SettingsToolbar />
         </aside>
