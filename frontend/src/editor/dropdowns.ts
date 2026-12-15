@@ -26,18 +26,26 @@ export function mountDropdowns(root = document) {
     if (!opened) return;
     opened.popup.remove();
     opened.trigger.setAttribute("aria-expanded", "false");
+    if (opened.searchInput) {
+      opened.searchInput.setAttribute("aria-expanded", "false");
+      opened.searchInput.removeAttribute("aria-activedescendant");
+      opened.searchInput.value = opened.select.selectedOptions[0]?.value
+        ? opened.select.selectedOptions[0].textContent : "";
+    }
     opened.trigger.removeAttribute("aria-activedescendant");
     opened = null;
   }
   function position() {
     if (!opened) return;
-    const r = opened.trigger.getBoundingClientRect(),
+    const r = opened.trigger.parentElement.getBoundingClientRect(),
       p = opened.popup,
       id = opened.select.id;
     const baseWidth = Math.max(r.width, isMobile ? 108 : 180);
     const matchTrigger = ["documents", "font", "recentSets"].includes(id) || (isMobile && id === "listType");
     const width = Math.min(matchTrigger ? r.width : ["headingLevel", "listType"].includes(id) ? baseWidth * .6 : baseWidth, window.innerWidth - 16);
     p.style.width = width + "px";
+    if (["recentSets", "documents"].includes(id))
+      p.style.setProperty("--dropdown-option-size", window.getComputedStyle(opened.trigger).fontSize);
     p.style.left =
       Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) + "px";
     const below = window.innerHeight - r.bottom - 12,
@@ -58,15 +66,17 @@ export function mountDropdowns(root = document) {
       o.classList.toggle("highlighted", i === highlight),
     );
     options[highlight].scrollIntoView?.({ block: "nearest" });
-    opened.trigger.setAttribute("aria-activedescendant", options[highlight].id);
+    (opened.searchInput || opened.trigger).setAttribute("aria-activedescendant", options[highlight].id);
   }
-  function open(control) {
+  function open(control, query = "") {
     if (control.select.disabled) return;
-    close();
+    if (opened !== control) close();
+    const match = query.trim().toLocaleLowerCase();
     opened = control;
     control.popup.replaceChildren();
     let lastGroup = null;
     for (const option of control.select.options) {
+      if (match && (!option.value || !option.textContent.toLocaleLowerCase().includes(match))) continue;
       if (
         option.parentElement.tagName === "OPTGROUP" &&
         lastGroup !== option.parentElement
@@ -110,14 +120,24 @@ export function mountDropdowns(root = document) {
         );
         control.paint();
         close();
-        if (control.select.id !== "headingLevel") control.trigger.focus();
+        if (control.searchInput) control.searchInput.focus();
+        else if (control.select.id !== "headingLevel") control.trigger.focus();
       };
       control.popup.append(button);
     }
-    document.body.append(control.popup);
+    if (!control.popup.childElementCount) {
+      const empty = document.createElement("div");
+      empty.className = "dropdown-group";
+      empty.textContent = "没有匹配的应用或页面";
+      control.popup.append(empty);
+      control.searchInput?.removeAttribute("aria-activedescendant");
+    }
+    if (!control.popup.isConnected) document.body.append(control.popup);
     control.trigger.setAttribute("aria-expanded", "true");
     position();
-    highlightOption(Math.max(0, control.select.selectedIndex));
+    control.searchInput?.setAttribute("aria-expanded", "true");
+    highlightOption(Math.max(0, [...control.popup.querySelectorAll("[role=option]")]
+      .findIndex((option: HTMLElement) => option.dataset.value === control.select.value)));
   }
   function enhance(select) {
     if (controls.has(select) || select.hasAttribute("data-native")) return;
@@ -154,11 +174,29 @@ export function mountDropdowns(root = document) {
     popup.role = "listbox";
     popup.id = (select.id || "select-" + controls.size) + "-popup";
     trigger.setAttribute("aria-controls", popup.id);
+    let searchInput: HTMLInputElement | null = null;
+    if (select.id === "copyJumpTarget") {
+      searchInput = document.createElement("input");
+      searchInput.id = "copyJumpSearch";
+      searchInput.type = "search";
+      searchInput.autocomplete = "off";
+      searchInput.placeholder = "搜索应用或页面";
+      searchInput.setAttribute("role", "combobox");
+      searchInput.setAttribute("aria-autocomplete", "list");
+      searchInput.setAttribute("aria-controls", popup.id);
+      searchInput.setAttribute("aria-expanded", "false");
+      trigger.removeAttribute("role");
+      trigger.setAttribute("aria-label", "选择跳转目标");
+      label.hidden = true;
+      shell.classList.add("search-select");
+      shell.insertBefore(searchInput, trigger);
+    }
     const control = {
       select,
       trigger,
       popup,
       label,
+      searchInput,
       paint: () => {},
     };
     controls.set(select, control);
@@ -178,11 +216,16 @@ export function mountDropdowns(root = document) {
       } else {
         trigger.title = select.id === "listType" ? "正文序号" : select.dataset.shortcutHint || label.textContent;
       }
+      if (searchInput && opened !== control)
+        searchInput.value = select.value ? label.textContent : "";
       trigger.disabled = select.disabled;
     };
     control.paint = paint;
     select.addEventListener("change", paint);
-    new window.MutationObserver(paint).observe(select, {
+    new window.MutationObserver(() => {
+      paint();
+      if (searchInput && opened === control) open(control, searchInput.value);
+    }).observe(select, {
       childList: true,
       subtree: true,
       attributes: true,
@@ -239,9 +282,10 @@ export function mountDropdowns(root = document) {
       );
     }
     trigger.onclick = () => (opened === control ? close() : open(control));
-    trigger.onkeydown = (event) => {
+    const keyboard = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing)
         return;
+      if (event.currentTarget === searchInput && [" ", "Home", "End"].includes(event.key)) return;
       if (
         [
           "ArrowDown",
@@ -272,7 +316,7 @@ export function mountDropdowns(root = document) {
       else if (event.key === "End") highlightOption(options.length - 1);
       else if (["Enter", " "].includes(event.key))
         (options[highlight] as HTMLElement)?.click();
-      else if (event.key.length === 1) {
+      else if (event.key.length === 1 && event.currentTarget !== searchInput) {
         clearTimeout(searchTimer);
         search += event.key.toLowerCase();
         const index = options.findIndex((o) =>
@@ -282,6 +326,14 @@ export function mountDropdowns(root = document) {
         searchTimer = setTimeout(() => (search = ""), 700);
       }
     };
+    trigger.onkeydown = keyboard;
+    if (searchInput) {
+      searchInput.onkeydown = keyboard;
+      searchInput.oninput = () => open(control, searchInput.value);
+      searchInput.onblur = () => queueMicrotask(() => {
+        if (opened === control && document.activeElement !== trigger) close();
+      });
+    }
     paint();
   }
   for (const select of root.querySelectorAll("select")) enhance(select);
@@ -289,7 +341,7 @@ export function mountDropdowns(root = document) {
     if (
       opened &&
       !opened.popup.contains(event.target) &&
-      !opened.trigger.contains(event.target)
+      !opened.trigger.parentElement.contains(event.target)
     )
       close();
   });

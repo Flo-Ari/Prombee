@@ -95,3 +95,24 @@ test("wheel switching never invokes the create-temporary-set option", () => {
     );
   assert.equal(document.querySelector("select").value, "one");
 });
+
+test("copy jump searches by label while preserving committed target IDs", () => {
+  const dom = new JSDOM(
+    '<select id="copyJumpTarget"><option value="a">Codex 1</option><option value="b">Codex 2</option><option value="c">微信</option></select>',
+  );
+  globalThis.window = dom.window;
+  globalThis.document = dom.window.document;
+  mountDropdowns();
+  const select = document.getElementById("copyJumpTarget");
+  const input = document.getElementById("copyJumpSearch");
+  input.value = "CODEX 2";
+  input.dispatchEvent(new window.Event("input"));
+  assert.deepEqual([...document.querySelectorAll("[role=option]")].map(o => o.textContent), ["Codex 2"]);
+  assert.equal(select.value, "a");
+  input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter" }));
+  assert.equal(select.value, "b");
+  assert.equal(input.value, "Codex 2");
+  document.querySelector(".dropdown-trigger").click();
+  assert.equal(document.querySelectorAll("[role=option]").length, 3);
+  dom.window.close();
+});

@@ -21,7 +21,7 @@ def user_application_folder():
     return Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share') / 'prombee'
 
 
-def resolve_data_folder(application_dir, explicit=None, choose=None, *, user_directory=None):
+def resolve_data_folder(application_dir, explicit=None, choose=None, *, user_directory=None, remember_explicit=False):
     application_dir = Path(application_dir).resolve()
     user = Path(user_directory) if user_directory is not None else user_application_folder()
     pointer = application_dir / 'data-location.json'
@@ -29,6 +29,14 @@ def resolve_data_folder(application_dir, explicit=None, choose=None, *, user_dir
 
     def remember(folder):
         text = json.dumps({'path': str(folder), 'application': str(application_dir)}, ensure_ascii=False)
+        # Replace the matching user-level override first when one exists.
+        try:
+            override = json.loads(user_pointer.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            override = None
+        if isinstance(override, dict) and override.get('application') == str(application_dir):
+            atomic_write(user_pointer, text)
+            return folder
         try: atomic_write(pointer, text)
         except OSError:
             user.mkdir(parents=True, exist_ok=True)
@@ -47,7 +55,8 @@ def resolve_data_folder(application_dir, explicit=None, choose=None, *, user_dir
             return remember(writable_folder(selected)) if selected else None
 
     if explicit:
-        return writable_folder(Path(explicit).expanduser())
+        folder = writable_folder(Path(explicit).expanduser())
+        return remember(folder) if remember_explicit else folder
     # A replacement choice must outrank an obsolete, read-only installation record.
     if user_pointer.exists():
         try: matches = json.loads(user_pointer.read_text(encoding='utf-8')).get('application') == str(application_dir)

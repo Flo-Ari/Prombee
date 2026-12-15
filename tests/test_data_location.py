@@ -68,3 +68,19 @@ class DataLocationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'重新选择'):resolve_data_folder(root)
             self.assertIsNone(resolve_data_folder(root,choose=lambda:None))
             self.assertFalse((root/'data').exists())
+
+    def test_update_restart_remembers_the_existing_folder_for_subsequent_launches(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            app, user, chosen = (root / name for name in ('app', 'user', 'chosen'))
+            for path in (app, user, chosen):
+                path.mkdir()
+            (user / 'data-location.json').write_text(json.dumps({
+                'path': str(root / 'old-profile'), 'application': str(app),
+            }))
+            config = chosen / 'floating.json'
+            config.write_text('{"orb_enabled": false}')
+            self.assertEqual(resolve_data_folder(app, chosen, user_directory=user,
+                                                  remember_explicit=True), chosen)
+            self.assertEqual(resolve_data_folder(app, user_directory=user), chosen)
+            self.assertFalse(json.loads(config.read_text())['orb_enabled'])

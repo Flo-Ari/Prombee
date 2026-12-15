@@ -6,7 +6,7 @@ export function edgeState(top, height, viewport, tolerance = 2) {
     down: maximum > tolerance && top < maximum - tolerance,
   };
 }
-export function mountEdgeNavigation(root, resolveScroller) {
+export function mountEdgeNavigation(root, resolveScroller, scope = root.ownerDocument.querySelector("main")) {
   const view = root.ownerDocument.defaultView;
   const buttons = [...root.querySelectorAll("[data-edge]")];
   let frame = null,
@@ -60,7 +60,7 @@ export function mountEdgeNavigation(root, resolveScroller) {
   view.addEventListener("resize", schedule);
   root.ownerDocument.addEventListener("visibilitychange", schedule);
   const changes = new view.MutationObserver(schedule);
-  changes.observe(root.ownerDocument.querySelector("main"), {
+  changes.observe(scope, {
     subtree: true,
     childList: true,
     characterData: true,
@@ -72,9 +72,7 @@ export function mountEdgeNavigation(root, resolveScroller) {
     attributeFilter: ["data-page"],
   });
   const resize = view.ResizeObserver ? new view.ResizeObserver(schedule) : null;
-  for (const node of root.ownerDocument.querySelectorAll(
-    "main, main > section, #paper, #diffScroll",
-  ))
+  for (const node of [scope, ...scope.querySelectorAll("section, #paper, #diffScroll")])
     resize?.observe(node);
   root.ownerDocument.fonts?.ready.then(schedule);
   update();

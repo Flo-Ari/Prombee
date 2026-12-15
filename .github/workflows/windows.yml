@@ -109,9 +109,13 @@ jobs:
           if ($result.dataDir -ne (Join-Path $install 'data')) { throw 'Data was saved outside the application folder.' }
           Get-Content $report
           # Updating must retain every saved byte; only explicit uninstall purges.
-          $saved = Get-FileHash (Join-Path $install 'data/library.json')
+          $floating = Join-Path $install 'data/floating.json'
+          Set-Content $floating '{"orb_enabled":false,"enabled":false,"direction":"right"}'
+          $saved = Get-FileHash -Path @((Join-Path $install 'data/library.json'), $floating)
           Invoke-InstallerPhase 'upgrade' $setup $installFlags
-          if ((Get-FileHash (Join-Path $install 'data/library.json')).Hash -ne $saved.Hash) { throw 'Upgrade lost user data.' }
+          foreach ($file in $saved) {
+            if ((Get-FileHash $file.Path).Hash -ne $file.Hash) { throw "Upgrade changed user data: $($file.Path)" }
+          }
           $registry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{E7B57908-C881-4A19-BD64-25713CDCBF48}_is1'
           if (-not (Test-Path $registry)) { throw 'Installer did not register its uninstaller.' }
           $local = Join-Path $env:RUNNER_TEMP 'prombee-uninstall-local'

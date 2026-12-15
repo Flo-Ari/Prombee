@@ -22,9 +22,9 @@ export function UpdatesSurface() {
         hidden={true}
       ></progress>
       <div className="update-actions">
-        <button id="checkUpdate" hidden={isMobile}>{"更新"}</button>
-        <button id="installUpdate" className="primary" hidden={!isMobile} title={isMobile ? "检查、下载并校验更新，在系统中确认安装" : undefined}>
-          更新{isMobile && <span className="update-dot" aria-hidden="true" />}
+        <button id="checkUpdate">检查更新</button>
+        <button id="installUpdate" className="primary" disabled title="安装已检查到的更新">
+          启动更新{isMobile && <span className="update-dot" aria-hidden="true" />}
         </button>
       </div>
     </section>

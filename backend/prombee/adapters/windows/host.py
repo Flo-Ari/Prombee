@@ -46,7 +46,8 @@ def main():
     from prombee.adapters.windows.picker import choose_windows_folder
     application = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else ROOT
     explicit = args.data_dir or os.environ.get('PROMBEE_DATA_DIR')
-    data = resolve_data_folder(application, explicit, choose_windows_folder)
+    data = resolve_data_folder(application, explicit, choose_windows_folder,
+                               remember_explicit=bool(args.data_dir and not args.smoke_test))
     if data is None: return 0
     global LOG_FOLDER
     LOG_FOLDER = data

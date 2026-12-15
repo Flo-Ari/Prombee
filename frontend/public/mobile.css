@@ -1,5 +1,5 @@
 /* mobile-surface — touch layout, independent from desktop sidebar geometry. */
-html.mobile { width:100%; height:100%; overflow:hidden; }
+html.mobile { --mobile-header-gap:8px; width:100%; height:100%; overflow:hidden; }
 .mobile body, .mobile #root { width:100%; height:100dvh; min-width:0; overflow:hidden; }
 .mobile #root { display:flex; flex-direction:column; }
 .mobile * { box-sizing:border-box; }
@@ -36,13 +36,13 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
 .mobile .window-page-tabs button { padding-inline:4px; font-size:13px; }
 .mobile .window-chrome #theme { display:none !important; }
 .mobile .window-chrome [role="tab"]::after { display:none !important; }
-.mobile .window-chrome [role="tab"][aria-selected="true"]:not(#editorTab) { background:var(--hover); color:var(--blue); border-radius:8px; box-shadow:inset 0 -2px var(--blue); }
+.mobile .window-chrome [role="tab"][aria-selected="true"]:not(#editorTab) { background:var(--hover); color:var(--blue); border-radius:8px; }
 .mobile .window-chrome #editorTab::after { display:none; }
 /* Two compact editing rows, with an explicit expandable formatting section. */
-.mobile .workspace .tool-rail { position:static; display:block; width:100%; max-width:none; height:auto; margin:0 0 12px; padding:8px; overflow:visible; background:var(--paper); border-radius:12px; }
-.mobile .workspace .toolbar.app-bar { justify-content:space-evenly; display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; gap:4px; width:100%; height:auto; padding:0; overflow:visible; }
-.mobile .workspace #editorToolbar { justify-content:space-evenly; display:flex; flex-wrap:wrap; gap:4px; }
-.mobile .workspace #editorToolbar > * { min-width:0; max-width:100%; width:auto !important; margin:0; }
+.mobile .mobile-tool-rail { flex:none; margin:var(--mobile-header-gap) 10px 0; padding:8px; background:var(--paper); border-radius:12px; z-index:2; }
+.mobile .mobile-tool-rail .toolbar.app-bar { justify-content:space-evenly; display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; gap:4px; width:100%; height:auto; padding:0; overflow:visible; }
+.mobile .mobile-tool-rail #editorToolbar { justify-content:space-evenly; display:flex; flex-wrap:wrap; gap:4px; }
+.mobile .mobile-tool-rail #editorToolbar > * { min-width:0; max-width:100%; width:auto !important; margin:0; }
 .mobile #editorToolbar #multiSelect { order:-5; }
 .mobile #editorToolbar #undo { order:-4; }
 .mobile #editorToolbar #redo { order:-3; }
@@ -53,19 +53,19 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
 .mobile #editorToolbar #size { width:68px !important; min-width:68px; height:28px; min-height:28px; padding-inline:6px; }
 .mobile #editorToolbar .color-control { height:28px; min-width:28px; display:flex; align-items:center; justify-content:center; }
 .mobile #editorToolbar :is(#batchControls,#hierarchyControls,#copyAll) { flex-basis:auto; }
-.mobile .workspace #batchControls { flex-flow:row wrap; align-items:center; justify-content:flex-end; }
-.mobile .workspace #hierarchyControls { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; }
+.mobile .mobile-tool-rail #batchControls { flex-flow:row wrap; align-items:center; justify-content:flex-end; }
+.mobile .mobile-tool-rail #hierarchyControls { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; }
 .mobile #hierarchyControls label { min-width:0; font-size:12px; }
 .mobile .toolbar .select-shell { min-width:0; width:auto !important; max-width:100%; }
+.mobile .toolbar { --toolbar-control-font:14px; }
 .mobile .toolbar button { padding:6px; line-height:1.3; }
-.mobile .workspace .toolbar :is(button,.dropdown-trigger) { min-height:28px; }
-.mobile .header-tab-pointer { display:none; }
+.mobile .mobile-tool-rail .toolbar :is(button,.dropdown-trigger) { min-height:28px; }
 .mobile .dropdown-trigger { height:28px; font-size:13px; }
 .mobile .dropdown-option { min-height:28px; font-size:15px; white-space:normal; overflow-wrap:anywhere; }
 .mobile .dropdown-popup { max-width:calc(100vw - 16px); overscroll-behavior:contain; }
 /* Leading marker, editable content and compact actions share a single row. */
 .mobile :is(.display-area,#paper,#previewPaper,#comparePanel,.settings-card,#libraryDisplay) { width:100% !important; max-width:100% !important; min-width:0; margin:10px 0; padding:12px 8px; overflow-wrap:anywhere; }
-.mobile #paper { padding:8px; }
+.mobile #paper.display-area { padding:8px; }
 .mobile #paper .row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:2px; margin:8px 0; padding:6px 0; min-width:0; }
 .mobile #paper .row-leading { grid-column:1; grid-row:1; align-self:center; display:flex; align-items:center; gap:0; min-width:0; padding:0; min-height:28px; }
 .mobile #paper .row-leading .marker { font-size:12px; min-width:21px; width:21px; padding:0; line-height:1.4; text-align:center; }
@@ -83,7 +83,7 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
 .mobile #headingMenu { max-width:calc(100vw - 16px); max-height:65dvh; overflow-y:auto; }
 /* Files use stacked cards, with a full-width name and wrapping actions. */
 .mobile #libraryPanel { min-width:0; }
-.mobile :is(#libraryGroups,#libraryForm,.library-card) { position:static !important; width:100% !important; min-width:0; margin:8px 0; padding:12px 8px; }
+.mobile :is(#libraryGroups,#libraryForm,.library-card) { position:static !important; width:100% !important; min-width:0; margin:var(--mobile-header-gap) 0; padding:12px 8px; }
 .mobile #libraryDisplay { min-height:0; padding:8px; }
 .mobile #libraryGroups::before { display:none; }
 .mobile #libraryGroups { background:var(--app-bar-background); border-radius:12px; }
@@ -108,7 +108,7 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
 .mobile .attachment-card { width:100%; min-width:0; }
 .mobile .attachment-card :is(img,video) { max-width:100%; }
 /* History pairs stack with per-cell labels instead of two narrow columns. */
-.mobile .workspace #compareToolbar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.mobile .mobile-tool-rail #compareToolbar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .mobile #compareToolbar label { min-width:0; width:auto; font-size:12px; }
 .mobile #compareToolbar .toolbar-note { grid-column:1 / -1; }
 .mobile #comparePanel .comparison-head { display:none; }
@@ -171,7 +171,7 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
 .mobile #copy svg { top:50%; left:50% !important; right:auto !important; transform:translate(-50%,-50%); }
 .mobile #copy .copy-arr-2 { display:none; }
 .mobile .window-chrome .select-shell,
-.mobile .workspace #editorToolbar .select-shell,
+.mobile .mobile-tool-rail #editorToolbar .select-shell,
 .mobile .toolbar .select-shell,
 .mobile #otherPanel .select-shell { width:var(--mobile-select-width,72px) !important; align-self:center; align-items:center; height:30px; }
 .mobile .select-shell .dropdown-trigger { position:relative; display:flex; align-items:center; justify-content:center; width:100%; height:30px; min-height:30px; padding:2px 16px; line-height:1.2; }
@@ -188,7 +188,7 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
 .mobile .window-chrome [data-select-id="recentSets"] { width:96px !important; max-width:96px; }
 .mobile .window-chrome [data-select-id="documents"] { width:70px !important; max-width:70px; }
 
-.mobile .button-state.状态类样式 { min-height:28px; }
+.mobile .button-state.状态类样式 { min-height:28px; font-size:var(--toolbar-control-font, 14px); }
 .mobile .button-state.状态类样式:hover { box-shadow:none; }
 
 
@@ -198,11 +198,14 @@ html.mobile { width:100%; height:100%; overflow:hidden; }
 .mobile #editorToolbar #voiceInput { order:0; }
 .mobile .mobile-workspace > .outline { --outline-default-width:calc(100% / 3); }
 .mobile .mobile-workspace > .outline[data-open="true"] { width:min(var(--outline-width, var(--outline-default-width)), 60%); }
-.mobile .mobile-workspace .outline-entry { font-size:12px; padding-inline-start:calc(5px + var(--heading-indent) * 4px); }
 .mobile #editorToolbar > :is([data-select-id="font"],#size,#bold,#italic,.color-control,#clear,#batchControls,#hierarchyControls,#copyAll) { order:1; }
-.mobile .workspace #editorToolbar { justify-content:space-between; gap:4px 2px; }
-.mobile .workspace #editorToolbar [data-select-id="listType"] { min-width:55px; width:55px !important; }
+.mobile .mobile-tool-rail #editorToolbar { justify-content:space-between; gap:4px 2px; }
+.mobile .mobile-tool-rail #editorToolbar [data-select-id="listType"] { min-width:55px; width:55px !important; }
 .mobile #editorToolbar [data-select-id="listType"] .dropdown-trigger { padding-inline:8px 13px; }
 
 .mobile #listType-popup { padding:2px; }
 .mobile #listType-popup :is(.dropdown-option,.dropdown-group) { padding-inline:2px; font-size:12px; }
+
+.mobile :is(#recentSets-popup, #documents-popup) .dropdown-option { font-size:var(--dropdown-option-size, 13px); }
+
+.mobile #updatesPanel .update-actions { justify-content:space-evenly; }

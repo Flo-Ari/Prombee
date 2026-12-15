@@ -23,7 +23,7 @@ test('mobile keeps pages visible and formatting disclosure preserves the mounted
    button.click();assert.equal(button.getAttribute('aria-expanded'),'false');assert.ok(!parent.classList.contains(className));
    assert.equal(document.getElementById('paper'),paper);assert.equal(content.textContent,'尚在编写中的内容');assert.ok(content.isConnected);
  }
- assert.ok(document.querySelector('#root > header + .mobile-workspace'));
+ assert.ok(document.querySelector('#root > header + .mobile-tool-rail + .mobile-workspace'));
  assert.equal(document.getElementById('outline').nextElementSibling, document.querySelector('main'));
  for(const id of ['template','libraryTab','compare','preview','commonTab','settingsTab','updatesTab']) assert.ok(document.querySelector('header #'+id),id);
  assert.ok(document.querySelector('#otherPanel #deleteEmpty'));
@@ -50,4 +50,29 @@ test('the mobile marker changes the select model and keeps the entry focused',as
  marker.value='2';marker.dispatchEvent(new window.Event('change',{bubbles:true}));
  assert.equal(requested,'2');assert.equal(document.activeElement,paper.querySelector('.content'));
  flushSync(()=>root.unmount());
+});
+
+test('outline folds only the parent branch and selects the full row', async () => {
+ const { mountOutline } = await import('../src/editor/outline.ts');
+ const root = createRoot(document.getElementById('root'));
+ flushSync(() => root.render(React.createElement(AppShell)));
+ let jumped;
+ const outline = mountOutline(id => { jumped = id; });
+ outline.toggle();
+ outline.show(true, [
+   { id:'parent', kind:'heading', level:1, html:'父标题' },
+   { id:'child', kind:'heading', level:2, html:'子标题' },
+   { id:'sibling', kind:'heading', level:1, html:'同级标题' },
+ ]);
+ const rows = () => [...document.querySelectorAll('.outline-row')];
+ assert.equal(rows()[1].querySelector('.outline-fold'), null);
+ rows()[0].querySelector('.outline-fold').click();
+ assert.equal(rows()[1].hidden, true);
+ assert.equal(rows()[2].hidden, false);
+ rows()[0].querySelector('.outline-fold').click();
+ assert.equal(rows()[1].hidden, false);
+ rows()[1].querySelector('.outline-entry').click();
+ assert.equal(rows()[1].dataset.selected, 'true');
+ assert.equal(jumped, 'child');
+ flushSync(() => root.unmount());
 });

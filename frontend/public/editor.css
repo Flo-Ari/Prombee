@@ -167,32 +167,6 @@ html:not(.mobile) .window-header .dropdown-trigger {
   position: relative;
   overflow: visible;
 }
-.window-header [role="tab"]:not(#editorTab)::after,
-.window-controls #settingsTab::after {
-  content: "";
-  position: absolute;
-  bottom: -8px;
-  left: calc(50% - 10px);
-  width: 20px;
-  height: 9px;
-  background: var(--blue);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 9'%3E%3Cpath d='M0 0H20C15 0 13 9 10 9S5 0 0 0'/%3E%3C/svg%3E")
-    center/100% 100%;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 9'%3E%3Cpath d='M0 0H20C15 0 13 9 10 9S5 0 0 0'/%3E%3C/svg%3E")
-    center/100% 100%;
-  transform: scaleY(0);
-  transform-origin: top;
-  opacity: 0;
-  transition:
-    transform 0.22s ease,
-    opacity 0.22s ease;
-  pointer-events: none;
-}
-.window-header [role="tab"][aria-selected="true"]::after,
-.window-controls #settingsTab[aria-selected="true"]::after {
-  transform: scaleY(1);
-  opacity: 1;
-}
 .window-controls #settingsTab {
   width: 31px;
   height: 27px;

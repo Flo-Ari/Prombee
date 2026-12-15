@@ -176,3 +176,22 @@ class PlatformArtifactTests(unittest.TestCase):
         self.assertEqual(distribution_package_mode('ID=ubuntu'),'deb')
         self.assertEqual(distribution_package_mode('ID=unknown'),'source')
         self.assertEqual(distribution_package_mode(''),'source')
+
+
+class WindowsUpdateTimeoutTests(unittest.TestCase):
+    def test_transient_windows_timeout_retries_without_changing_network_validation(self):
+        from urllib.error import URLError
+
+        with tempfile.TemporaryDirectory() as folder:
+            updater = Updater(folder, folder, package_mode='windows')
+            error = OSError('connection timed out')
+            error.winerror = 10060
+            with patch.object(updater.stopped, 'wait', return_value=False), \
+                    patch('urllib.request.urlopen', side_effect=[URLError(error), Response(b'[]')]) as request:
+                self.assertEqual(updater.fetch(API), b'[]')
+                self.assertEqual(request.call_count, 2)
+            with patch.object(updater.stopped, 'wait', return_value=False), \
+                    patch('urllib.request.urlopen', side_effect=URLError(error)) as request:
+                with self.assertRaisesRegex(TimeoutError, '读取发布信息超时'):
+                    updater.fetch(API)
+                self.assertEqual(request.call_count, 3)

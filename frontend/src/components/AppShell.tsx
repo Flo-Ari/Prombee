@@ -12,13 +12,12 @@ import { Toast } from "./Toast";
 export function AppShell() {
   if (isMobile) return <>
     <WindowHeader />
+    <aside className="tool-rail mobile-tool-rail app-bar" aria-label="页面工具栏">
+      <EditorToolbar /><PreviewToolbar /><HistoryToolbar /><SettingsToolbar />
+    </aside>
     <div className="workspace mobile-workspace">
       <Outline />
-      <DisplayArea>
-        <aside className="tool-rail app-bar" aria-label="页面工具栏">
-          <EditorToolbar /><PreviewToolbar /><HistoryToolbar /><SettingsToolbar />
-        </aside>
-      </DisplayArea>
+      <DisplayArea />
     </div>
     <StatusFooter /><HeadingMenu /><Toast />
   </>;

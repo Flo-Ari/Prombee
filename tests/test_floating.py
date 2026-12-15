@@ -261,12 +261,15 @@ class WindowsHideTests(unittest.TestCase):
         c=floating.WindowsFloating.__new__(floating.WindowsFloating)
         c.lock=threading.RLock();c.mode='orb';c.ready=True;c.allow_close=False;c.focus_suspended=False
         c.hidden_by_user=False;c.background=False
-        c.preferences=SimpleNamespace(orb_enabled=True,save_position=Mock())
+        folder=tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        c.preferences=FloatingPreferences(folder.name)
         c.orb=SimpleNamespace(hide=Mock());c.rect=lambda _: (1,2,520,420);c.emit=Mock()
-        c.window=SimpleNamespace(native=SimpleNamespace(Handle=SimpleNamespace(ToInt64=lambda:10)))
+        c.window=SimpleNamespace(native=SimpleNamespace(Handle=SimpleNamespace(ToInt64=lambda:10)),minimize=Mock())
         user=SimpleNamespace(GetForegroundWindow=Mock(return_value=10),IsIconic=Mock(return_value=False),ShowWindow=Mock())
         with patch.object(floating.C,'windll',SimpleNamespace(user32=user),create=True):
             c.hide();self.assertTrue(c.hidden_by_user)
+            self.assertFalse(FloatingPreferences(folder.name).orb_enabled)
             user.ShowWindow.assert_called_once_with(10,7)
             c.check_foreground();self.assertTrue(c.hidden_by_user)
             user.GetForegroundWindow.return_value=20;user.IsIconic.return_value=True

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import urllib.error
 import urllib.request
 from .. import __version__, __build__
 from ..adapters.storage import atomic_write
@@ -162,11 +163,29 @@ class Updater:
     def change(self, **values):
         with self.lock: self.state.update(values)
 
+    def network_request(self, operation, phase):
+        attempts = 3 if self.mode == 'windows' else 1
+        for attempt in range(attempts):
+            try:
+                return operation()
+            except (TimeoutError, urllib.error.URLError) as error:
+                reason = error.reason if isinstance(error, urllib.error.URLError) else error
+                timed_out = isinstance(reason, TimeoutError) or getattr(reason, 'winerror', None) == 10060
+                if not timed_out:
+                    raise
+                if attempt + 1 == attempts:
+                    raise TimeoutError(f'{phase}超时，无法连接 GitHub。请检查网络或代理后重试。') from error
+                self.change(message=f'{phase}超时，正在重试（{attempt + 1}/{attempts - 1}）')
+                if self.stopped.wait(attempt + 1):
+                    raise InterruptedError('更新已停止') from error
+
     def fetch(self, url, limit=65536):
         request = urllib.request.Request(url, headers={'User-Agent':'Prombee/'+__version__, 'Accept':'application/vnd.github+json' if url == API else 'application/octet-stream'})
-        with urllib.request.urlopen(request, timeout=30) as response:
-            if response.status != 200: raise ValueError('更新服务器返回异常状态')
-            data = response.read(limit + 1)
+        def read():
+            with urllib.request.urlopen(request, timeout=15 if self.mode == 'windows' else 30) as response:
+                if response.status != 200: raise ValueError('更新服务器返回异常状态')
+                return response.read(limit + 1)
+        data = self.network_request(read, '读取发布信息' if url == API else '获取校验文件')
         if len(data) > limit: raise ValueError('更新信息过大')
         return data
 
@@ -248,9 +267,10 @@ class Updater:
         if not expected: raise ValueError('安装包缺少校验信息')
         self.cache.mkdir(parents=True,exist_ok=True)
         target=self.cache/candidate['name']; partial=target.with_suffix(target.suffix+'.part')
-        digest=hashlib.sha256();received=0
-        try:
-            request=urllib.request.Request(self.url(candidate['name']),headers={'User-Agent':'Prombee/'+__version__})
+        request=urllib.request.Request(self.url(candidate['name']),headers={'User-Agent':'Prombee/'+__version__})
+        def transfer():
+            digest=hashlib.sha256();received=0
+            self.change(progress=0)
             with urllib.request.urlopen(request,timeout=60) as response, partial.open('wb') as output:
                 if response.status != 200: raise ValueError('下载失败')
                 total=int(response.headers.get('Content-Length',0))
@@ -261,7 +281,10 @@ class Updater:
                     if received > MAX_DOWNLOAD: raise ValueError('安装包过大')
                     output.write(chunk);digest.update(chunk)
                     self.change(progress=min(99,round(received/total*100)) if total else 0)
-            if digest.hexdigest()!=expected: raise ValueError('安装包校验失败，未执行更新')
+            return digest.hexdigest()
+        try:
+            if self.network_request(transfer, '下载安装包') != expected:
+                raise ValueError('安装包校验失败，未执行更新')
             if self.stopped.is_set(): raise InterruptedError('下载已停止')
             partial.replace(target)
         finally: partial.unlink(missing_ok=True)

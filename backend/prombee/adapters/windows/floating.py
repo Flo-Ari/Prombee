@@ -61,6 +61,8 @@ class WindowsFloating:
 
     def preferences_changed(self):
         self.preferences.reload()
+        if self.preferences.orb_enabled:
+            self.hidden_by_user = False
         if not self.preferences.orb_enabled and self.mode=='orb':
             if self.background:self.dismiss_background()
             else:self.open()
@@ -211,6 +213,7 @@ class WindowsFloating:
             # Latch before any native calls. Showing then minimizing the editor can
             # briefly make it foreground; that must never re-enable a hidden orb.
             self.hidden_by_user=True
+            self.preferences.set_orb_enabled(False)
             if self.mode=='orb':
                 self.orb_rect=self.rect(self.orb);self.preferences.save_position(self.orb_rect)
             self.background=False;self.mode='editor'

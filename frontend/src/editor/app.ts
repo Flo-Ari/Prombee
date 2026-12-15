@@ -7,7 +7,6 @@ import { byId as $ } from "./dom";
 import { renderEntries } from "../components/EditorEntries";
 import type { Entry, Workspace } from "../types/workspace";
 import { mountSaveStatus } from "./save-status";
-import { mountHeaderIndicator } from "./header-indicator";
 import { mountAttachments } from "./attachments";
 import { mountDisplayWidth } from "./display";
 import { moveByPunctuation } from "./punctuation";
@@ -61,7 +60,6 @@ import { createLibraryUI } from "./library";
 
 const bars = mountBars();
 const saveStatus = mountSaveStatus($("status"));
-mountHeaderIndicator();
 mountButtonStyles();
 const dropdowns = mountDropdowns();
 const displayWidth = mountDisplayWidth();
@@ -1618,6 +1616,7 @@ $("shortcutsTab").onclick = () => {
 $("floatingButton").onclick = () => {
   lastSettingsPage = "floating";
   switchPage("floating");
+  void floatingSettings().catch(error => { $("floatingStatus").textContent = error.message; });
 };
 const updaterUI = mountUpdates({ beforeInstall: flushWorkspace });
 const otherUI = mountOtherSettings({
@@ -1650,6 +1649,7 @@ $("settingsTab").onclick = () => {
   if (isMobile) { activateTab("other"); otherUI.show(); return; }
   activateTab(lastSettingsPage);
   if (lastSettingsPage === "updates") updaterUI.show();
+  if (lastSettingsPage === "floating") void floatingSettings().catch(error => { $("floatingStatus").textContent = error.message; });
   if (lastSettingsPage === "other") otherUI.show();
 };
 const shortcutsUI = isMobile ? { ready: Promise.resolve() } : mountShortcuts($("shortcutsPanel"), {

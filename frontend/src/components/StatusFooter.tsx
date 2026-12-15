@@ -6,7 +6,14 @@ export function StatusFooter() {
       <span className="keys">{"Enter 下一条 · Shift+Enter 换行"}</span>
       <span className="spacer"></span>
       <span id="stats"></span>
-      <nav id="edgeNavigation" aria-label="页面跳转">
+      <EdgeNavigation id="edgeNavigation" label="页面跳转" />
+    </footer>
+  );
+}
+
+export function EdgeNavigation({ id, label }: { id: string; label: string }) {
+  return (
+      <nav id={id} aria-label={label}>
         <button
           type="button"
           data-edge="up"
@@ -52,6 +59,5 @@ export function StatusFooter() {
           </svg>
         </button>
       </nav>
-    </footer>
   );
 }

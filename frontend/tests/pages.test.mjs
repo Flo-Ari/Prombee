@@ -852,9 +852,11 @@ test("outline opens a folded heading and focuses it in the editor", () => {
   $("outlineToggle").click();
   assert.equal($("outline").dataset.open, "true");
   const targetText = target.querySelector(".content").textContent;
-  const link = [...$("outlineEntries").querySelectorAll("button")].find(button => button.textContent === targetText);
-  assert.ok(link, "locked or folded headings remain listed");
-  link.click();
+  const findTarget = () => [...$("outlineEntries").querySelectorAll(".outline-entry")]
+    .find(button => button.textContent === targetText);
+  assert.ok(findTarget(), "editor-folded headings remain listed");
+  findTarget().click();
+  assert.equal(findTarget().closest(".outline-row").dataset.selected, "true");
   assert.equal(document.activeElement.textContent, targetText);
   assert.equal(document.activeElement.closest(".row").hidden, false);
   $("outlineToggle").click();

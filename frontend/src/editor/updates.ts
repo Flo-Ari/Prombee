@@ -8,11 +8,11 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
     started = false,
     disposed = false,
     updateHint = "",
-    canInstall = false;
+    canStart = false;
   const busy = ["checking", "downloading", "installing", "restart"];
   function refreshHints() {
     const controls = [["settingsTab", "设置"], ["updatesTab", "更新"]];
-    if (isMobile) controls.push(["installUpdate", "更新"]);
+    if (isMobile) controls.push(["installUpdate", "启动更新"]);
     for (const [id, label] of controls) {
       const button = document.getElementById(id);
       if (!button) continue;
@@ -46,11 +46,10 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
     clearTimeout(timer);
     $("updateStatus").textContent = message;
     $("checkUpdate").disabled = false;
-    $("installUpdate").disabled = !canInstall;
+    $("installUpdate").disabled = !canStart;
   }
   async function paint(value) {
     if (disposed) return;
-    canInstall = !!value.canInstall;
     const available =
       value.updateAvailable ??
       (!!value.latest &&
@@ -58,6 +57,7 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
     updateHint = available
       ? `可更新至 ${value.latest || "新版本"}，${value.cached || value.status === "ready" ? "已缓存，点击安装更新" : value.status === "downloading" ? "正在后台下载缓存，安装需手动确认" : "等待下载缓存，安装需手动确认"}`
       : "";
+    canStart = !!value.canInstall && (available || value.status === "installed");
     refreshHints();
     $("currentVersion").textContent = value.current || "—";
     $("latestVersion").textContent = value.latest
@@ -71,9 +71,7 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
     $("updateProgress").hidden = value.status !== "downloading";
     $("updateProgress").value = value.progress || 0;
     $("checkUpdate").disabled = busy.includes(value.status) || working;
-    $("checkUpdate").hidden = isMobile || canInstall;
-    $("installUpdate").hidden = !isMobile && !canInstall;
-    $("installUpdate").disabled = working || busy.includes(value.status) || !canInstall;
+    $("installUpdate").disabled = working || busy.includes(value.status) || !canStart;
     if (["current", "error", "installer"].includes(value.status)) {
       installRequested = false;
       working = false;
@@ -128,10 +126,11 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
       installRequested = true;
       await beforeInstall();
       const value = await api();
-      if (value.status === "installer") { await beforeInstall(); await paint(await api("install")); }
+      if (value.status === "installer") await paint(await api("install"));
       else if (["ready", "installed"].includes(value.status)) await paint(value);
       else if (busy.includes(value.status)) await paint(value);
-      else await paint(await api(value.status === "available" ? "download" : "check"));
+      else if (value.updateAvailable || value.status === "available") await paint(await api("download"));
+      else { installRequested = false; await paint(value); }
     } catch (e) {
       error(e.message);
     }

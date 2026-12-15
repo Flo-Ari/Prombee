@@ -74,7 +74,7 @@ export function OtherSurface() {
           </label>
         </div>
         <div className="copy-jump-target">
-          <label htmlFor="copyJumpTarget">{"跳转目标"}</label>
+          <label htmlFor="copyJumpSearch">{"跳转目标"}</label>
           <select id="copyJumpTarget" aria-label="跳转目标"></select>
           <button id="refreshJumpTargets">{"刷新"}</button>
         </div>
