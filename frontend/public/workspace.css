@@ -389,7 +389,8 @@ html:not(.mobile) #otherPanel #clearUserData {
 .outline-row:is(:hover, :focus-within, [data-selected="true"]) {
   background: linear-gradient(to right, var(--state-accent), transparent);
 }
-.outline :is(.outline-entry, .outline-fold, #outlineEdges button) {
+.outline :is(.outline-entry, .outline-fold),
+#outlineEdges button {
   min-width: 0;
   border: 0;
   border-radius: 0;
@@ -407,6 +408,10 @@ html:not(.mobile) #otherPanel #clearUserData {
   overflow-wrap: anywhere;
   font-size: var(--heading-size);
   padding: 5px 6px;
+}
+.outline .outline-row[data-selected="true"] .outline-entry {
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 75%);
 }
 #outlineEdges {
   flex: none;

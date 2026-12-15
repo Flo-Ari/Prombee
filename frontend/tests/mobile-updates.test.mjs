@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
+import {waitFor} from './helpers/wait-for.mjs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/?mobile=1'});
@@ -51,4 +52,44 @@ test('mobile current and offline states keep a one-click retry and never install
   offline=false;await $('checkUpdate').onclick();assert.deepEqual(actions,['check','check']);
   assert.equal($('installUpdate').hidden,false);
  }finally{ui.stop();}
+});
+
+test('returning to the mobile app refreshes badges without opening the update tab', async () => {
+ reset();
+ const requests = [];
+ let updateAvailable = false;
+ const ui = mountUpdates({
+  beforeInstall: async () => assert.fail('A badge refresh must not install'),
+  request: async (_, options) => {
+   requests.push(options && JSON.parse(options.body).action);
+   return {ok:true, json:async()=>({
+    current:'0.9.33', latest:updateAvailable ? '0.9.34' : undefined,
+    canInstall:true, status:updateAvailable ? 'ready' : 'current', updateAvailable,
+   })};
+  },
+ });
+ const setVisible = (visible) => {
+  Object.defineProperty(document, 'hidden', {value:!visible, configurable:true});
+  document.dispatchEvent(new window.Event('visibilitychange'));
+ };
+ try {
+  ui.start();
+  await waitFor(() => $('currentVersion').textContent === '0.9.33');
+  assert.ok(!$('settingsTab').matches('.has-update'));
+  setVisible(false);
+  assert.deepEqual(requests, ['startup']);
+  updateAvailable = true;
+  setVisible(true);
+  await waitFor(() => $('settingsTab').matches('.has-update'));
+  assert.ok($('updatesTab').matches('.has-update'));
+  assert.ok($('updatesPanel').hidden);
+  assert.ok($('settingsTab').parentElement === $('updatesTab').parentElement);
+  updateAvailable = false;
+  setVisible(true);
+  await waitFor(() => !$('settingsTab').matches('.has-update'));
+  assert.ok(!$('updatesTab').matches('.has-update'));
+ } finally {
+  ui.stop();
+  delete document.hidden;
+ }
 });

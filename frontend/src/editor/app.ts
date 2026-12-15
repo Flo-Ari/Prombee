@@ -1646,7 +1646,12 @@ $("updatesTab").onclick = () => {
   updaterUI.show();
 };
 $("settingsTab").onclick = () => {
-  if (isMobile) { activateTab("other"); otherUI.show(); return; }
+  if (isMobile) {
+    activateTab("other");
+    otherUI.show();
+    updaterUI.show();
+    return;
+  }
   activateTab(lastSettingsPage);
   if (lastSettingsPage === "updates") updaterUI.show();
   if (lastSettingsPage === "floating") void floatingSettings().catch(error => { $("floatingStatus").textContent = error.message; });

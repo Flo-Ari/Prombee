@@ -143,16 +143,21 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
       error(e.message);
     }
   }
+  function visible() {
+    if (!document.hidden) void online();
+  }
   function start() {
     if (started) return;
     started = true;
     window.addEventListener("online", online);
+    if (isMobile) document.addEventListener("visibilitychange", visible);
     void (isMobile ? online() : show());
   }
   function stop() {
     disposed = true;
     clearTimeout(timer);
     window.removeEventListener("online", online);
+    document.removeEventListener("visibilitychange", visible);
   }
   return { show, start, stop, refreshHints };
 }

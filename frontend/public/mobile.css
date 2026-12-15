@@ -34,6 +34,11 @@ html.mobile { --mobile-header-gap:8px; width:100%; height:100%; overflow:hidden;
   order: 8;
 }
 .mobile .window-page-tabs button { padding-inline:4px; font-size:13px; }
+.mobile .window-page-tabs :is(#settingsTab, #updatesTab).has-update > .update-dot {
+  top: -2px;
+  right: -2px;
+}
+
 .mobile .window-chrome #theme { display:none !important; }
 .mobile .window-chrome [role="tab"]::after { display:none !important; }
 .mobile .window-chrome [role="tab"][aria-selected="true"]:not(#editorTab) { background:var(--hover); color:var(--blue); border-radius:8px; }
