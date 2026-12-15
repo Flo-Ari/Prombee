@@ -42,7 +42,7 @@ export function mountOutline(jump: (id: string) => void) {
       ancestors.push(heading);
       row.dataset.selected = String(selected === heading.id);
       row.style.setProperty("--heading-indent", String(heading.level - 1));
-      row.style.setProperty("--heading-size", Math.max(12, 17 - heading.level) + "px");
+      row.style.setProperty("--heading-size", 18 - heading.level + "px");
       if (headings[index + 1]?.level > heading.level) {
         const fold = document.createElement("button");
         fold.type = "button";
