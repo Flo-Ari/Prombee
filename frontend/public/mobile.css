@@ -1,5 +1,5 @@
 /* mobile-surface — touch layout, independent from desktop sidebar geometry. */
-html.mobile { --mobile-header-gap:8px; width:100%; height:100%; overflow:hidden; }
+html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; height:100%; overflow:hidden; }
 .mobile body, .mobile #root { width:100%; height:100dvh; min-width:0; overflow:hidden; }
 .mobile #root { display:flex; flex-direction:column; }
 .mobile * { box-sizing:border-box; }
@@ -12,7 +12,7 @@ html.mobile { --mobile-header-gap:8px; width:100%; height:100%; overflow:hidden;
 .mobile :is(#minimizeWindow,#maximizeWindow,#closeWindow,#shortcutsTab,#shortcutsPanel,#floatingButton,#floatingPanel,.keys,#insertShortcutHint,.display-resizer,.agent-settings,#chooseLocation) { display:none !important; }
 .mobile :is(.window-header,.toolbar) .separator, .mobile :is(.window-header,.toolbar) .spacer { display:none !important; }
 /* Compact header wraps naturally; DOM order is retained for keyboard navigation. */
-.mobile header.window-chrome { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-evenly; gap:4px 2px; padding:6px 0; margin-inline:10px; width:calc(100% - 20px); position:relative; flex:none; background:var(--paper); border-radius:0 0 10px 10px; }
+.mobile header.window-chrome { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-evenly; gap:4px 2px; padding:6px 4px; margin-inline:10px; width:calc(100% - 20px); position:relative; flex:none; background:var(--paper); border-radius:0 0 10px 10px; }
 .mobile .window-chrome :is(.window-header,.window-controls) { display:contents; }
 .mobile .window-chrome :is(button,.select-shell) { min-width:0; max-width:100%; width:auto !important; margin:0; flex:0 0 auto; }
 .mobile .window-chrome button { height:30px; min-height:30px; padding:4px 7px; }
@@ -28,12 +28,12 @@ html.mobile { --mobile-header-gap:8px; width:100%; height:100%; overflow:hidden;
   display: flex;
   flex: 0 0 100%;
   flex-wrap: wrap;
-  justify-content: space-evenly;
+  justify-content: center;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   order: 8;
 }
-.mobile .window-page-tabs button { padding-inline:4px; font-size:13px; }
+.mobile .window-page-tabs button { padding-inline:3px; font-size:13px; }
 .mobile .window-page-tabs :is(#settingsTab, #updatesTab).has-update > .update-dot {
   top: -2px;
   right: -2px;
@@ -70,7 +70,8 @@ html.mobile { --mobile-header-gap:8px; width:100%; height:100%; overflow:hidden;
 .mobile .dropdown-popup { max-width:calc(100vw - 16px); overscroll-behavior:contain; }
 /* Leading marker, editable content and compact actions share a single row. */
 .mobile :is(.display-area,#paper,#previewPaper,#comparePanel,.settings-card,#libraryDisplay) { width:100% !important; max-width:100% !important; min-width:0; margin:10px 0; padding:12px 8px; overflow-wrap:anywhere; }
-.mobile #paper.display-area { padding:8px; }
+.mobile #editorPanel { padding-block-start:var(--mobile-editor-gap); }
+.mobile #paper { padding:8px; }
 .mobile #paper .row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:2px; margin:8px 0; padding:6px 0; min-width:0; }
 .mobile #paper .row-leading { grid-column:1; grid-row:1; align-self:center; display:flex; align-items:center; gap:0; min-width:0; padding:0; min-height:28px; }
 .mobile #paper .row-leading .marker { font-size:12px; min-width:21px; width:21px; padding:0; line-height:1.4; text-align:center; }
@@ -104,8 +105,8 @@ html.mobile { --mobile-header-gap:8px; width:100%; height:100%; overflow:hidden;
 .mobile .set-info small { white-space:normal; overflow-wrap:anywhere; }
 .mobile .library-popover { max-width:calc(100vw - 16px); max-height:60dvh; overflow-y:auto; }
 /* Attachments remain in the content flow; no reserved desktop side gutter. */
-.mobile #attachmentGallery { position:static; display:flex; flex-direction:column; width:100%; height:auto; min-height:0; max-height:none; margin:16px 0 0; padding:8px; overflow:visible; transform:none; }
-.mobile #attachmentGallery .attachment-items { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; height:auto; overflow:visible; flex:none; gap:4px; }
+.mobile #attachmentGallery { position:static; display:flex; flex-direction:column; width:100%; height:var(--editor-card-height, auto); min-height:0; max-height:none; margin:16px 0 0; padding:8px; overflow:hidden; transform:none; contain:none; }
+.mobile #attachmentGallery .attachment-items { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; min-height:0; overflow-y:auto; flex:1; align-content:start; gap:4px; }
 .mobile #attachmentGallery :is(.attachment-add,.attachment-toggle) { grid-column:1 / -1; min-height:28px; }
 .mobile #attachmentGallery.collapsed { display:flex; flex-direction:column; }
 .mobile .attachment-actions { flex-wrap:wrap; }
@@ -178,8 +179,8 @@ html.mobile { --mobile-header-gap:8px; width:100%; height:100%; overflow:hidden;
 .mobile .window-chrome .select-shell,
 .mobile .mobile-tool-rail #editorToolbar .select-shell,
 .mobile .toolbar .select-shell,
-.mobile #otherPanel .select-shell { width:var(--mobile-select-width,72px) !important; align-self:center; align-items:center; height:30px; }
-.mobile .select-shell .dropdown-trigger { position:relative; display:flex; align-items:center; justify-content:center; width:100%; height:30px; min-height:30px; padding:2px 16px; line-height:1.2; }
+.mobile #otherPanel .select-shell:not(.search-select) { width:var(--mobile-select-width,72px) !important; align-self:center; align-items:center; height:30px; }
+.mobile .select-shell:not(.search-select) .dropdown-trigger { position:relative; display:flex; align-items:center; justify-content:center; width:100%; height:30px; min-height:30px; padding:2px 16px; line-height:1.2; }
 .mobile .dropdown-trigger::after { position:absolute; right:5px; top:calc(50% - 5px); margin:0; }
 .mobile .dropdown-label { display:block; flex:1; text-align:center; line-height:1.2; }
 .mobile .dropdown-option { display:flex; align-items:center; justify-content:center; text-align:center; }
@@ -187,7 +188,10 @@ html.mobile { --mobile-header-gap:8px; width:100%; height:100%; overflow:hidden;
 .mobile #otherPanel :is(.mobile-theme [role="tablist"],.update-actions) { justify-content:center; }
 .mobile #otherPanel .copy-jump-target { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; }
 .mobile #otherPanel .copy-jump-target > label { flex-basis:100%; }
-.mobile #otherPanel .copy-jump-target .select-shell { flex:none; width:60% !important; max-width:240px; }
+.mobile #otherPanel .copy-jump-target .search-select { flex:1; max-width:240px; height:30px; }
+.mobile .search-select input { font-size:16px; }
+.mobile .search-select .dropdown-trigger { min-height:0; }
+.mobile .search-select .dropdown-trigger::after { position:static; }
 .mobile #updatesPanel .update-actions { justify-content:center; }
 .mobile .window-chrome [data-select-id="recentSets"] { width:96px !important; max-width:96px; }
 .mobile .window-chrome [data-select-id="documents"] { width:70px !important; max-width:70px; }
@@ -196,14 +200,15 @@ html.mobile { --mobile-header-gap:8px; width:100%; height:100%; overflow:hidden;
 .mobile .button-state.状态类样式:hover { box-shadow:none; }
 
 
-.mobile header.window-chrome,
-.mobile .window-chrome .window-page-tabs { justify-content:space-between; }
+.mobile header.window-chrome { justify-content:space-between; }
 .mobile #editorToolbar #outlineToggle { order:-8; }
 .mobile #editorToolbar #voiceInput { order:0; }
-.mobile .mobile-workspace > .outline { --outline-default-width:calc(100% / 3); }
-.mobile .mobile-workspace > .outline[data-open="true"] { width:min(var(--outline-width, var(--outline-default-width)), 60%); }
+.mobile .mobile-workspace > .outline { margin-block:var(--mobile-editor-gap) 4px; border-radius:10px; }
 .mobile #editorToolbar > :is([data-select-id="font"],#size,#bold,#italic,.color-control,#clear,#batchControls,#hierarchyControls,#copyAll) { order:1; }
 .mobile .mobile-tool-rail #editorToolbar { justify-content:space-between; gap:4px 2px; }
+.mobile body:is([data-page="template"], [data-page="common"]) .mobile-tool-rail #editorToolbar {
+  justify-content: space-evenly;
+}
 .mobile .mobile-tool-rail #editorToolbar [data-select-id="listType"] { min-width:55px; width:55px !important; }
 .mobile #editorToolbar [data-select-id="listType"] .dropdown-trigger { padding-inline:8px 13px; }
 

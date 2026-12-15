@@ -49,7 +49,7 @@ export function mountSkillCompletion({
     prefix.setEnd(range.startContainer, range.startOffset);
     const text = prefix.toString(),
       match = /([$@])([\p{L}\p{M}\p{N}_.:-]*)$/u.exec(text);
-    if (!match) return null;
+    if (!match || (match[1] === "@" && [...match[2]].length > 10)) return null;
     return {
       field,
       range: range.cloneRange(),
@@ -64,7 +64,8 @@ export function mountSkillCompletion({
     const caret = context.range.getBoundingClientRect?.(),
       field = context.field.getBoundingClientRect(),
       r = caret?.height ? caret : field;
-    popup.style.width = Math.min(360, window.innerWidth - 20) + "px";
+    const available = Math.min(360, window.innerWidth - 20);
+    popup.style.width = (context.trigger === "@" ? available / 2 : available) + "px";
     popup.style.left =
       Math.max(
         10,
@@ -77,6 +78,7 @@ export function mountSkillCompletion({
         : r.bottom + 6) + "px";
   }
   function paint() {
+    popup.classList.toggle("role-completion", context.trigger === "@");
     popup.replaceChildren();
     if (!items.length) {
       const empty = document.createElement("div");
@@ -103,7 +105,7 @@ export function mountSkillCompletion({
     });
     context.field.setAttribute("aria-controls", popup.id);
     context.field.setAttribute("aria-expanded", "true");
-    if (!items.length) context.field.removeAttribute("aria-activedescendant");
+    if (selected < 0 || !items.length) context.field.removeAttribute("aria-activedescendant");
     else context.field.setAttribute(
         "aria-activedescendant",
         "skill-option-" + selected,
@@ -156,7 +158,7 @@ export function mountSkillCompletion({
           .filter(name => name.toLocaleLowerCase().includes(next.query))
           .slice(0, 100)
           .map(name => ({ name, reference: "@" + name, description: "" }));
-        selected = 0;
+        selected = -1;
         paint();
         return;
       }
@@ -217,12 +219,12 @@ export function mountSkillCompletion({
       ) {
         if (event.key === "Escape") close();
         else if (event.key === "Enter" || event.key === "Tab") {
-          if (items.length) choose(selected);
+          if (selected >= 0 && items.length) choose(selected);
           else close();
         } else if (items.length) {
-          selected =
-            (selected + (event.key === "ArrowUp" ? -1 : 1) + items.length) %
-            items.length;
+          const step = event.key === "ArrowUp" ? -1 : 1;
+          selected = selected < 0 && step < 0 ? items.length - 1
+            : (selected + step + items.length) % items.length;
           paint();
         }
         event.preventDefault();

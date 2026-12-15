@@ -227,7 +227,7 @@ def main():
             self.tries+=1
             if self.tries>40:
                 print('Desktop smoke test timed out',flush=True);result[0]=1;self.quit();return False
-            self.web.evaluate_javascript("JSON.stringify({ready:!!window.prombeeReady,title:document.title,rows:document.querySelectorAll('.row').length,clipped:[...document.querySelectorAll('.content')].filter(e=>{const r=document.createRange();r.selectNodeContents(e);const b=e.getBoundingClientRect();return [...r.getClientRects()].some(x=>x.top<b.top-1||x.bottom>b.bottom+1)}).length})",-1,None,None,None,self.checked,None)
+            self.web.evaluate_javascript("JSON.stringify({ready:!!window.prombeeReady,title:document.title,rows:document.querySelectorAll('.row').length,outlineTransition:document.getElementById('outline')&&getComputedStyle(document.getElementById('outline')).transitionDuration,clipped:[...document.querySelectorAll('.content')].filter(e=>{const r=document.createRange();r.selectNodeContents(e);const b=e.getBoundingClientRect();return [...r.getClientRects()].some(x=>x.top<b.top-1||x.bottom>b.bottom+1)}).length})",-1,None,None,None,self.checked,None)
             return False
 
         def checked(self,view,async_result,user_data):
@@ -236,6 +236,7 @@ def main():
                 if not value['ready']:
                     GLib.timeout_add(500,self.check);return
                 assert value['title']==app_name() and value['rows']>0 and value['clipped']==0,value
+                assert float(value['outlineTransition'].removesuffix('s')) == 0.3, value
                 destinations=server.other.snapshot()
                 assert isinstance(destinations['windows'],list) and isinstance(destinations['applications'],list)
                 print('TARGETS_OK '+json.dumps({key:len(destinations[key]) for key in ('windows','applications')}),flush=True)

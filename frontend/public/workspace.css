@@ -83,28 +83,33 @@ html:not(.mobile) #editorTab.brand img.brand-lockup {
   display: block;
   margin: auto;
 }
-/* Attachments: a fixed right-hand gallery reserves its own column. */
+/* The desktop attachment gallery shares the editing card’s grid row. */
 :root {
   --attachment-rail-width: 154px;
 }
-body.with-attachments .workspace > main {
-  margin-right: var(--attachment-rail-width);
+html:not(.mobile) body.with-attachments #editorPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--attachment-rail-width);
+}
+html:not(.mobile) body.with-attachments.attachments-collapsed #editorPanel {
+  grid-template-columns: minmax(0, 1fr) 58px;
 }
 #paper.display-area {
   padding-top: 26px;
 }
-:is(#paper.display-area, #previewPaper, main > .settings-card) {
+:is(#paper, #previewPaper, main > .settings-card) {
   margin-block-start: 0 !important;
 }
 #attachmentGallery {
-  top: calc(var(--app-header-height) + 10px);
-  bottom: 44px;
-  right: 10px;
-  left: auto;
+  position: relative;
+  inset: auto;
   transform: none;
-  width: calc(var(--attachment-rail-width) - 18px);
+  width: auto;
   height: auto;
-  max-height: calc(100vh - var(--app-header-height) - 54px);
+  min-height: 0;
+  max-height: none;
+  margin: 0 10px 24px 0;
+  contain: size;
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -299,13 +304,10 @@ body.dark .dropdown-trigger {
   color: var(--accent);
 }
 #attachmentGallery.collapsed {
-  top: auto;
+  align-self: end;
   width: 42px;
   height: 36px;
   padding: 4px;
-}
-body.with-attachments.attachments-collapsed .workspace > main {
-  margin-right: 58px;
 }
 .attachment-menu {
   position: fixed;
@@ -360,7 +362,6 @@ html:not(.mobile) #otherPanel #clearUserData {
 }
 
 .outline {
-  --outline-default-width: calc(2 * var(--app-bar-sidebar-width));
   box-sizing: border-box;
   position: relative;
   flex: 0 0 auto;
@@ -370,10 +371,10 @@ html:not(.mobile) #otherPanel #clearUserData {
   flex-direction: column;
   overflow: hidden;
   background: var(--paper);
-  transition: width .5s ease-in-out;
+  transition: width .3s ease-in-out;
 }
 .outline[data-open="true"] {
-  width: min(var(--outline-width, var(--outline-default-width)), 45%);
+  width: var(--outline-width, 0px);
 }
 .outline[data-resizing] { transition: none; }
 .outline nav {
@@ -416,9 +417,10 @@ html:not(.mobile) #otherPanel #clearUserData {
   white-space: normal;
   overflow-wrap: anywhere;
   font-size: var(--heading-size);
+  color: color-mix(in srgb, var(--text), var(--paper) var(--heading-fade));
   padding: 5px 6px;
 }
-.outline .outline-row:is(:hover, [data-selected="true"]) :is(.outline-entry, .outline-fold) {
+.outline .outline-row:is(:hover, :focus-within, [data-selected="true"]) :is(.outline-entry, .outline-fold) {
   color: #fff;
   text-shadow: 0 1px 2px rgb(0 0 0 / 75%);
 }
@@ -440,9 +442,6 @@ html:not(.mobile) #otherPanel #clearUserData {
   touch-action: none;
 }
 #outlineResize:is(:hover, :focus-visible) { background: var(--blue); }
-@media (prefers-reduced-motion: reduce) {
-  .outline { transition: none; }
-}
 
 .role-form, #rolesList li {
   display: flex;

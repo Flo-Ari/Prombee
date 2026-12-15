@@ -14,10 +14,21 @@ export function mountOutline(jump: (id: string) => void) {
   let selected = "";
   let open = false;
   let previous = "";
+  let preferredWidth: number | undefined;
+  const workspace = panel.parentElement!;
+  function measureWidth() {
+    const available = workspace.clientWidth;
+    const limit = Math.floor(available * (isMobile ? .6 : .45));
+    const sidebar = parseFloat(window.getComputedStyle(panel).getPropertyValue("--app-bar-sidebar-width")) || 90;
+    const normal = isMobile ? available / 3 : sidebar * 2;
+    panel.style.setProperty("--outline-width", Math.min(limit, Math.max(72, preferredWidth ?? normal)) + "px");
+  }
+  if (window.ResizeObserver) new window.ResizeObserver(measureWidth).observe(workspace);
   let drag: { pointer: number; x: number; width: number } | null = null;
 
   function show(editing: boolean, nodes: Entry[]) {
     const visible = open && editing;
+    if (visible && panel.dataset.open !== "true") measureWidth();
     panel.dataset.open = String(visible);
     panel.toggleAttribute("inert", !visible);
     button.setAttribute("aria-pressed", String(open));
@@ -43,6 +54,7 @@ export function mountOutline(jump: (id: string) => void) {
       row.dataset.selected = String(selected === heading.id);
       row.style.setProperty("--heading-indent", String(heading.level - 1));
       row.style.setProperty("--heading-size", 18 - heading.level + "px");
+      row.style.setProperty("--heading-fade", (heading.level - 1) * 9 + "%");
       if (headings[index + 1]?.level > heading.level) {
         const fold = document.createElement("button");
         fold.type = "button";
@@ -84,9 +96,8 @@ export function mountOutline(jump: (id: string) => void) {
   }
 
   function setWidth(width: number) {
-    const available = panel.parentElement!.clientWidth;
-    const max = Math.max(72, Math.floor(available * (isMobile ? .6 : .45)));
-    panel.style.setProperty("--outline-width", Math.max(72, Math.min(max, width)) + "px");
+    preferredWidth = width;
+    measureWidth();
   }
   resize.onpointerdown = event => {
     if (event.button !== 0) return;

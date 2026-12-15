@@ -19,10 +19,10 @@ export function SettingsToolbar() {
         {"\n        更新\n      "}
         <span className="update-dot" aria-hidden="true"></span>
       </button>}
+      <button id="rolesTab" role="tab" aria-controls="rolesPanel">@</button>
       <button id="otherTab" role="tab" aria-controls="otherPanel">
         {"其他"}
       </button>
-      <button id="rolesTab" role="tab" aria-controls="rolesPanel">@</button>
     </div>
   );
 }

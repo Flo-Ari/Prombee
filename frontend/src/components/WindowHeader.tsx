@@ -86,8 +86,8 @@ export function WindowHeader() {
         <span className="separator header-separator" aria-hidden="true"></span>
         {isMobile ? (
           <div className="window-page-tabs">
-            {templateTab}
             {libraryTab}
+            {templateTab}
             {pageTabs}
             <button id="updatesTab" role="tab" aria-controls="updatesPanel">
               更新<span className="update-dot" aria-hidden="true"></span>

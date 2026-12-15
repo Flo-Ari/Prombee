@@ -17,7 +17,15 @@ export function mountAttachments({
   const gallery = document.createElement("nav");
   gallery.id = "attachmentGallery";
   gallery.setAttribute("aria-label", "附件画廊");
-  (isMobile ? document.querySelector("main") : document.body).append(gallery);
+  const panel = document.getElementById("editorPanel");
+  (panel || (isMobile ? document.querySelector("main") : document.body)).append(gallery);
+  const paper = panel?.querySelector<HTMLElement>("#paper");
+  if (isMobile && paper && window.ResizeObserver) {
+    new window.ResizeObserver(() => {
+      const height = paper.getBoundingClientRect().height;
+      if (height) gallery.style.setProperty("--editor-card-height", height + "px");
+    }).observe(paper);
+  }
   let busy = false,
     collapsed = false;
   let ingesting = Promise.resolve();

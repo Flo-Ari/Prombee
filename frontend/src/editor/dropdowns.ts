@@ -41,14 +41,14 @@ export function mountDropdowns(root = document) {
       p = opened.popup,
       id = opened.select.id;
     const baseWidth = Math.max(r.width, isMobile ? 108 : 180);
-    const matchTrigger = ["documents", "font", "recentSets"].includes(id) || (isMobile && id === "listType");
+    const matchTrigger = ["documents", "font", "recentSets", "copyJumpTarget"].includes(id) || (isMobile && id === "listType");
     const width = Math.min(matchTrigger ? r.width : ["headingLevel", "listType"].includes(id) ? baseWidth * .6 : baseWidth, window.innerWidth - 16);
     p.style.width = width + "px";
     if (["recentSets", "documents"].includes(id))
       p.style.setProperty("--dropdown-option-size", window.getComputedStyle(opened.trigger).fontSize);
     p.style.left =
       Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) + "px";
-    const below = window.innerHeight - r.bottom - 12,
+    const below = (window.visualViewport?.height ?? window.innerHeight) - r.bottom - 12,
       above = r.top - 12;
     p.style.maxHeight =
       Math.max(80, Math.min(300, Math.max(below, above))) + "px";
@@ -178,7 +178,8 @@ export function mountDropdowns(root = document) {
     if (select.id === "copyJumpTarget") {
       searchInput = document.createElement("input");
       searchInput.id = "copyJumpSearch";
-      searchInput.type = "search";
+      searchInput.type = "text";
+      searchInput.inputMode = "search";
       searchInput.autocomplete = "off";
       searchInput.placeholder = "搜索应用或页面";
       searchInput.setAttribute("role", "combobox");
@@ -328,6 +329,7 @@ export function mountDropdowns(root = document) {
     };
     trigger.onkeydown = keyboard;
     if (searchInput) {
+      searchInput.onfocus = () => searchInput.select();
       searchInput.onkeydown = keyboard;
       searchInput.oninput = () => open(control, searchInput.value);
       searchInput.onblur = () => queueMicrotask(() => {
@@ -348,11 +350,18 @@ export function mountDropdowns(root = document) {
   document.addEventListener(
     "scroll",
     (event) => {
-      if (opened && !opened.popup.contains(event.target)) close();
+      if (opened?.searchInput && document.activeElement === opened.searchInput)
+        position();
+      else if (opened && !opened.popup.contains(event.target)) close();
     },
     true,
   );
-  window.addEventListener("resize", close);
+  function resizePopup() {
+    if (opened?.searchInput && document.activeElement === opened.searchInput) position();
+    else close();
+  }
+  window.addEventListener("resize", resizePopup);
+  window.visualViewport?.addEventListener("resize", resizePopup);
   window.addEventListener("blur", close);
   const observer = new window.MutationObserver((mutations) => {
     for (const m of mutations)
