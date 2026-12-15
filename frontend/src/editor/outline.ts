@@ -29,6 +29,7 @@ export function mountOutline(jump: (id: string) => void) {
   function show(editing: boolean, nodes: Entry[]) {
     const visible = open && editing;
     if (visible && panel.dataset.open !== "true") measureWidth();
+    panel.toggleAttribute("data-inactive", !editing);
     panel.dataset.open = String(visible);
     panel.toggleAttribute("inert", !visible);
     button.setAttribute("aria-pressed", String(open));

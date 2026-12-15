@@ -434,7 +434,7 @@ dialog form > div {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  *:not(:where(.outline)) {
+  *:not(:where(.outline, .outline-surface)) {
     transition: none !important;
   }
 }
@@ -1075,7 +1075,6 @@ body.dark .fold {
   justify-content: space-between;
   gap: 10px;
   padding: 12px 0;
-  border-bottom: 1px solid var(--line);
 }
 .shortcut-row > span {
   font-size: 12px;
@@ -1116,6 +1115,7 @@ body.dark .fold {
   padding: 10px 0;
   color: var(--blue);
   font-size: 14px;
+  border-bottom: 1px solid var(--line);
 }
 .shortcut-section:first-child {
   margin-top: 12px;

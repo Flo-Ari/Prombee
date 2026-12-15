@@ -83,40 +83,28 @@ html:not(.mobile) #editorTab.brand img.brand-lockup {
   display: block;
   margin: auto;
 }
-/* The desktop attachment gallery shares the editing card’s grid row. */
-:root {
-  --attachment-rail-width: 154px;
-}
-html:not(.mobile) body.with-attachments #editorPanel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--attachment-rail-width);
-}
-html:not(.mobile) body.with-attachments.attachments-collapsed #editorPanel {
-  grid-template-columns: minmax(0, 1fr) 58px;
-}
-#paper.display-area {
-  padding-top: 26px;
-}
-:is(#paper, #previewPaper, main > .settings-card) {
-  margin-block-start: 0 !important;
-}
+/* The right-hand gallery occupies a fixed rail alongside the scrolling paper. */
 #attachmentGallery {
-  position: relative;
-  inset: auto;
-  transform: none;
-  width: auto;
-  height: auto;
+  position: fixed;
+  inset: calc(var(--gallery-top) + var(--surface-top)) var(--surface-gutter)
+    calc(100% - var(--gallery-bottom) + var(--surface-bottom)) auto;
+  width: var(--attachment-rail-width);
   min-height: 0;
-  max-height: none;
-  margin: 0 10px 24px 0;
-  contain: size;
+  margin: 0;
   padding: 8px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 10px;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 5px 22px #203c5d12;
+  z-index: 6;
+}
+#attachmentGallery[hidden] {
+  display: none;
 }
 .attachment-add {
   flex: 0 0 34px;
@@ -252,7 +240,7 @@ footer #status {
   }
 }
 @media (max-width: 760px) {
-  :root {
+  .workspace {
     --attachment-rail-width: 120px;
   }
   .attachment-actions {
@@ -274,9 +262,6 @@ body.dark .dropdown-trigger {
 }
 
 /* 附件栏收放样式：底部三角常驻，卡片区域单独滚动。 */
-#attachmentGallery {
-  overflow: hidden;
-}
 .attachment-items {
   display: flex;
   flex: 1 1 auto;
@@ -304,8 +289,8 @@ body.dark .dropdown-trigger {
   color: var(--accent);
 }
 #attachmentGallery.collapsed {
-  align-self: end;
-  width: 42px;
+  inset-block-start: auto;
+  width: var(--attachment-collapsed-width);
   height: 36px;
   padding: 4px;
 }
@@ -367,16 +352,31 @@ html:not(.mobile) #otherPanel #clearUserData {
   flex: 0 0 auto;
   width: 0;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
-  background: var(--paper);
-  transition: width .3s ease-in-out;
+  --outline-motion: .3s;
+  /* Release the layout slot once the sliding surface is out of view. */
+  transition: width 0s var(--outline-motion);
 }
 .outline[data-open="true"] {
   width: var(--outline-width, 0px);
+  transition: none;
 }
-.outline[data-resizing] { transition: none; }
+.outline-surface {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--outline-width, 0px);
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  transform: translateX(-100%);
+  transition: transform var(--outline-motion) ease-in-out;
+}
+.outline[data-open="true"] .outline-surface {
+  transform: translateX(0);
+}
+.outline[data-inactive],
+.outline[data-inactive] .outline-surface,
+.outline[data-resizing] .outline-surface { transition: none; }
 .outline nav {
   flex: 1;
   min-height: 0;

@@ -19,12 +19,27 @@ export function mountAttachments({
   gallery.setAttribute("aria-label", "附件画廊");
   const panel = document.getElementById("editorPanel");
   (panel || (isMobile ? document.querySelector("main") : document.body)).append(gallery);
-  const paper = panel?.querySelector<HTMLElement>("#paper");
-  if (isMobile && paper && window.ResizeObserver) {
-    new window.ResizeObserver(() => {
-      const height = paper.getBoundingClientRect().height;
-      if (height) gallery.style.setProperty("--editor-card-height", height + "px");
-    }).observe(paper);
+  const main = panel?.closest("main");
+  const workspace = main?.closest<HTMLElement>(".workspace");
+  if (workspace && main && window.ResizeObserver) {
+    const measure = () => {
+      const bounds = workspace.getBoundingClientRect();
+      const mainLeft = main.getBoundingClientRect().left;
+      const height = gallery.offsetHeight;
+      main.style.setProperty("--gallery-top", bounds.top + "px");
+      main.style.setProperty("--gallery-bottom", bounds.bottom + "px");
+      if (isMobile) {
+        main.style.setProperty("--gallery-left", mainLeft + "px");
+        main.style.setProperty("--gallery-limit", Math.floor(bounds.height / 3) + "px");
+        main.style.setProperty("--gallery-height", height + "px");
+      }
+    };
+    const observer = new window.ResizeObserver(measure);
+    observer.observe(workspace);
+    observer.observe(main);
+    if (isMobile) observer.observe(gallery);
+    window.addEventListener("resize", measure);
+    measure();
   }
   let busy = false,
     collapsed = false;

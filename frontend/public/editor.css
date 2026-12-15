@@ -18,12 +18,37 @@ body.dark {
   --file-glow-b: #102b36;
   --file-glow-c: #0d1623;
 }
-.display-area {
+.workspace {
+  --surface-top: 8px;
+  --surface-bottom: 14px;
+  --surface-gutter: 16px;
+  --attachment-rail-width: 154px;
+  --attachment-collapsed-width: 42px;
+}
+html:not(.mobile) .workspace > main {
+  scrollbar-gutter: stable;
+}
+.workspace > main {
+  --paper-width: min(var(--display-width), calc(100% - var(--attachment-rail-width) - 3 * var(--surface-gutter)));
+  --surface-left: max(var(--surface-gutter), calc((100% - var(--attachment-rail-width) - var(--surface-gutter) - var(--paper-width)) / 2));
+  padding-block: var(--surface-top) var(--surface-bottom);
+}
+.display-area:is(#paper, #previewPaper, #comparePanel, #libraryDisplay, #shortcutsPanel, .settings-card) {
   position: relative;
   box-sizing: border-box;
-  width: min(var(--display-width), calc(100% - 48px));
-  max-width: none !important;
-  margin: 24px auto !important;
+  width: calc(var(--paper-width) + var(--attachment-rail-width));
+  max-width: none;
+  margin: 0 var(--surface-gutter) 0 var(--surface-left);
+}
+:is(#editorPanel, #previewPanel) {
+  min-height: 100%;
+  display: flex;
+}
+#paper.display-area {
+  width: var(--paper-width);
+}
+body.attachments-collapsed #paper.display-area {
+  width: calc(var(--paper-width) + var(--attachment-rail-width) - var(--attachment-collapsed-width));
 }
 .display-resizer {
   position: absolute;
@@ -56,7 +81,7 @@ body.dark {
   padding: 26px 26px 50px;
 }
 #comparePanel.display-area {
-  height: calc(100% - 48px);
+  height: 100%;
   min-height: 240px;
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -210,36 +235,6 @@ html:not(.mobile) .window-header .dropdown-trigger {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
 }
-/* Attachment gallery floats within the editing view, above its paper. */
-#editorPanel {
-  padding-top: 79px;
-}
-#attachmentGallery {
-  position: fixed;
-  top: calc(var(--app-header-height) + 12px);
-  left: calc(50% + var(--app-bar-sidebar-width) / 2);
-  transform: translateX(-50%);
-  width: min(
-    var(--display-width),
-    calc(100vw - var(--app-bar-sidebar-width) - 48px)
-  );
-  height: 66px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  box-sizing: border-box;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 5px 22px #203c5d12;
-  z-index: 6;
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-#attachmentGallery[hidden] {
-  display: none;
-}
 .attachment-add {
   flex: 0 0 38px;
   height: 40px;
@@ -319,11 +314,11 @@ body[data-page="library"]::after {
   left: 0;
   top: var(--app-header-height);
   bottom: 30px;
-  width: 172px;
+  width: var(--app-bar-sidebar-width);
   box-sizing: border-box;
   overflow-y: auto;
   margin: 0;
-  padding: 14px 10px;
+  padding: 8px 6px;
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -337,22 +332,28 @@ body[data-page="library"]::after {
   box-shadow: none;
   padding: 5px;
 }
-body[data-page="library"] .workspace > main {
-  margin-left: 172px;
+html:not(.mobile) body[data-page="library"] .workspace > main {
+  margin-left: var(--app-bar-sidebar-width);
+}
+#libraryGroups .group-row {
+  min-width: 0;
+}
+#libraryGroups .group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #libraryDisplay {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 9px;
-  padding: 148px 24px 24px;
-  min-height: calc(100% - 48px);
+  padding: 0 24px 24px;
 }
 #libraryForm {
-  position: fixed;
-  top: calc(var(--app-header-height) + 24px);
-  width: min(calc(var(--display-width) - 50px), calc(100vw - 270px));
+  position: sticky;
+  top: 0;
   box-sizing: border-box;
-  margin: 0;
+  margin: 0 0 14px;
   padding: 15px 0 14px;
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -417,18 +418,6 @@ body[data-page="library"] .workspace > main {
   .library-create-row {
     flex-wrap: wrap;
   }
-  #libraryDisplay {
-    padding-top: 190px;
-  }
-  #libraryGroups {
-    width: 120px;
-  }
-  body[data-page="library"] .workspace > main {
-    margin-left: 120px;
-  }
-  #libraryForm {
-    width: calc(100vw - 216px);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   body[data-page="library"]::before,
@@ -442,21 +431,6 @@ body[data-page="library"] .workspace > main {
 
 .workspace #compareToolbar.toolbar {
   padding: 8px 6px 14px;
-}
-
-/* Keep the fixed attachment ribbon inside the white editing surface. */
-#editorPanel {
-  padding-top: 0;
-}
-#paper.display-area {
-  padding-top: 106px;
-}
-#attachmentGallery {
-  top: calc(var(--app-header-height) + 36px);
-  width: min(
-    calc(var(--display-width) - 26px),
-    calc(100vw - var(--app-bar-sidebar-width) - 74px)
-  );
 }
 
 .window-controls :is(#minimizeWindow, #maximizeWindow, #closeWindow) {

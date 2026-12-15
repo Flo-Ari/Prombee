@@ -21,6 +21,7 @@ export function mountDisplayWidth({ request = fetch } = {}) {
     "#floatingPanel",
     "#updatesPanel",
     "#otherPanel",
+    "#rolesPanel",
     "#libraryDisplay",
   ];
   for (const selector of surfaces) {
@@ -49,8 +50,17 @@ export function mountDisplayWidth({ request = fetch } = {}) {
       grip.onpointerdown = (e) => {
         if (e.button !== 0) return;
         e.preventDefault();
-        const start = e.clientX,
-          initial = surface.getBoundingClientRect().width || width;
+        const start = e.clientX;
+        const style = window.getComputedStyle(surface);
+        const rail = parseFloat(style.getPropertyValue("--attachment-rail-width")) || 0;
+        const collapsedRail = parseFloat(style.getPropertyValue("--attachment-collapsed-width")) || 0;
+        let extra = rail;
+        if (surface.id === "paper")
+          extra = document.body.classList.contains("attachments-collapsed")
+            ? rail - collapsedRail
+            : 0;
+        const visibleWidth = surface.getBoundingClientRect().width;
+        const initial = visibleWidth ? visibleWidth - extra : width;
         grip.setPointerCapture(e.pointerId);
         document.body.classList.add("resizing-display");
         grip.onpointermove = (event) => {
