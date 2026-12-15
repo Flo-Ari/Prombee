@@ -31,7 +31,7 @@ export function mountButtonStyles(root = document) {
       }
       if (
         element.matches(
-          ".fold,.outline-entry,[data-edge],.drag-handle,.dropdown-trigger,.dropdown-option,.skill-option,#theme,#listType",
+          ".fold,.outline-fold,.outline-entry,[data-edge],.drag-handle,.dropdown-trigger,.dropdown-option,.skill-option,#theme,#listType",
         ) ||
         element.closest("[contenteditable],.markdown-preview,#diffRows")
       )

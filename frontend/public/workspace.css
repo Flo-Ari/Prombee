@@ -400,6 +400,11 @@ html:not(.mobile) #otherPanel #clearUserData {
 .outline .outline-fold {
   flex: 0 0 18px;
   padding: 0;
+  box-shadow: none;
+}
+.outline .outline-fold:focus-visible {
+  outline: none;
+  color: #fff;
 }
 .outline .outline-entry {
   flex: 1;

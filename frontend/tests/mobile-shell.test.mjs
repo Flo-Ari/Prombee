@@ -65,6 +65,9 @@ test('outline folds only the parent branch and selects the full row', async () =
    { id:'sibling', kind:'heading', level:1, html:'同级标题' },
  ]);
  const rows = () => [...document.querySelectorAll('.outline-row')];
+ const stop = awaitStyles.mountButtonStyles();
+ assert.ok(!rows()[0].querySelector('.outline-fold').matches('.button-standard'));
+ stop();
  assert.equal(rows()[1].querySelector('.outline-fold'), null);
  rows()[0].querySelector('.outline-fold').click();
  assert.equal(rows()[1].hidden, true);
