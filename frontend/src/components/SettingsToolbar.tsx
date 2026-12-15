@@ -22,6 +22,7 @@ export function SettingsToolbar() {
       <button id="otherTab" role="tab" aria-controls="otherPanel">
         {"其他"}
       </button>
+      <button id="rolesTab" role="tab" aria-controls="rolesPanel">@</button>
     </div>
   );
 }

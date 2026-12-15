@@ -22,11 +22,15 @@ const $=id=>document.getElementById(id);
 test('mobile settings and updates switch independently and exclude-empty stays outside the editor toolbar',async()=>{
  assert.equal(document.body.dataset.page,'editor');
  $('settingsTab').click();assert.equal(document.body.dataset.page,'other');
- assert.equal($('otherPanel').hidden,false);assert.equal($('settingsToolbar').hidden,true);
+ assert.equal($('otherPanel').hidden,false);assert.equal($('settingsToolbar').hidden,false);
  assert.equal($('settingsTab').getAttribute('aria-selected'),'true');
  assert.equal($('deleteEmpty').closest('#otherPanel'),$('otherPanel'));
  assert.equal($('deleteEmpty').getAttribute('aria-pressed'),'true');
  $('deleteEmpty').click();assert.equal($('deleteEmpty').getAttribute('aria-pressed'),'false');
+ $('rolesTab').click();assert.equal(document.body.dataset.page,'roles');
+ assert.equal($('rolesPanel').hidden,false);
+ assert.equal($('settingsTab').getAttribute('aria-selected'),'true');
+ $('otherTab').click();assert.equal(document.body.dataset.page,'other');
  $('updatesTab').click();assert.equal(document.body.dataset.page,'updates');
  assert.equal($('settingsTab').getAttribute('aria-selected'),'false');
  assert.equal($('updatesTab').getAttribute('aria-selected'),'true');

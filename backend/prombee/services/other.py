@@ -217,7 +217,7 @@ class OtherSettings:
         self.path=Path(folder)/'other.json';self.targets=targets or DeviceTargets()
     def load(self):
         defaults={'enabled':True,'target':None,'recognizeMarkdown':True,'pairDelimiters':True,
-                  'autoSort':False,'collapseEmptyHeadings':True,'targetAgent':'codex','agentSkillFolders':{},'theme':'system'}
+                  'autoSort':False,'collapseEmptyHeadings':True,'targetAgent':'codex','agentSkillFolders':{},'theme':'system','roles':[]}
         try:
             value=json.loads(self.path.read_text(encoding='utf-8'))
             if not isinstance(value,dict) or not isinstance(value.get('enabled'),bool):return defaults
@@ -229,6 +229,9 @@ class OtherSettings:
             if isinstance(agent,str) and agent in AGENTS:result['targetAgent']=agent
             folders=value.get('agentSkillFolders')
             if isinstance(folders,dict):result['agentSkillFolders']={key:folder for key,folder in folders.items() if key in AGENTS and isinstance(folder,str)}
+            roles = value.get('roles')
+            if isinstance(roles, list):
+                result['roles'] = [name for name in roles if isinstance(name, str) and name.strip()]
             return result
         except (OSError,ValueError):return defaults
     def snapshot(self):return {**self.load(),**self.targets.catalog()}
@@ -271,6 +274,39 @@ class OtherSettings:
         with exclusive_file_lock(self.path.with_suffix('.lock')):
             value=self.load();folders=dict(value['agentSkillFolders']);folders[agent]=str(Path(folder).resolve()) if folder else ''
             value['agentSkillFolders']=folders;atomic_write(self.path,json.dumps(value,ensure_ascii=False));return value
+    def edit_role(self, operation, name, replacement=None):
+        def normalized(value):
+            if not isinstance(value, str):
+                raise ValueError('请输入角色名称')
+            value = value.strip()
+            if not value or len(value) > 80 or any(ch in value for ch in '@\r\n\t'):
+                raise ValueError('角色名称须为 1–80 个字符，且不能包含 @ 或换行')
+            return value
+
+        name = normalized(name)
+        if operation not in ('add', 'rename', 'delete'):
+            raise ValueError('角色操作无效')
+        new_name = normalized(replacement) if operation == 'rename' else name
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with exclusive_file_lock(self.path.with_suffix('.lock')):
+            result = self.load()
+            roles = result['roles']
+            if operation != 'add' and name not in roles:
+                raise ValueError('角色已不存在')
+            if operation != 'delete' and any(
+                existing.casefold() == new_name.casefold()
+                for existing in roles if operation != 'rename' or existing != name
+            ):
+                raise ValueError('角色名称已存在')
+            if operation == 'add':
+                roles.append(new_name)
+            elif operation == 'rename':
+                roles[roles.index(name)] = new_name
+            else:
+                roles.remove(name)
+            atomic_write(self.path, json.dumps(result, ensure_ascii=False))
+            return result
+
     def _patch(self,key,value):
         self.path.parent.mkdir(parents=True,exist_ok=True)
         with exclusive_file_lock(self.path.with_suffix('.lock')):

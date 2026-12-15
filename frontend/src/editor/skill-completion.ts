@@ -11,6 +11,7 @@ export function mountSkillCompletion({
   paper,
   agent,
   setId,
+  roles = (): string[] => [],
   settled = async () => {},
   request = fetch,
 }) {
@@ -47,12 +48,13 @@ export function mountSkillCompletion({
     prefix.selectNodeContents(field);
     prefix.setEnd(range.startContainer, range.startOffset);
     const text = prefix.toString(),
-      match = /\$([\p{L}\p{N}_.:-]*)$/u.exec(text);
+      match = /([$@])([\p{L}\p{M}\p{N}_.:-]*)$/u.exec(text);
     if (!match) return null;
     return {
       field,
       range: range.cloneRange(),
-      query: match[1].toLocaleLowerCase(),
+      trigger: match[1],
+      query: match[2].toLocaleLowerCase(),
       start: text.length - match[0].length,
       end: text.length,
     };
@@ -79,7 +81,7 @@ export function mountSkillCompletion({
     if (!items.length) {
       const empty = document.createElement("div");
       empty.className = "skills-empty";
-      empty.textContent = "未找到技能";
+      empty.textContent = context.trigger === "@" ? "未找到角色" : "未找到技能";
       popup.append(empty);
     }
     items.forEach((skill, i) => {
@@ -93,15 +95,16 @@ export function mountSkillCompletion({
         description = document.createElement("span");
       name.textContent = skill.reference || "$" + skill.name;
       description.textContent = skill.description;
-      option.append(name, description);
+      option.append(name);
+      if (skill.description) option.append(description);
       option.onmousedown = (e) => e.preventDefault();
       option.onclick = () => choose(i);
       popup.append(option);
     });
     context.field.setAttribute("aria-controls", popup.id);
     context.field.setAttribute("aria-expanded", "true");
-    if (items.length)
-      context.field.setAttribute(
+    if (!items.length) context.field.removeAttribute("aria-activedescendant");
+    else context.field.setAttribute(
         "aria-activedescendant",
         "skill-option-" + selected,
       );
@@ -124,10 +127,9 @@ export function mountSkillCompletion({
     const range = document.createRange();
     range.setStart(...textPoint(field, start));
     range.setEnd(...textPoint(field, end));
+    const separator = context.trigger === "@" && /^\s/.test(field.textContent.slice(end)) ? "" : " ";
     range.deleteContents();
-    const text = document.createTextNode(
-      (skill.reference || "$" + skill.name) + " ",
-    );
+    const text = document.createTextNode((skill.reference || "$" + skill.name) + separator);
     range.insertNode(text);
     range.setStartAfter(text);
     range.collapse(true);
@@ -148,6 +150,16 @@ export function mountSkillCompletion({
     const token = ++sequence;
     try {
       await settled();
+      if (token !== sequence) return;
+      if (next.trigger === "@") {
+        items = roles()
+          .filter(name => name.toLocaleLowerCase().includes(next.query))
+          .slice(0, 100)
+          .map(name => ({ name, reference: "@" + name, description: "" }));
+        selected = 0;
+        paint();
+        return;
+      }
       const nextKey = agent() + ":" + (setId() || "");
       if (key !== nextKey || !catalog) {
         const response = await request(

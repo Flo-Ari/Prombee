@@ -142,6 +142,8 @@ class ApplicationServices:
         if action == 'theme': return self.other.theme(payload.get('theme'))
         if action == 'agent': return self.other.agent(payload.get('targetAgent'))
         if action == 'skillFolder': return self.other.skill_folder(payload.get('targetAgent'), payload.get('folder'))
+        if action == 'role':
+            return self.other.edit_role(payload.get('operation'), payload.get('name'), payload.get('replacement'))
         if action == 'save': return self.other.save(payload)
         raise ValueError('其他设置操作无效')
 

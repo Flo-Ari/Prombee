@@ -49,3 +49,32 @@ test("$ completion filters actual catalog entries, replaces only the query, and 
   assert.equal(field.textContent, "请使用 $mapping ");
   assert.equal(document.querySelector(".skill-completion").hidden, true);
 });
+
+test("@ completion filters saved role names and leaves the rest of an entry intact", async () => {
+  const dom = new JSDOM('<main><article><div class="content" contenteditable="true">请 @编 完成检查</div></article></main>');
+  globalThis.window = dom.window;
+  globalThis.document = dom.window.document;
+  const paper = document.querySelector("article");
+  const field = paper.querySelector(".content");
+  field.focus();
+  const range = document.createRange();
+  range.setStart(field.firstChild, "请 @编".length);
+  range.collapse(true);
+  window.getSelection().removeAllRanges();
+  window.getSelection().addRange(range);
+  const ui = mountSkillCompletion({
+    paper,
+    agent: () => "codex",
+    setId: () => "set",
+    roles: () => ["编审", "测试者"],
+    request: async () => assert.fail("Roles must not query the skills catalog"),
+  });
+  await ui.update();
+  const options = document.querySelectorAll(".skill-option");
+  assert.equal(options.length, 1);
+  assert.equal(options[0].textContent, "@编审");
+  options[0].click();
+  assert.equal(field.textContent, "请 @编审 完成检查");
+  assert.equal(document.querySelector(".skill-completion").hidden, true);
+  dom.window.close();
+});

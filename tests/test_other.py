@@ -88,3 +88,22 @@ class OtherTests(unittest.TestCase):
         self.assertFalse(restored['collapseEmptyHeadings'])
         self.assertFalse(restored['autoSort']);self.assertEqual(restored['targetAgent'],'hermes')
         with self.assertRaises(ValueError):self.store.agent('arbitrary')
+
+
+class AtRoleTests(unittest.TestCase):
+    def test_roles_are_shared_preferences_and_mutations_preserve_other_settings(self):
+        from prombee.services.other import OtherSettings
+
+        with tempfile.TemporaryDirectory() as folder:
+            settings = OtherSettings(folder)
+            self.assertEqual(settings.load()['roles'], [])
+            settings.theme('dark')
+            settings.edit_role('add', ' 编审 ')
+            settings.edit_role('add', 'Designer')
+            with self.assertRaisesRegex(ValueError, '已存在'):
+                settings.edit_role('add', 'designer')
+            settings.edit_role('rename', 'Designer', '设计师')
+            self.assertEqual(OtherSettings(folder).load()['roles'], ['编审', '设计师'])
+            settings.edit_role('delete', '编审')
+            self.assertEqual(settings.load()['roles'], ['设计师'])
+            self.assertEqual(settings.load()['theme'], 'dark')

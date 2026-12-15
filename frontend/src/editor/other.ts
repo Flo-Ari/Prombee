@@ -16,6 +16,7 @@ export function mountOtherSettings({
       collapseEmptyHeadings: true,
       targetAgent: "codex",
       agentSkillFolders: {},
+      roles: [] as string[],
     },
     entries = [],
     tail = Promise.resolve(),
@@ -46,6 +47,7 @@ export function mountOtherSettings({
       collapseEmptyHeadings: value.collapseEmptyHeadings !== false,
       targetAgent: value.targetAgent || "codex",
       agentSkillFolders: value.agentSkillFolders || {},
+      roles: Array.isArray(value.roles) ? value.roles : [],
     };
   }
   function paint(value) {
@@ -256,6 +258,14 @@ export function mountOtherSettings({
     show,
     ready,
     settled: () => tail,
+    roles: () => preferences.roles,
+    async editRole(operation: "add" | "rename" | "delete", name: string, replacement?: string) {
+      const change = tail.then(() => ready).then(async () => {
+        preferences = values(await api({ action: "role", operation, name, replacement }));
+      });
+      tail = change.catch(() => {});
+      return change;
+    },
     recognizeMarkdown: () => preferences.recognizeMarkdown,
     pairDelimiters: () => preferences.pairDelimiters,
     autoSort: () => preferences.autoSort,

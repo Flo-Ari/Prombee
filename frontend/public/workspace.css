@@ -410,13 +410,15 @@ html:not(.mobile) #otherPanel #clearUserData {
 }
 .outline .outline-entry {
   flex: 1;
+  font-family: "Microsoft YaHei", "微软雅黑", "Noto Sans CJK SC", sans-serif;
+  font-weight: 700;
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
   font-size: var(--heading-size);
   padding: 5px 6px;
 }
-.outline .outline-row[data-selected="true"] .outline-entry {
+.outline .outline-row:is(:hover, [data-selected="true"]) :is(.outline-entry, .outline-fold) {
   color: #fff;
   text-shadow: 0 1px 2px rgb(0 0 0 / 75%);
 }
@@ -440,4 +442,23 @@ html:not(.mobile) #otherPanel #clearUserData {
 #outlineResize:is(:hover, :focus-visible) { background: var(--blue); }
 @media (prefers-reduced-motion: reduce) {
   .outline { transition: none; }
+}
+
+.role-form, #rolesList li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.role-form input, #rolesList li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#rolesList {
+  padding: 0;
+  list-style: none;
+}
+#rolesList li {
+  padding-block: 6px;
+  border-bottom: 1px solid var(--line);
 }

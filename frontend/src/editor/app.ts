@@ -1,3 +1,4 @@
+import { mountRoles } from "./roles";
 import { mountOutline } from "./outline";
 import { isMobile } from "./platform";
 import { installCommonPresets, mergeLegacyCommonDraft } from "./common-presets";
@@ -87,10 +88,10 @@ let multi = false,
   selected = new Set<string>();
 let page = "editor",
   previewSource = null;
-const settingsPages = ["shortcuts", "floating", "updates", "other"];
+const settingsPages = ["shortcuts", "floating", "updates", "other", "roles"];
 let lastSettingsPage = isMobile ? "other" : "shortcuts";
 let previousPage = "editor";
-const pageGroup = (p) => (!isMobile && settingsPages.includes(p) ? "settings" : p);
+const pageGroup = (p) => (settingsPages.includes(p) && (!isMobile || p === "other" || p === "roles") ? "settings" : p);
 function activateTab(target) {
   switchPage(pageGroup(page) === pageGroup(target) ? previousPage : target);
 }
@@ -1278,16 +1279,18 @@ function updatePages() {
   $("floatingPanel").hidden = page !== "floating";
   $("updatesPanel").hidden = page !== "updates";
   $("otherPanel").hidden = page !== "other";
-  $("settingsToolbar").hidden = isMobile || !settingsPages.includes(page);
+  $("rolesPanel").hidden = page !== "roles";
+  $("settingsToolbar").hidden = pageGroup(page) !== "settings";
   $("settingsTab").setAttribute(
     "aria-selected",
-    String(isMobile ? page === "other" : settingsPages.includes(page)),
+    String(pageGroup(page) === "settings"),
   );
   for (const [id, target] of [
     ["shortcutsTab", "shortcuts"],
     ["floatingButton", "floating"],
     ["updatesTab", "updates"],
     ["otherTab", "other"],
+    ["rolesTab", "roles"],
   ]) {
     $(id).setAttribute("aria-selected", String(page === target));
   }
@@ -1632,9 +1635,16 @@ const otherUI = mountOtherSettings({
 const skillCompletion = mountSkillCompletion({
   paper: $("paper"),
   agent: () => otherUI.targetAgent(),
+  roles: otherUI.roles,
   setId: () => setId,
   settled: () => otherUI.settled(),
 });
+const rolesUI = mountRoles(otherUI);
+$("rolesTab").onclick = () => {
+  lastSettingsPage = "roles";
+  switchPage("roles");
+  rolesUI.show();
+};
 $("otherTab").onclick = () => {
   lastSettingsPage = "other";
   switchPage("other");
@@ -1647,8 +1657,9 @@ $("updatesTab").onclick = () => {
 };
 $("settingsTab").onclick = () => {
   if (isMobile) {
-    activateTab("other");
-    otherUI.show();
+    activateTab(lastSettingsPage === "roles" ? "roles" : "other");
+    if (page === "roles") rolesUI.show();
+    if (page === "other") otherUI.show();
     updaterUI.show();
     return;
   }
@@ -1656,6 +1667,7 @@ $("settingsTab").onclick = () => {
   if (lastSettingsPage === "updates") updaterUI.show();
   if (lastSettingsPage === "floating") void floatingSettings().catch(error => { $("floatingStatus").textContent = error.message; });
   if (lastSettingsPage === "other") otherUI.show();
+  if (lastSettingsPage === "roles") rolesUI.show();
 };
 const shortcutsUI = isMobile ? { ready: Promise.resolve() } : mountShortcuts($("shortcutsPanel"), {
   onChange: (bindings) => {

@@ -52,6 +52,14 @@ interface Elements {
   updatesTab: HTMLButtonElement;
   otherTab: HTMLButtonElement;
   otherPanel: HTMLElement;
+  rolesTab: HTMLButtonElement;
+  rolesPanel: HTMLElement;
+  roleForm: HTMLFormElement;
+  roleName: HTMLInputElement;
+  submitRole: HTMLButtonElement;
+  cancelRole: HTMLButtonElement;
+  rolesList: HTMLElement;
+  roleStatus: HTMLElement;
   targetAgent: HTMLSelectElement;
   chooseSkillFolder: HTMLButtonElement;
   skillFolderPath: HTMLElement;
