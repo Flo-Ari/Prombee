@@ -92,7 +92,9 @@ body.with-attachments .workspace > main {
 }
 #paper.display-area {
   padding-top: 26px;
-  margin-top: 0 !important;
+}
+:is(#paper.display-area, #previewPaper, main > .settings-card) {
+  margin-block-start: 0 !important;
 }
 #attachmentGallery {
   top: calc(var(--app-header-height) + 10px);
