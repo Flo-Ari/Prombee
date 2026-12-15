@@ -34,11 +34,19 @@ export function mountAttachments({
         main.style.setProperty("--gallery-height", height + "px");
       }
     };
-    const observer = new window.ResizeObserver(measure);
+    let frame: number | undefined;
+    const scheduleMeasure = () => {
+      if (frame !== undefined) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = undefined;
+        measure();
+      });
+    };
+    const observer = new window.ResizeObserver(scheduleMeasure);
     observer.observe(workspace);
     observer.observe(main);
     if (isMobile) observer.observe(gallery);
-    window.addEventListener("resize", measure);
+    window.addEventListener("resize", scheduleMeasure);
     measure();
   }
   let busy = false,
