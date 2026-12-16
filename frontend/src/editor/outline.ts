@@ -15,19 +15,59 @@ export function mountOutline(jump: (id: string) => void) {
   let open = false;
   let previous = "";
   let preferredWidth: number | undefined;
+  let measuredWidth = 0;
   const workspace = panel.parentElement!;
+  const paper = workspace.querySelector<HTMLElement>("#paper");
+  const scroller = paper?.closest("main");
+  let heldRows: HTMLElement[] = [];
+  let rowWidthTimer: ReturnType<typeof setTimeout> | undefined;
+  function releaseRowWidth() {
+    if (!paper?.hasAttribute("data-outline-moving")) return;
+    clearTimeout(rowWidthTimer);
+    paper.removeAttribute("data-outline-moving");
+    paper.style.removeProperty("--outline-row-width");
+    for (const row of heldRows) row.removeAttribute("data-outline-row-held");
+    heldRows = [];
+  }
+  function holdRowWidth() {
+    if (!paper || !scroller) return;
+    if (!paper.hasAttribute("data-outline-moving")) {
+      const rows = [...paper.querySelectorAll<HTMLElement>(":scope > .row:not([hidden])")];
+      const width = rows[0]?.getBoundingClientRect().width;
+      if (!width) return;
+      // Reflow visible entries with the moving edge. Lay out distant text once, after settling.
+      const viewport = scroller.getBoundingClientRect();
+      const buffer = viewport.height / 2;
+      heldRows = rows.filter(row => {
+        const bounds = row.getBoundingClientRect();
+        return bounds.bottom < viewport.top - buffer || bounds.top > viewport.bottom + buffer;
+      });
+      if (!heldRows.length) return;
+      paper.style.setProperty("--outline-row-width", width + "px");
+      paper.setAttribute("data-outline-moving", "");
+      for (const row of heldRows) row.setAttribute("data-outline-row-held", "");
+    }
+    clearTimeout(rowWidthTimer);
+    rowWidthTimer = setTimeout(releaseRowWidth, 360);
+  }
+  panel.addEventListener("transitionend", event => {
+    if (event.target === panel && event.propertyName === "width") releaseRowWidth();
+  });
   function measureWidth() {
     const available = workspace.clientWidth;
     const limit = Math.floor(available * (isMobile ? .6 : .45));
     const sidebar = parseFloat(window.getComputedStyle(panel).getPropertyValue("--app-bar-sidebar-width")) || 90;
     const normal = isMobile ? available / 3 : sidebar * 2;
-    panel.style.setProperty("--outline-width", Math.min(limit, Math.max(72, preferredWidth ?? normal)) + "px");
+    measuredWidth = Math.min(limit, Math.max(72, preferredWidth ?? normal));
+    workspace.style.setProperty("--outline-width", measuredWidth + "px");
   }
   if (window.ResizeObserver) new window.ResizeObserver(measureWidth).observe(workspace);
   let drag: { pointer: number; x: number; width: number } | null = null;
 
   function show(editing: boolean, nodes: Entry[]) {
     const visible = open && editing;
+    if (!editing) releaseRowWidth();
+    else if (visible !== (panel.dataset.open === "true")) holdRowWidth();
     if (visible && panel.dataset.open !== "true") measureWidth();
     panel.toggleAttribute("data-inactive", !editing);
     panel.dataset.open = String(visible);
@@ -103,8 +143,10 @@ export function mountOutline(jump: (id: string) => void) {
   resize.onpointerdown = event => {
     if (event.button !== 0) return;
     event.preventDefault();
+    releaseRowWidth();
     drag = { pointer: event.pointerId, x: event.clientX, width: panel.getBoundingClientRect().width };
     panel.dataset.resizing = "";
+    setWidth(drag.width);
     resize.setPointerCapture(event.pointerId);
   };
   resize.onpointermove = event => {
@@ -117,7 +159,7 @@ export function mountOutline(jump: (id: string) => void) {
   resize.onkeydown = event => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    setWidth(panel.getBoundingClientRect().width + (event.key === "ArrowRight" ? 12 : -12));
+    setWidth(measuredWidth + (event.key === "ArrowRight" ? 12 : -12));
   };
 
   return { show, toggle() { open = !open; } };

@@ -434,7 +434,7 @@ dialog form > div {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  *:not(:where(.outline, .outline-surface)) {
+  *:not(:where(.outline, .mobile #attachmentGallery)) {
     transition: none !important;
   }
 }

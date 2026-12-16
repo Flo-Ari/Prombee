@@ -227,7 +227,7 @@ def main():
             self.tries+=1
             if self.tries>40:
                 print('Desktop smoke test timed out',flush=True);result[0]=1;self.quit();return False
-            self.web.evaluate_javascript("JSON.stringify({ready:!!window.prombeeReady,title:document.title,rows:document.querySelectorAll('.row').length,outlineTransition:document.querySelector('.outline-surface')&&getComputedStyle(document.querySelector('.outline-surface')).transitionDuration,clipped:[...document.querySelectorAll('.content')].filter(e=>{const r=document.createRange();r.selectNodeContents(e);const b=e.getBoundingClientRect();return [...r.getClientRects()].some(x=>x.top<b.top-1||x.bottom>b.bottom+1)}).length})",-1,None,None,None,self.checked,None)
+            self.web.evaluate_javascript("JSON.stringify({ready:!!window.prombeeReady,title:document.title,rows:document.querySelectorAll('.row').length,outlineTransition:document.querySelector('#outline')&&getComputedStyle(document.querySelector('#outline')).transitionDuration,clipped:[...document.querySelectorAll('.content')].filter(e=>{const r=document.createRange();r.selectNodeContents(e);const b=e.getBoundingClientRect();return [...r.getClientRects()].some(x=>x.top<b.top-1||x.bottom>b.bottom+1)}).length})",-1,None,None,None,self.checked,None)
             return False
 
         def checked(self,view,async_result,user_data):

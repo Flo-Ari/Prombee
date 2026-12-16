@@ -23,7 +23,7 @@ export function WindowHeader() {
           <circle cx="12" cy="12" r="3.5"></circle>
         </svg>
       )}
-      <span className="update-dot" aria-hidden="true"></span>
+      {!isMobile && <span className="update-dot" aria-hidden="true" />}
     </button>
   );
   const templateTab = <button id="template" role="tab" aria-controls="editorPanel">模板</button>;

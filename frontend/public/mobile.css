@@ -51,9 +51,9 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
   order: 8;
 }
 .mobile .window-page-tabs button { padding-inline:3px; font-size:13px; }
-.mobile .window-page-tabs :is(#settingsTab, #updatesTab).has-update > .update-dot {
-  top: -2px;
-  right: -2px;
+.mobile .window-page-tabs #updatesTab > .update-dot {
+  top: 2px;
+  right: 2px;
 }
 
 .mobile .window-chrome #theme { display:none !important; }
@@ -132,13 +132,21 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 /* The gallery stays above the footer and leaves the editor its own scroll area. */
 .mobile #attachmentGallery {
   inset-block-start: auto;
-  inset-inline: calc(var(--gallery-left) + var(--surface-gutter)) var(--surface-gutter);
+  inset-inline: var(--surface-gutter);
   width: auto;
   max-height: max(36px, var(--gallery-limit, 33dvh));
   padding: 8px;
   gap: 4px;
+  transition: inset-inline-start var(--outline-motion);
+}
+.mobile .outline[data-open="true"] ~ main #attachmentGallery:not(.collapsed) {
+  inset-inline-start: calc(var(--outline-width, 0px) + var(--surface-gutter));
+}
+.mobile .outline:is([data-resizing], [data-inactive]) ~ main #attachmentGallery {
+  transition: none;
 }
 .mobile #attachmentGallery.collapsed {
+  transition: none;
   inset-inline-start: auto;
   width: var(--attachment-collapsed-width);
   padding: 4px;

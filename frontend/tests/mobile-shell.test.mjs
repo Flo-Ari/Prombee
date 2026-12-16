@@ -56,6 +56,16 @@ test('outline folds only the parent branch and selects the full row', async () =
  const { mountOutline } = await import('../src/editor/outline.ts');
  const root = createRoot(document.getElementById('root'));
  flushSync(() => root.render(React.createElement(AppShell)));
+ const panel = document.getElementById('outline');
+ const paper = document.getElementById('paper');
+ const visibleRow = document.createElement('section');
+ visibleRow.className = 'row';
+ visibleRow.getBoundingClientRect = () => ({width: 300, top: 0, bottom: 40});
+ const row = document.createElement('section');
+ row.className = 'row';
+ row.getBoundingClientRect = () => ({width: 300, top: 800, bottom: 840});
+ paper.closest('main').getBoundingClientRect = () => ({top: 0, bottom: 400, height: 400});
+ paper.append(visibleRow, row);
  let jumped;
  const outline = mountOutline(id => { jumped = id; });
  outline.toggle();
@@ -64,6 +74,14 @@ test('outline folds only the parent branch and selects the full row', async () =
    { id:'child', kind:'heading', level:2, html:'子标题' },
    { id:'sibling', kind:'heading', level:1, html:'同级标题' },
  ]);
+ assert.equal(paper.style.getPropertyValue('--outline-row-width'), '300px');
+ assert.ok(!visibleRow.hasAttribute('data-outline-row-held'));
+ assert.ok(row.hasAttribute('data-outline-row-held'));
+ const settled = new window.Event('transitionend');
+ Object.defineProperty(settled, 'propertyName', {value: 'width'});
+ panel.dispatchEvent(settled);
+ assert.ok(!paper.hasAttribute('data-outline-moving'));
+ assert.ok(!row.hasAttribute('data-outline-row-held'));
  const rows = () => [...document.querySelectorAll('.outline-row')];
  const stop = awaitStyles.mountButtonStyles();
  assert.ok(!rows()[0].querySelector('.outline-fold').matches('.button-standard'));
@@ -77,5 +95,10 @@ test('outline folds only the parent branch and selects the full row', async () =
  rows()[1].querySelector('.outline-entry').click();
  assert.equal(rows()[1].dataset.selected, 'true');
  assert.equal(jumped, 'child');
+ outline.toggle();
+ outline.show(true, []);
+ assert.ok(paper.hasAttribute('data-outline-moving'));
+ outline.show(false, []);
+ assert.ok(!paper.hasAttribute('data-outline-moving'));
  flushSync(() => root.unmount());
 });

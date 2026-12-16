@@ -346,6 +346,9 @@ html:not(.mobile) #otherPanel #clearUserData {
   margin: 16px auto 0;
 }
 
+.workspace {
+  --outline-motion: 300ms cubic-bezier(.22, .61, .36, 1);
+}
 .outline {
   box-sizing: border-box;
   position: relative;
@@ -353,30 +356,29 @@ html:not(.mobile) #otherPanel #clearUserData {
   width: 0;
   min-width: 0;
   overflow: hidden;
-  --outline-motion: .3s;
-  /* Release the layout slot once the sliding surface is out of view. */
-  transition: width 0s var(--outline-motion);
+  transition: width var(--outline-motion);
 }
 .outline[data-open="true"] {
   width: var(--outline-width, 0px);
-  transition: none;
 }
 .outline-surface {
   position: absolute;
-  inset: 0 auto 0 0;
+  /* The rail's trailing edge tracks the layout. Its text always gets full width. */
+  inset: 0 0 0 auto;
   width: var(--outline-width, 0px);
+  contain: layout paint;
   display: flex;
   flex-direction: column;
   background: var(--paper);
-  transform: translateX(-100%);
-  transition: transform var(--outline-motion) ease-in-out;
-}
-.outline[data-open="true"] .outline-surface {
-  transform: translateX(0);
 }
 .outline[data-inactive],
-.outline[data-inactive] .outline-surface,
-.outline[data-resizing] .outline-surface { transition: none; }
+.outline[data-resizing] { transition: none; }
+#paper[data-outline-moving] {
+  overflow: clip;
+}
+#paper[data-outline-moving] > [data-outline-row-held] {
+  inline-size: var(--outline-row-width);
+}
 .outline nav {
   flex: 1;
   min-height: 0;
@@ -422,7 +424,6 @@ html:not(.mobile) #otherPanel #clearUserData {
 }
 .outline .outline-row:is(:hover, :focus-within, [data-selected="true"]) :is(.outline-entry, .outline-fold) {
   color: #fff;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 75%);
 }
 #outlineEdges {
   flex: none;

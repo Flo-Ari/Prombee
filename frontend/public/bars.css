@@ -199,7 +199,7 @@ header.window-chrome.app-bar {
 }
 
 /* Shared notification dot for available updates and unsaved prompt sets. */
-:is(#settingsTab, #updatesTab, #installUpdate, [data-select-id="recentSets"] .dropdown-trigger, #recentSets-popup .dropdown-option) {
+:is(#settingsTab, #updatesTab, [data-select-id="recentSets"] .dropdown-trigger, #recentSets-popup .dropdown-option) {
   position: relative;
 }
 .update-dot {

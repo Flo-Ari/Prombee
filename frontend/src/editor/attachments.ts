@@ -24,12 +24,10 @@ export function mountAttachments({
   if (workspace && main && window.ResizeObserver) {
     const measure = () => {
       const bounds = workspace.getBoundingClientRect();
-      const mainLeft = main.getBoundingClientRect().left;
-      const height = gallery.offsetHeight;
+      const height = isMobile ? gallery.offsetHeight : 0;
       main.style.setProperty("--gallery-top", bounds.top + "px");
       main.style.setProperty("--gallery-bottom", bounds.bottom + "px");
       if (isMobile) {
-        main.style.setProperty("--gallery-left", mainLeft + "px");
         main.style.setProperty("--gallery-limit", Math.floor(bounds.height / 3) + "px");
         main.style.setProperty("--gallery-height", height + "px");
       }
@@ -44,7 +42,6 @@ export function mountAttachments({
     };
     const observer = new window.ResizeObserver(scheduleMeasure);
     observer.observe(workspace);
-    observer.observe(main);
     if (isMobile) observer.observe(gallery);
     window.addEventListener("resize", scheduleMeasure);
     measure();

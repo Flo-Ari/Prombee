@@ -9,6 +9,7 @@ globalThis.window=dom.window;globalThis.document=dom.window.document;
 const {AppShell}=await import('../src/components/AppShell.tsx');
 const {mountUpdates}=await import('../src/editor/updates.ts');
 const $=id=>document.getElementById(id);
+const headerHasUpdate=()=>$('updatesTab').matches('.has-update');
 function reset(){document.getElementById('root').innerHTML=renderToStaticMarkup(React.createElement(AppShell));}
 
 test('mobile check prepares the update and start opens the installer',async()=>{
@@ -26,10 +27,13 @@ test('mobile check prepares the update and start opens the installer',async()=>{
   assert.equal($('currentVersion').textContent,'0.9.26');
   assert.equal($('latestVersion').textContent,'最新版本 0.9.26');
   assert.doesNotMatch($('settingsTab').title,/修订/);
-  for (const id of ['settingsTab', 'updatesTab', 'installUpdate']) {
-   assert.ok($(id).matches('.has-update'));
-   assert.ok($(id).querySelector('.update-dot'));
-   assert.match($(id).title, /可更新至 0.9.26/);
+  assert.ok(headerHasUpdate());
+  assert.ok($('updatesTab').querySelector('.update-dot'));
+  assert.match($('updatesTab').title, /可更新至 0.9.26/);
+  for (const id of ['settingsTab', 'installUpdate']) {
+   assert.ok(!$(id).matches('.has-update'));
+   assert.equal($(id).querySelector('.update-dot'), null);
+   assert.doesNotMatch($(id).title, /可更新至/);
   }
   await $('installUpdate').onclick();assert.deepEqual(actions,['check','install']);assert.ok(saves>=2);assert.equal(closed,0);
   assert.equal($('installUpdate').disabled,false);
@@ -47,14 +51,14 @@ test('mobile current and offline states keep a one-click retry and never install
  try{
   await ui.show();assert.equal($('checkUpdate').hidden,false);assert.equal($('installUpdate').hidden,false);assert.equal($('installUpdate').disabled,true);
   await $('checkUpdate').onclick();assert.equal($('updateStatus').textContent,'offline');assert.equal($('installUpdate').disabled,true);
-  for (const id of ['settingsTab', 'updatesTab', 'installUpdate'])
-   assert.ok(!$(id).matches('.has-update'));
+  assert.ok(!headerHasUpdate());
+  assert.ok(!$('installUpdate').matches('.has-update'));
   offline=false;await $('checkUpdate').onclick();assert.deepEqual(actions,['check','check']);
   assert.equal($('installUpdate').hidden,false);
  }finally{ui.stop();}
 });
 
-test('returning to the mobile app refreshes badges without opening the update tab', async () => {
+test('returning to the mobile app refreshes only the update tab badge', async () => {
  reset();
  const requests = [];
  let updateAvailable = false;
@@ -75,19 +79,21 @@ test('returning to the mobile app refreshes badges without opening the update ta
  try {
   ui.start();
   await waitFor(() => $('currentVersion').textContent === '0.9.33');
-  assert.ok(!$('settingsTab').matches('.has-update'));
+  assert.ok(!headerHasUpdate());
   setVisible(false);
   assert.deepEqual(requests, ['startup']);
   updateAvailable = true;
   setVisible(true);
-  await waitFor(() => $('settingsTab').matches('.has-update'));
-  assert.ok($('updatesTab').matches('.has-update'));
+  await waitFor(headerHasUpdate);
+  assert.ok(!$('settingsTab').hasAttribute('aria-description'));
+  assert.match($('updatesTab').getAttribute('aria-description'), /可更新至 0.9.34/);
   assert.ok($('updatesPanel').hidden);
   assert.ok($('settingsTab').parentElement === $('updatesTab').parentElement);
   updateAvailable = false;
   setVisible(true);
-  await waitFor(() => !$('settingsTab').matches('.has-update'));
-  assert.ok(!$('updatesTab').matches('.has-update'));
+  await waitFor(() => !headerHasUpdate());
+  assert.ok(!$('settingsTab').hasAttribute('aria-description'));
+  assert.ok(!$('updatesTab').hasAttribute('aria-description'));
  } finally {
   ui.stop();
   delete document.hidden;
