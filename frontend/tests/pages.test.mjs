@@ -226,7 +226,7 @@ test("batch selection cycles, exclusion and subtree deletion can be undone", () 
   $("multiSelect").click();
   assert.equal($("multiSelect").textContent, "取消全选");
   $("multiSelect").click();
-  assert.equal($("multiSelect").textContent, "多选");
+  assert.equal($("multiSelect").textContent, "选择");
 });
 
 test("folding changes visibility only; contextual add has item first and keeps ancestor levels enabled", () => {

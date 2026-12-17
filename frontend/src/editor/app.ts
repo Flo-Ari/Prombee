@@ -927,7 +927,7 @@ function integrateCurrent() {
 }
 function updateBatch() {
   $("multiSelect").textContent = !multi
-    ? "多选"
+    ? "选择"
     : selected.size && selected.size === doc().nodes.length
       ? (isMobile ? "取消" : "取消全选")
       : "全选";

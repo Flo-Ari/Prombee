@@ -93,6 +93,12 @@ export function mountDropdowns(root = document) {
       button.role = "option";
       button.id = control.popup.id + "-option-" + control.popup.children.length;
       button.textContent = option.textContent;
+      if (control.select.id === "listType" && lastGroup) {
+        const scope = lastGroup.label;
+        if (option.textContent.startsWith(scope))
+          button.textContent = option.textContent.slice(scope.length);
+        button.setAttribute("aria-label", option.textContent);
+      }
       if (control.select.id === "recentSets") {
         addStatusDot(button);
         paintRecentSetHint(button, option.textContent, option.value);

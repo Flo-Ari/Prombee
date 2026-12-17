@@ -128,6 +128,14 @@ test("list scope works on a heading subtree and all entries without an active ro
   const trigger = document.querySelector('[data-select-id="listType"] .dropdown-trigger');
   assert.equal(trigger.textContent, "全部有序");
   trigger.click();
+  assert.deepEqual(
+    [...document.querySelectorAll("#listType-popup .dropdown-option")].map(button => button.textContent),
+    ["无序", "有序", "取消", "有序", "无序", "取消"],
+  );
+  assert.deepEqual(
+    [...document.querySelectorAll("#listType-popup .dropdown-group")].map(group => group.textContent),
+    ["局部", "全部"],
+  );
   assert.equal(document.querySelector('.dropdown-option[aria-selected="true"]').dataset.value, "all-ordered");
   for (const button of document.querySelectorAll('.dropdown-option'))
     if (!button.dataset.value.startsWith("all-")) assert.equal(button.getAttribute("aria-selected"), "false");

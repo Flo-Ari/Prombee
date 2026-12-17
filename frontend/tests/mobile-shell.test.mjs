@@ -17,6 +17,10 @@ test('mobile keeps pages visible and formatting disclosure preserves the mounted
  const content=document.createElement('div');content.contentEditable='true';content.textContent='尚在编写中的内容';paper.append(content);
  assert.equal(document.getElementById('mobileNavigation'),null);
  const formatting=document.getElementById('mobileFormatting');
+ const formatControls=document.getElementById(formatting.getAttribute('aria-controls'));
+ for (const selector of ['#font','#size','#bold','#italic','#color','#clear'])
+   assert.ok(formatControls.querySelector(selector));
+ assert.equal(formatControls.querySelector('#voiceInput'),null);
  for(const [button,parent,className] of [[formatting,document.getElementById('editorToolbar'),'formatting-open']]){
    assert.equal(button.getAttribute('aria-expanded'),'false');
    button.click();assert.equal(button.getAttribute('aria-expanded'),'true');assert.ok(parent.classList.contains(className));

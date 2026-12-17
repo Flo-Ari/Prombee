@@ -25,7 +25,7 @@ export const SHORTCUT_GROUPS = [
     id: "toolbar",
     name: "编辑工具栏",
     actions: [
-      ["multi", "多选／全选", "Ctrl+Shift+M"],
+      ["multi", "选择／全选", "Ctrl+Shift+M"],
       ["deleteEmpty", "排除空项", "Ctrl+Alt+K"],
       ["undo", "撤销", "Ctrl+Z"],
       ["redo", "重做", "Ctrl+Shift+Z"],

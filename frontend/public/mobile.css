@@ -71,7 +71,16 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile #editorToolbar #mobileFormatting { order:-2; font-size:12px; }
 .mobile #editorToolbar [data-select-id="listType"] { order:-1; }
 .mobile #editorToolbar [data-select-id="headingLevel"] { display:none !important; }
-.mobile #editorToolbar:not(.formatting-open) > :is([data-select-id="font"],#size,#bold,#italic,.color-control,#clear) { display:none; }
+.mobile #mobileFormatControls {
+  display: none;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 4px 2px;
+  order: 2;
+}
+.mobile #editorToolbar.formatting-open > #mobileFormatControls { display: flex; }
 .mobile #editorToolbar #size { width:68px !important; min-width:68px; height:28px; min-height:28px; padding-inline:6px; }
 .mobile #editorToolbar .color-control { height:28px; min-width:28px; display:flex; align-items:center; justify-content:center; }
 .mobile #editorToolbar :is(#batchControls,#hierarchyControls,#copyAll) { flex-basis:auto; }
@@ -139,18 +148,16 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
   gap: 4px;
   transition: inset-inline-start var(--outline-motion);
 }
-.mobile .outline[data-open="true"] ~ main #attachmentGallery:not(.collapsed) {
+.mobile .outline[data-open="true"] ~ main #attachmentGallery {
   inset-inline-start: calc(var(--outline-width, 0px) + var(--surface-gutter));
 }
 .mobile .outline:is([data-resizing], [data-inactive]) ~ main #attachmentGallery {
   transition: none;
 }
 .mobile #attachmentGallery.collapsed {
-  transition: none;
-  inset-inline-start: auto;
-  width: var(--attachment-collapsed-width);
   padding: 4px;
 }
+.mobile #attachmentGallery .attachment-toggle { text-align: center; }
 .mobile #attachmentGallery .attachment-items { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; min-height:0; overflow-y:auto; flex:1; align-content:start; gap:4px; }
 .mobile #attachmentGallery :is(.attachment-add,.attachment-toggle) { grid-column:1 / -1; min-height:28px; }
 .mobile .attachment-actions { flex-wrap:wrap; }
@@ -248,7 +255,7 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile #editorToolbar #outlineToggle { order:-8; }
 .mobile #editorToolbar #voiceInput { order:0; }
 .mobile .mobile-workspace > .outline { margin-block:var(--mobile-editor-gap) 4px; border-radius:10px; }
-.mobile #editorToolbar > :is([data-select-id="font"],#size,#bold,#italic,.color-control,#clear,#batchControls,#hierarchyControls,#copyAll) { order:1; }
+.mobile #editorToolbar > :is(#batchControls,#hierarchyControls,#copyAll) { order:1; }
 .mobile .mobile-tool-rail #editorToolbar { justify-content:space-between; gap:4px 2px; }
 .mobile body:is([data-page="template"], [data-page="common"]) .mobile-tool-rail #editorToolbar {
   justify-content: space-evenly;

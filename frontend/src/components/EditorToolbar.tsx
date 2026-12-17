@@ -1,45 +1,8 @@
 import { isMobile } from "../editor/platform";
 // Existing markup and identifiers are preserved for desktop integration.
 export function EditorToolbar() {
-  return (
-    <div
-      id="editorToolbar"
-      className="toolbar app-bar"
-      role="toolbar"
-      aria-label="文字格式"
-    >
-      <button id="outlineToggle" aria-controls="outline" aria-pressed="false">目录</button>
-      {isMobile && <button id="mobileFormatting" aria-expanded="false" onClick={event => {
-        const expanded = event.currentTarget.closest(".toolbar")!.classList.toggle("formatting-open");
-        event.currentTarget.setAttribute("aria-expanded", String(expanded));
-      }}>格式</button>}
-      <button
-        id="voiceInput"
-        aria-pressed="false"
-        aria-label="语音输入"
-        title="语音输入"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          aria-hidden="true"
-        >
-          <rect x="9" y="2" width="6" height="12" rx="3"></rect>
-          <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"></path>
-        </svg>
-      </button>
-      <button id="multiSelect">{"多选"}</button>
-      <button id="undo" title="撤销 Ctrl+Z" aria-label="撤销">
-        {"↶"}
-      </button>
-      <button id="redo" title="重做 Ctrl+Shift+Z" aria-label="重做">
-        {"↷"}
-      </button>
-      <span className="separator"></span>
+  const formatControls = (
+    <>
       <select id="font" aria-label="字体">
         <option value="Noto Sans CJK SC">{"思源黑体"}</option>
         <option value="Noto Serif CJK SC">{"思源宋体"}</option>
@@ -72,6 +35,50 @@ export function EditorToolbar() {
         />
       </label>
       <button id="clear">{"清除格式"}</button>
+    </>
+  );
+  return (
+    <div
+      id="editorToolbar"
+      className="toolbar app-bar"
+      role="toolbar"
+      aria-label="文字格式"
+    >
+      <button id="outlineToggle" aria-controls="outline" aria-pressed="false">目录</button>
+      {isMobile && <button id="mobileFormatting" aria-controls="mobileFormatControls" aria-expanded="false" onClick={event => {
+        const expanded = event.currentTarget.closest(".toolbar")!.classList.toggle("formatting-open");
+        event.currentTarget.setAttribute("aria-expanded", String(expanded));
+      }}>格式</button>}
+      <button
+        id="voiceInput"
+        aria-pressed="false"
+        aria-label="语音输入"
+        title="语音输入"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          aria-hidden="true"
+        >
+          <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+          <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"></path>
+        </svg>
+      </button>
+      <button id="multiSelect">选择</button>
+      <button id="undo" title="撤销 Ctrl+Z" aria-label="撤销">
+        {"↶"}
+      </button>
+      <button id="redo" title="重做 Ctrl+Shift+Z" aria-label="重做">
+        {"↷"}
+      </button>
+      <span className="separator"></span>
+      {isMobile ? (
+        <div id="mobileFormatControls">{formatControls}</div>
+      ) : formatControls}
       <span className="separator"></span>
       <select id="headingLevel" aria-label="条目等级">
         <option value="0">{"正文"}</option>
