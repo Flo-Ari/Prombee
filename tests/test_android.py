@@ -1,5 +1,6 @@
 """Exercise the mobile transport against isolated data, including restart and auth."""
 import http.cookiejar
+import io
 import json
 from pathlib import Path
 import sys
@@ -51,6 +52,24 @@ class AndroidHostTests(unittest.TestCase):
             self.assertEqual(result.status,206);self.assertEqual(result.read(),b'3456')
         self.assertEqual(self.call('/api/update')['canInstall'],False)
         self.assertFalse(self.call('/api/dev')['enabled'])
+
+    def test_copy_and_share_resolve_only_registered_attachments(self):
+        from unittest.mock import Mock
+        self.host.native = Mock()
+        self.host.native.shareAttachments.return_value = ''
+        asset = self.host.services.attachments.add('截图.png', io.BytesIO(b'image'), 5)
+        self.assertTrue(self.host.copy('提示词原文', json.dumps([])))
+        self.host.native.copy.assert_called_once_with('提示词原文', '[]')
+        self.host.native.copy.reset_mock()
+        self.assertTrue(self.host.copy('', json.dumps([asset['id']])))
+        self.host.native.copy.assert_called_once_with('', json.dumps([asset['path']]))
+        payload = {'action': 'shareAttachments', 'files': [asset['id'], asset['id']]}
+        self.assertEqual(self.call('/api/native', payload), {'ok': True})
+        self.host.native.shareAttachments.assert_called_once_with(json.dumps([asset['path']]))
+        with self.assertRaises(HTTPError) as error:
+            self.call('/api/native', dict(payload, files=[asset['path']]))
+        self.assertEqual(error.exception.code, 400)
+        self.host.native.shareAttachments.assert_called_once()
 
 
 class NativeTargets:

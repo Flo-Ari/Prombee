@@ -39,7 +39,7 @@ def main():
         def clipboard_files(self):return clipboard_files()
 
         def clipboard(self,text,files=None):
-            paths=server.attachments.clipboard_paths(text,files or [])
+            paths=server.attachments.paths(files or [])
             clipboard_text(text,paths)
         def _close_finished(self,value=None):
             if closing.is_set():return

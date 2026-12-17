@@ -1122,7 +1122,8 @@ async function copy() {
   if (integrateCurrent()) render();
   const collection = doc(),
     bundle = attachments.bundle(toMarkdown(collection.nodes, copyOptions()));
-  if (await copyText(bundle.text, { files: bundle.files, jump: false })) {
+  const shareSeparately = isMobile && bundle.files.length > 0 && !!window.pywebview?.api?.shareAttachments;
+  if (await copyText(bundle.text, { jump: false })) {
     collection.copied = true;
     collection.copiedAt = Date.now();
     changed();
@@ -1131,10 +1132,12 @@ async function copy() {
     } catch (error) {
       toast("已复制，复制记录尚未保存：" + error.message);
     }
-    try {
-      await otherUI.afterCopy();
-    } catch (error) {
-      toast("已复制，" + error.message);
+    if (!shareSeparately) {
+      try {
+        await otherUI.afterCopy();
+      } catch (error) {
+        toast("已复制，" + error.message);
+      }
     }
     const option = [...$("documents").options].find(
       (o) => o.value === collection.id,
@@ -2233,6 +2236,7 @@ const attachments = mountAttachments({
     };
   },
   copyReference: (text) => copyText(text, { jump: false, quiet: true }),
+  copyFiles: (files: string[]) => copyText("", { files, jump: !isMobile, quiet: true }),
 });
 $("clearUserData").onclick = async () => {
   if (

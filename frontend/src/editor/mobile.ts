@@ -29,6 +29,15 @@ export function mountMobileBridge() {
   }
   (window as any).SpeechRecognition = MobileRecognition;
   window.pywebview = { api: {
+    async shareAttachments(files: string[]) {
+      const response = await fetch("/api/native", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "shareAttachments", files }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error || "分享附件失败");
+    },
     clipboard: (text, files = []) => new Promise<void>((resolve, reject) => {
       const id = crypto.randomUUID();
       const done = (event: CustomEvent) => {

@@ -13,6 +13,7 @@ export function mountAttachments({
   dropTarget = (_event?: DragEvent) => null,
   copyReference = async (text): Promise<unknown> =>
     navigator.clipboard.writeText(text),
+  copyFiles,
 }) {
   const gallery = document.createElement("nav");
   gallery.id = "attachmentGallery";
@@ -48,7 +49,26 @@ export function mountAttachments({
   }
   let busy = false,
     collapsed = false;
+  let sharing = false;
   let ingesting = Promise.resolve();
+  const mobileSharing = () => isMobile && !!window.pywebview?.api?.shareAttachments;
+  async function shareFiles(ids: string[]) {
+    if (sharing) return;
+    sharing = true;
+    try {
+      await window.pywebview!.api!.shareAttachments(ids);
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      sharing = false;
+    }
+  }
+  async function copyName(name: string) {
+    if ((await copyReference(name)) !== false) notify("已复制文件名");
+  }
+  async function copyAttachmentFiles(ids: string[]) {
+    if (await copyFiles(ids)) notify("已复制附件");
+  }
   const scopeFor = (collection) =>
     (collection.attachments || []).map((a) => a.id);
   function ingest(collection, request) {
@@ -111,7 +131,7 @@ export function mountAttachments({
     const add = document.createElement("button");
     add.className = "attachment-add";
     add.textContent = "＋";
-    add.title = "添加附件：选择本机文件，复制提示词时一并提供";
+    add.title = "添加本机附件";
     add.setAttribute("aria-label", "添加附件");
     add.disabled = busy;
     add.onclick = async () => {
@@ -137,17 +157,38 @@ export function mountAttachments({
       }
     };
     list.append(add);
-    for (const asset of getDoc().attachments || []) {
+    const assets = getDoc().attachments || [];
+    const canCopyFiles = !isMobile && copyFiles &&
+      (window.pywebview?.api?.clipboard || window.webkit?.messageHandlers?.clipboardWrite);
+    if (assets.length && (mobileSharing() || canCopyFiles)) {
+      const transfer = document.createElement("button");
+      transfer.className = "attachment-transfer";
+      transfer.textContent = isMobile ? "分享附件" : "复制附件";
+      transfer.onclick = () => {
+        const ids = assets.map(asset => asset.id);
+        if (isMobile) return shareFiles(ids);
+        return copyAttachmentFiles(ids).catch(error => notify(error.message));
+      };
+      list.append(transfer);
+    }
+    for (const asset of assets) {
       const card = document.createElement("div");
       card.className = "attachment-card";
       card.title =
         asset.name +
-        (asset.temporary ? "\n临时附件 · 退出后清理 · 右键另存为" : "");
+        (asset.temporary ? "\n临时附件 · 退出后清理" : "") +
+        (isMobile ? "\n长按复制文件名" : asset.temporary ? " · 右键另存为" : "");
+      if (isMobile) {
+        card.setAttribute("data-longpress-action", "");
+        card.addEventListener("prombee-longpress", () => {
+          void copyName(asset.name).catch(error => notify(error.message));
+        });
+      }
       card.addEventListener("contextmenu", (event) => {
         event.preventDefault();
-        showContextMenu(asset, event);
+        if (!isMobile) showContextMenu(asset, event);
       });
-      card.draggable = true;
+      card.draggable = !isMobile;
       card.dataset.attachmentId = asset.id;
       card.addEventListener("dragstart", (event) => {
         event.dataTransfer.setData(
@@ -163,6 +204,7 @@ export function mountAttachments({
         image.alt = asset.name;
         image.loading = "lazy";
         image.decoding = "async";
+        if (isMobile) image.draggable = false;
         card.append(image);
       } else {
         const icon = document.createElement("span");
@@ -191,6 +233,16 @@ export function mountAttachments({
         }
       };
       actions.append(copy);
+      if (isMobile) {
+        const more = document.createElement("button");
+        more.textContent = "⋯";
+        more.setAttribute("aria-label", "附件操作");
+        more.onclick = () => {
+          const { left, bottom } = more.getBoundingClientRect();
+          showContextMenu(asset, { clientX: left, clientY: bottom });
+        };
+        actions.append(more);
+      }
       const remove = document.createElement("button");
       remove.className = "attachment-remove";
       remove.textContent = "×";
@@ -225,24 +277,30 @@ export function mountAttachments({
     const menu = document.createElement("div");
     menu.className = "attachment-menu";
     menu.role = "menu";
-    const save = document.createElement("button");
-    save.textContent = "另存为";
-    save.role = "menuitem";
-    save.onclick = async () => {
-      menu.remove();
-      try {
-        const response = await fetch("/api/attachments", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "saveAs", id: asset.id }),
-        });
-        const result = await response.json();
-        if (!response.ok) throw Error(result.error);
-      } catch (error) {
-        notify(error.message);
-      }
-    };
-    menu.append(save);
+    function addAction(label: string, run: () => Promise<unknown>) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.role = "menuitem";
+      button.onclick = () => {
+        menu.remove();
+        void run().catch(error => notify(error.message));
+      };
+      menu.append(button);
+    }
+    if (isMobile) addAction("复制文件名", () => copyName(asset.name));
+    if (mobileSharing()) {
+      addAction("分享此附件", () => shareFiles([asset.id]));
+      if (copyFiles) addAction("复制文件", () => copyAttachmentFiles([asset.id]));
+    }
+    addAction("另存为", async () => {
+      const response = await fetch("/api/attachments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "saveAs", id: asset.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error);
+    });
     document.body.append(menu);
     menu.style.left =
       Math.max(
@@ -254,7 +312,7 @@ export function mountAttachments({
         8,
         Math.min(event.clientY, window.innerHeight - menu.offsetHeight - 8),
       ) + "px";
-    save.focus();
+    menu.querySelector("button")?.focus();
   }
   document.addEventListener("pointerdown", (event) => {
     if (!(event.target as HTMLElement).closest(".attachment-menu"))

@@ -240,25 +240,67 @@ class MainActivity : Activity() {
                 }
             }
         }
-        fun copy(text: String, paths: String) {
+        private fun stageAttachments(paths: String): List<Uri> {
             val list = JSONArray(paths)
-            val folder = File(cacheDir,"share/${UUID.randomUUID()}").apply { mkdirs() }
-            val uris = (0 until list.length()).map { i ->
-                val source = File(list.getString(i)); val dest = File(folder,source.name)
-                source.copyTo(dest)
-                FileProvider.getUriForFile(this@MainActivity,"$packageName.files",dest)
+            if (list.length() == 0) return emptyList()
+            val cache = File(cacheDir, "share/attachments").apply { mkdirs() }
+            val expired = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
+            cache.listFiles()?.forEach { if (it.lastModified() < expired) it.deleteRecursively() }
+            val folder = File(cache, UUID.randomUUID().toString())
+            return runCatching {
+                (0 until list.length()).map { index ->
+                    val source = File(list.getString(index))
+                    val target = File(File(folder, index.toString()), source.name)
+                    source.copyTo(target)
+                    FileProvider.getUriForFile(this@MainActivity, "$packageName.files", target)
+                }
+            }.onFailure { folder.deleteRecursively() }.getOrThrow()
+        }
+
+        private fun attachmentTypes(uris: List<Uri>) =
+            uris.map { contentResolver.getType(it) ?: "application/octet-stream" }.distinct()
+
+        private fun clipboardData(text: String, uris: List<Uri>, types: List<String>): ClipData {
+            if (uris.isEmpty()) return ClipData.newPlainText("Prombee", text)
+            val hasText = text.isNotEmpty()
+            val mimeTypes = if (hasText) (listOf("text/plain") + types).distinct() else types
+            val first = if (hasText) ClipData.Item(text) else ClipData.Item(uris.first())
+            return ClipData("Prombee", mimeTypes.toTypedArray(), first).apply {
+                (if (hasText) uris else uris.drop(1)).forEach { addItem(ClipData.Item(it)) }
             }
-            val latch=CountDownLatch(1)
+        }
+
+        fun shareAttachments(paths: String): String {
+            return runCatching {
+                val uris = stageAttachments(paths)
+                require(uris.isNotEmpty()) { "请选择要分享的附件" }
+                val types = attachmentTypes(uris)
+                val family = types.map { it.substringBefore('/') }.distinct().singleOrNull()
+                val single = uris.size == 1
+                val send = Intent(if (single) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
+                    type = types.singleOrNull() ?: family?.let { "$it/*" } ?: "*/*"
+                    if (single) putExtra(Intent.EXTRA_STREAM, uris.first())
+                    else putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+                    clipData = clipboardData("", uris, types)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                launch(Intent.createChooser(send, null))
+            }.getOrElse { it.message ?: "无法分享附件" }
+        }
+
+        fun copy(text: String, paths: String) {
+            val uris = stageAttachments(paths)
+            val clip = clipboardData(text, uris, attachmentTypes(uris))
+            val latch = CountDownLatch(1)
             var failure: Exception? = null
             runOnUiThread {
                 try {
-                    val clip = if (uris.isEmpty()) ClipData.newPlainText("Prombee",text) else {
-                        ClipData("Prombee",arrayOf("text/plain","text/uri-list"),ClipData.Item(text,null,uris.first())).apply {
-                            uris.drop(1).forEach { addItem(ClipData.Item(it)) }
-                        }
-                    }
                     (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
-                } catch (error: Exception) { failure = error } finally { latch.countDown() }
+                } catch (error: Exception) {
+                    failure = error
+                } finally {
+                    latch.countDown()
+                }
             }
             check(latch.await(5,TimeUnit.SECONDS)) { "剪贴板写入超时" }
             failure?.let { throw it }

@@ -51,8 +51,11 @@ class MacPackagingTests(unittest.TestCase):
         foundation=SimpleNamespace(NSURL=SimpleNamespace(fileURLWithPath_=lambda path:SimpleNamespace(absoluteString=lambda:PurePosixPath(path).as_uri())))
         with patch.dict(sys.modules,{'AppKit':native,'Foundation':foundation}):
             clipboard_text('提示词原文',['/tmp/a.png','/tmp/含空格 文档.pdf'])
-            self.assertEqual([item.values['text'] for item in board.items],['提示词原文','提示词原文'])
+            self.assertEqual(board.items[0].values['text'],'提示词原文')
+            self.assertNotIn('text',board.items[1].values)
             self.assertTrue(all(item.values['file'].startswith('file:///tmp/') for item in board.items))
+            clipboard_text('', ['/tmp/a.png'])
+            self.assertEqual(board.items[0].values, {'file':'file:///tmp/a.png'})
             clipboard_text('只有文字',[]);self.assertEqual(board.items[0].values,{'text':'只有文字'})
 
 

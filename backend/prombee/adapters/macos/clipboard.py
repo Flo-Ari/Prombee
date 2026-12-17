@@ -5,9 +5,9 @@ def clipboard_text(text, paths):
     from AppKit import NSPasteboard, NSPasteboardItem, NSPasteboardTypeString, NSPasteboardTypeFileURL
     from Foundation import NSURL
     items=[]
-    for path in paths or [None]:
+    for index, path in enumerate(paths or [None]):
         item=NSPasteboardItem.alloc().init()
-        item.setString_forType_(text,NSPasteboardTypeString)
+        if index == 0 and (text or path is None): item.setString_forType_(text,NSPasteboardTypeString)
         if path is not None:item.setString_forType_(NSURL.fileURLWithPath_(str(path)).absoluteString(),NSPasteboardTypeFileURL)
         items.append(item)
     board=NSPasteboard.generalPasteboard();board.clearContents()

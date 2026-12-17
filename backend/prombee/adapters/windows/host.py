@@ -75,7 +75,7 @@ def main():
         def clipboard_files(self):return clipboard_files()
 
         def clipboard(self, text, files=None):
-            clipboard_text(text,server.attachments.clipboard_paths(text, files or []))
+            clipboard_text(text,server.attachments.paths(files or []))
 
         def theme(self, dark):
             # Editor theme is shared; Windows owns the native title bar appearance.

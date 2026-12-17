@@ -53,7 +53,7 @@ class MobileHost:
         return str(self.native.pick(kind, initial)) or None
 
     def copy(self, text, identifiers):
-        paths = self.services.attachments.clipboard_paths(text, json.loads(identifiers))
+        paths = self.services.attachments.paths(json.loads(identifiers))
         if self.native: self.native.copy(text, json.dumps(paths))
         return True
 
@@ -61,6 +61,14 @@ class MobileHost:
         if not self.native: raise ValueError('本机接口不可用')
         if payload.get('action') == 'copy':
             self.copy(payload.get('text', ''), json.dumps(payload.get('files', [])))
+            return {'ok': True}
+        if payload.get('action') == 'shareAttachments':
+            identifiers = payload.get('files')
+            if not isinstance(identifiers, list) or not identifiers or not all(isinstance(i, str) for i in identifiers):
+                raise ValueError('请选择要分享的附件')
+            paths = self.services.attachments.paths(identifiers)
+            error = str(self.native.shareAttachments(json.dumps(paths)))
+            if error: raise ValueError(error)
             return {'ok': True}
         raise ValueError('未知本机操作')
 

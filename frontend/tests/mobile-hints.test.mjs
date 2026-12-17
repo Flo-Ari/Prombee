@@ -28,3 +28,19 @@ test('cancelled holds never block another action and changing help no longer cau
  first.dispatchEvent(new window.MouseEvent('pointerup',{bubbles:true}));next.click();assert.equal(clicks,2);
  stop();assert.equal(first.title,'新的说明');dom.window.close();
 });
+
+test('attachment holds invoke the custom action once and scrolling cancels the gesture', async () => {
+ const dom=new JSDOM('<div data-longpress-action title="复制文件名"><span>截图.png</span></div>');
+ const root=dom.window.document, card=root.querySelector('div'), label=card.firstElementChild;
+ let holds=0;
+ card.addEventListener('prombee-longpress',()=>holds++);
+ const stop=mountMobileHints(root,10);
+ const pointer=(type,x)=>label.dispatchEvent(new dom.window.MouseEvent(type,{bubbles:true,button:0,clientX:x}));
+ try {
+  pointer('pointerdown',10); pointer('pointermove',40);
+  await delay(); assert.equal(holds,0);
+  pointer('pointerdown',10); await delay(); pointer('pointerup',10);
+  assert.equal(holds,1);
+  assert.equal(root.querySelector('[role=tooltip]'),null);
+ } finally { stop(); dom.window.close(); }
+});

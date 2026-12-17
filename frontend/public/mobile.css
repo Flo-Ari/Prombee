@@ -159,10 +159,10 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 }
 .mobile #attachmentGallery .attachment-toggle { text-align: center; }
 .mobile #attachmentGallery .attachment-items { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; min-height:0; overflow-y:auto; flex:1; align-content:start; gap:4px; }
-.mobile #attachmentGallery :is(.attachment-add,.attachment-toggle) { grid-column:1 / -1; min-height:28px; }
+.mobile #attachmentGallery :is(.attachment-add,.attachment-transfer,.attachment-toggle) { grid-column:1 / -1; min-height:28px; }
 .mobile .attachment-actions { flex-wrap:wrap; }
 .mobile .attachment-reference { flex:1; min-width:50px; overflow-wrap:anywhere; }
-.mobile .attachment-card { width:100%; min-width:0; }
+.mobile .attachment-card { width:100%; min-width:0; user-select:none; -webkit-touch-callout:none; }
 .mobile .attachment-card :is(img,video) { max-width:100%; }
 /* History pairs stack with per-cell labels instead of two narrow columns. */
 .mobile .mobile-tool-rail #compareToolbar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }

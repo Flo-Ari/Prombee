@@ -1,5 +1,5 @@
 """Copied local attachments. Only registered asset IDs can be served or copied."""
-import json,mimetypes,shutil,uuid,tempfile,threading,os,hashlib
+import json,mimetypes,shutil,uuid,tempfile,threading,os
 from pathlib import Path
 from ..adapters.storage import atomic_write
 from ..adapters.filelock import exclusive_file_lock
@@ -63,27 +63,6 @@ class Attachments:
         if not (path.is_relative_to(self.root.resolve()) or (entry.get('temporary') and path.is_relative_to(self.temporary_root.resolve()))) or not path.is_file():raise ValueError('附件文件不存在')
         return entry
     def paths(self,identifiers):return [self.get(i)['path'] for i in dict.fromkeys(identifiers)]
-    def clipboard_paths(self, text, identifiers):
-        """Include a temporary prompt TXT for targets that only paste file formats.
-
-        Immutable snapshots remain available until app exit; the generated prompt
-        does not enter the gallery or the persistent attachment registry.
-        """
-        paths = self.paths(identifiers)
-        if not paths or not text: return paths
-        if not isinstance(text, str): raise ValueError('提示词须为文字')
-        folder = self.temporary_root / 'clipboard' / hashlib.sha256(text.encode('utf-8')).hexdigest()
-        with self.guard:
-            folder.mkdir(parents=True, exist_ok=True)
-            used = {Path(path).name.casefold() for path in paths}
-            name, index = '提示词.txt', 1
-            while name.casefold() in used:
-                name = f'提示词({index}).txt'; index += 1
-            prompt = folder / name
-            if not prompt.exists(): atomic_write(prompt, text)
-        return [str(prompt.resolve()), *paths]
-
-
     def references(self,text,scope=None):
         import re
         from urllib.parse import unquote,urlsplit

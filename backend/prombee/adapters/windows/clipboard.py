@@ -44,7 +44,8 @@ def clipboard_text(text=None,paths=None):
             if not pointer:kernel32.GlobalFree(handle);raise ctypes.WinError()
             ctypes.memmove(pointer,data,len(data));kernel32.GlobalUnlock(handle)
             if not user32.SetClipboardData(format_id,handle):kernel32.GlobalFree(handle);raise ctypes.WinError()
-        put(13,(str(text)+'\0').encode('utf-16-le'))
+        if text or not paths:
+            put(13,(str(text)+'\0').encode('utf-16-le'))
         if paths:
             import struct
             # DROPFILES header: file list offset, POINT, fNC, fWide.

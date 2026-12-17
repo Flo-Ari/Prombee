@@ -3,9 +3,10 @@ export function mountMobileHints(root = document, delay = 550) {
   const view = root.defaultView!;
   let timer: ReturnType<typeof setTimeout>;
   let tip: HTMLElement | null = null;
+  let actionInvoked = false;
   let gesture: {target:HTMLElement,x:number,y:number,id:number} | null = null;
   let suppress: {target:HTMLElement,until:number} | null = null;
-  const dismiss = () => { clearTimeout(timer); tip?.remove(); tip = null; gesture = null; };
+  const dismiss = () => { clearTimeout(timer); tip?.remove(); tip = null; gesture = null; actionInvoked = false; };
   const cancel = () => { dismiss(); suppress = null; };
   const captureTitle = (element: HTMLElement) => {
     if (!element.hasAttribute("title")) return;
@@ -28,12 +29,18 @@ export function mountMobileHints(root = document, delay = 550) {
   const down = (event: PointerEvent) => {
     cancel();
     if (event.button !== 0 || (event.target as Element).closest('[contenteditable="true"],input,textarea,select')) return;
-    const target = (event.target as Element).closest<HTMLElement>('[data-longpress-hint],[aria-label],.dropdown-trigger');
+    const target = (event.target as Element).closest<HTMLElement>('[data-longpress-action],[data-longpress-hint],[aria-label],.dropdown-trigger');
     const message = target?.dataset.longpressHint || target?.getAttribute("aria-description") || target?.getAttribute("aria-label");
-    if (!target || !message) return;
+    const action = target?.hasAttribute("data-longpress-action");
+    if (!target || (!message && !action)) return;
     gesture = {target,x:event.clientX,y:event.clientY,id:event.pointerId};
     timer = setTimeout(() => {
       if (!gesture || !target.isConnected) return;
+      if (action) {
+        actionInvoked = true;
+        target.dispatchEvent(new view.Event("prombee-longpress"));
+        return;
+      }
       tip = root.createElement("div"); tip.className = "mobile-tooltip"; tip.role = "tooltip"; tip.textContent = message;
       root.body.append(tip);
       const bounds = target.getBoundingClientRect();
@@ -46,7 +53,7 @@ export function mountMobileHints(root = document, delay = 550) {
   };
   const up = (event: PointerEvent) => {
     if (!gesture || event.pointerId !== gesture.id) return;
-    if (tip) suppress = {target:gesture.target,until:Date.now()+800};
+    if (tip || actionInvoked) suppress = {target:gesture.target,until:Date.now()+800};
     dismiss();
   };
   const click = (event: MouseEvent) => {
@@ -55,7 +62,9 @@ export function mountMobileHints(root = document, delay = 550) {
       event.preventDefault(); event.stopImmediatePropagation();
     }
   };
-  const context = (event: Event) => { if (tip) event.preventDefault(); };
+  const context = (event: Event) => {
+    if (tip || gesture?.target.hasAttribute("data-longpress-action")) event.preventDefault();
+  };
   root.addEventListener("pointerdown",down);
   root.addEventListener("pointermove",move,{passive:true});
   root.addEventListener("pointerup",up); root.addEventListener("pointercancel",cancel);

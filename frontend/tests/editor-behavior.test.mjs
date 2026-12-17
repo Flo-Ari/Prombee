@@ -193,18 +193,21 @@ test("repeated header tabs return to editing, copy stays visible, and displays r
   assert.equal(document.body.dataset.page, "editor");
   assert.equal($("paper").querySelectorAll(".display-resizer").length, 2);
 });
-test("attachment gallery selection persists metadata and copies file IDs, reference and prompt text together", async () => {
+test("prompt text and real attachments have separate clipboard actions", async () => {
   document.querySelector(".attachment-add").click();
   await tick();
   assert.equal(document.querySelectorAll(".attachment-card").length, 1);
   $("copy").click();
   await tick();
-  assert.deepEqual(copied.at(-1).files, ["asset"]);
+  assert.deepEqual(copied.at(-1).files, []);
   assert.match(copied.at(-1).text, /甲，乙。丙/);
   assert.match(copied.at(-1).text, /附件/);
   assert.ok(!copied.at(-1).text.includes("附件.txt"));
   assert.ok(!copied.at(-1).text.includes("file:///"));
   assert.match($("documents").selectedOptions[0].textContent, /✓/);
+  document.querySelector(".attachment-transfer").click();
+  await tick();
+  assert.deepEqual(copied.at(-1), { text: "", files: ["asset"] });
 });
 
 test("Ctrl+left/right moves to punctuation boundaries within the active entry", () => {

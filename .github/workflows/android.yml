@@ -42,31 +42,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
-      - name: Build mobile APK
-        run: |
-          npm --prefix frontend ci
-          python build_tools/android/build.py
-      - name: Enable emulator acceleration
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Verify editor starts on Android
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          script: |
-            adb install dist/Prombee-*-Android-Debug.apk
-            adb shell am start -W -n io.prombee.android/.MainActivity
-            sleep 20
-            adb shell uiautomator dump /sdcard/prombee.xml
-            adb pull /sdcard/prombee.xml dist/android-screen.xml
-            adb logcat -d > dist/android-logcat.txt
-            adb exec-out screencap -p > dist/android-screen.png
-            python -c "from pathlib import Path; import json; lines=Path('dist/android-logcat.txt').read_text().splitlines(); states=[json.loads(json.loads(l.split('I PrombeeWeb: ',1)[1])) for l in lines if 'I PrombeeWeb: ' in l and 'ready' in l]; assert any(s.get('ready') and '临时词集' in s.get('body','') for s in states), states"
       - name: Build signed installable APK
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.PROMBEE_ANDROID_KEYSTORE_B64 }}
@@ -74,10 +49,24 @@ jobs:
           PROMBEE_ANDROID_KEY_ALIAS: prombee
           PROMBEE_ANDROID_KEY_PASSWORD: ${{ secrets.PROMBEE_ANDROID_KEY_PASSWORD }}
         run: |
+          npm --prefix frontend ci
           export PROMBEE_ANDROID_KEYSTORE="$RUNNER_TEMP/prombee-release.jks"
+          trap 'rm -f "$PROMBEE_ANDROID_KEYSTORE"' EXIT
           python -c "import os,base64; from pathlib import Path; Path(os.environ['PROMBEE_ANDROID_KEYSTORE']).write_bytes(base64.b64decode(os.environ['ANDROID_KEYSTORE_B64']))"
           python build_tools/android/build.py --release
-          rm "$PROMBEE_ANDROID_KEYSTORE"
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify sharing, file clipboard and filename hold on the signed APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: python build_tools/android/verify_attachments.py dist/Prombee-*-Android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Prombee-Android-release
