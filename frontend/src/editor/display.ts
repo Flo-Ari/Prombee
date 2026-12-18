@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { isMobile } from "./platform";
 // 显示区: one device preference shared by every reading/editing surface.
 export function mountDisplayWidth({ request = fetch } = {}) {
@@ -22,6 +23,7 @@ export function mountDisplayWidth({ request = fetch } = {}) {
     "#updatesPanel",
     "#otherPanel",
     "#rolesPanel",
+    "#languagePanel",
     "#libraryDisplay",
   ];
   for (const selector of surfaces) {
@@ -33,7 +35,7 @@ export function mountDisplayWidth({ request = fetch } = {}) {
       grip.className = "display-resizer " + side;
       grip.role = "separator";
       grip.tabIndex = 0;
-      grip.setAttribute("aria-label", "调整显示区宽度");
+      grip.setAttribute("aria-label", t("调整显示区宽度"));
       grip.setAttribute("aria-orientation", "vertical");
       const save = () => {
         const value = width;

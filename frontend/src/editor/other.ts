@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { isMobile } from "./platform";
 import { byId as $ } from "./dom";
 export function mountOtherSettings({
@@ -33,7 +34,7 @@ export function mountOtherSettings({
         : undefined,
     );
     const value = await r.json();
-    if (!r.ok) throw Error(value.error || "设置保存失败");
+    if (!r.ok) throw Error(t(value.error || "设置保存失败"));
     return value;
   }
   function values(value) {
@@ -71,10 +72,10 @@ export function mountOtherSettings({
       o.value = value;
       parent.append(o);
     };
-    option(select, "请选择应用或页面", "");
+    option(select, t("请选择应用或页面"), "");
     for (const [key, label] of [
-      ["windows", "已打开窗口（含浏览器当前页面）"],
-      ["applications", "已安装应用"],
+      ["windows", t("已打开窗口（含浏览器当前页面）")],
+      ["applications", t("已安装应用")],
     ]) {
       if (!value[key]?.length) continue;
       const group = document.createElement("optgroup");
@@ -85,7 +86,7 @@ export function mountOtherSettings({
       }
       select.append(group);
     }
-    option(select, "网页地址", "url");
+    option(select, t("网页地址"), "url");
     const target = preferences.target;
     if (target?.kind === "url") {
       select.value = "url";
@@ -93,7 +94,7 @@ export function mountOtherSettings({
     } else if (target) {
       if (!entries.some((t) => t.id === target.id)) {
         entries.push(target);
-        option(select, target.name + "（当前未打开）", target.id);
+        option(select, target.name + t("（当前未打开）"), target.id);
       }
       select.value = target.id;
     }
@@ -146,7 +147,7 @@ export function mountOtherSettings({
       .then(async () => {
         preferences = values(await api(payload));
         $("otherStatus").textContent =
-          requested && !target ? "请选择跳转目标" : isMobile ? "" : "已保存";
+          requested && !target ? t("请选择跳转目标") : isMobile ? "" : t("已保存");
       })
       .catch((error) => {
         $("otherStatus").textContent = error.message;
@@ -154,7 +155,7 @@ export function mountOtherSettings({
     return tail;
   }
   async function show() {
-    $("otherStatus").textContent = "正在读取设备上的应用与窗口…";
+    $("otherStatus").textContent = t("正在读取设备上的应用与窗口…");
     try {
       await ready;
       await tail;
@@ -193,7 +194,7 @@ export function mountOtherSettings({
         .then(() => ready)
         .then(async () => {
           preferences = values(await api({ action, [id]: value }));
-          $("otherStatus").textContent = isMobile ? "" : "已保存";
+          $("otherStatus").textContent = isMobile ? "" : t("已保存");
         })
         .catch((error) => {
           $("otherStatus").textContent = error.message;
@@ -211,7 +212,7 @@ export function mountOtherSettings({
       .then(() => ready)
       .then(async () => {
         preferences = values(await api({ action: "agent", targetAgent }));
-        $("otherStatus").textContent = isMobile ? "" : "已保存";
+        $("otherStatus").textContent = isMobile ? "" : t("已保存");
       })
       .catch((error) => {
         $("otherStatus").textContent = error.message;
@@ -231,7 +232,7 @@ export function mountOtherSettings({
         }),
       });
       const result = await response.json();
-      if (!response.ok) throw Error(result.error || "无法选择目录");
+      if (!response.ok) throw Error(result.error || t("无法选择目录"));
       if (!result.path) return;
       tail = tail
         .then(() =>
@@ -246,7 +247,7 @@ export function mountOtherSettings({
           onAgentChange();
         });
       await tail;
-      $("otherStatus").textContent = isMobile ? "" : "已保存";
+      $("otherStatus").textContent = isMobile ? "" : t("已保存");
     } catch (error) {
       $("otherStatus").textContent = error.message;
     } finally {
@@ -259,6 +260,11 @@ export function mountOtherSettings({
     ready,
     settled: () => tail,
     roles: () => preferences.roles,
+    async setLanguage(language: string) {
+      if (urlTimer) await save();
+      await tail;
+      await api({ action: "language", language });
+    },
     async editRole(operation: "add" | "rename" | "delete", name: string, replacement?: string) {
       const change = tail.then(() => ready).then(async () => {
         preferences = values(await api({ action: "role", operation, name, replacement }));

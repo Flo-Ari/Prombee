@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 function textPoint(el, offset): [Node, number] {
   const walker = document.createTreeWalker(el, window.NodeFilter.SHOW_TEXT);
   let node;
@@ -83,7 +84,7 @@ export function mountSkillCompletion({
     if (!items.length) {
       const empty = document.createElement("div");
       empty.className = "skills-empty";
-      empty.textContent = context.trigger === "@" ? "未找到角色" : "未找到技能";
+      empty.textContent = context.trigger === "@" ? t("未找到角色") : t("未找到技能");
       popup.append(empty);
     }
     items.forEach((skill, i) => {

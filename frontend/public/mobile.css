@@ -163,7 +163,15 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile .attachment-actions { flex-wrap:wrap; }
 .mobile .attachment-reference { flex:1; min-width:50px; overflow-wrap:anywhere; }
 .mobile .attachment-card { width:100%; min-width:0; user-select:none; -webkit-touch-callout:none; }
-.mobile .attachment-card :is(img,video) { max-width:100%; }
+.mobile #attachmentGallery .attachment-items:has(.attachment-transfer) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mobile #attachmentGallery .attachment-items:has(.attachment-transfer) > :is(.attachment-add,.attachment-transfer) {
+  grid-column: auto;
+  height: 28px;
+}
+.mobile .attachment-card :is(img, video, .attachment-kind) { max-width:100%; height:32px; }
+.mobile .attachment-card { padding:4px; gap:3px; }
 /* History pairs stack with per-cell labels instead of two narrow columns. */
 .mobile .mobile-tool-rail #compareToolbar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .mobile #compareToolbar label { min-width:0; width:auto; font-size:12px; }
@@ -196,7 +204,7 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile .attachment-card > span:not(.attachment-kind) { white-space:normal; overflow:visible; overflow-wrap:anywhere; text-overflow:clip; }
 .mobile .attachment-actions button { min-width:44px; min-height:28px; }
 @media (max-width:360px) {
-  .mobile #attachmentGallery .attachment-items { grid-template-columns:minmax(0,1fr); }
+  .mobile #attachmentGallery .attachment-card { grid-column: 1 / -1; }
 }
 
 /* Native scrollbars stay hidden while touch, wheel and footer navigation still scroll. */

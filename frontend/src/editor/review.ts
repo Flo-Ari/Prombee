@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { marked } from "./vendor/marked.esm";
 import DOMPurify from "./vendor/purify.es.mjs";
 
@@ -11,7 +12,7 @@ export function renderMarkdown(text, target) {
   });
   for (const link of target.querySelectorAll("a")) {
     link.removeAttribute("href");
-    link.setAttribute("title", "仅预览文字，不打开外部链接");
+    link.setAttribute("title", t("仅预览文字，不打开外部链接"));
   }
 }
 

@@ -1,56 +1,57 @@
+import { t } from "./i18n";
 export const SHORTCUT_GROUPS = [
   {
     id: "window",
-    name: "窗口栏",
-    actions: [["collapse", "最小化为悬浮球", "Ctrl+M"]],
+    name: t("窗口栏"),
+    actions: [["collapse", t("最小化为悬浮球"), "Ctrl+M"]],
   },
   {
     id: "header",
-    name: "顶部栏",
+    name: t("顶部栏"),
     actions: [
-      ["library", "文件", "Ctrl+Alt+O"],
-      ["template", "模板", "Ctrl+Alt+T"],
-      ["newRound", "新建一轮", "Ctrl+N"],
-      ["deleteRound", "删除本轮", "Ctrl+Shift+D"],
-      ["editor", "编写", "Ctrl+D"],
-      ["compare", "历史", "Ctrl+Alt+D"],
-      ["preview", "预览", "Ctrl+Alt+P"],
-      ["common", "常用", "Ctrl+Alt+U"],
-      ["settings", "设置", "Ctrl+Alt+H"],
-      ["theme", "主题", "Ctrl+Shift+J"],
-      ["copy", "复制提示词", "Ctrl+P"],
+      ["library", t("文件"), "Ctrl+Alt+O"],
+      ["template", t("模板"), "Ctrl+Alt+T"],
+      ["newRound", t("新建一轮"), "Ctrl+N"],
+      ["deleteRound", t("删除本轮"), "Ctrl+Shift+D"],
+      ["editor", t("编写"), "Ctrl+D"],
+      ["compare", t("历史"), "Ctrl+Alt+D"],
+      ["preview", t("预览"), "Ctrl+Alt+P"],
+      ["common", t("常用"), "Ctrl+Alt+U"],
+      ["settings", t("设置"), "Ctrl+Alt+H"],
+      ["theme", t("主题"), "Ctrl+Shift+J"],
+      ["copy", t("复制提示词"), "Ctrl+P"],
     ],
   },
   {
     id: "toolbar",
-    name: "编辑工具栏",
+    name: t("编辑工具栏"),
     actions: [
-      ["multi", "选择／全选", "Ctrl+Shift+M"],
-      ["deleteEmpty", "排除空项", "Ctrl+Alt+K"],
-      ["undo", "撤销", "Ctrl+Z"],
-      ["redo", "重做", "Ctrl+Shift+Z"],
-      ["bold", "粗体", "Ctrl+B"],
-      ["italic", "斜体", "Ctrl+I"],
-      ["voice", "语音输入", "Ctrl+Alt+V"],
-      ["copyAll", "全部复制（常用）", "Ctrl+Alt+C"],
+      ["multi", t("选择／全选"), "Ctrl+Shift+M"],
+      ["deleteEmpty", t("排除空项"), "Ctrl+Alt+K"],
+      ["undo", t("撤销"), "Ctrl+Z"],
+      ["redo", t("重做"), "Ctrl+Shift+Z"],
+      ["bold", t("粗体"), "Ctrl+B"],
+      ["italic", t("斜体"), "Ctrl+I"],
+      ["voice", t("语音输入"), "Ctrl+Alt+V"],
+      ["copyAll", t("全部复制（常用）"), "Ctrl+Alt+C"],
     ],
   },
   {
     id: "editor",
-    name: "编辑区",
+    name: t("编辑区"),
     actions: [
-      ["previous", "上一条目", "ArrowUp"],
-      ["next", "下一条目", "ArrowDown"],
-      ["fold", "折叠／展开", "Ctrl+E"],
-      ["insert", "添加", "Ctrl+Q"],
-      ["level", "更改条目等级", "Ctrl+G"],
-      ["drag", "拖动排序", "Ctrl+Shift+G"],
-      ["exclude", "排除本条目", "Ctrl+Shift+E"],
-      ["delete", "删除本条目", "Ctrl+Shift+Backspace"],
-      ["cutEntry", "剪切本条目（未选文字）", "Ctrl+X"],
+      ["previous", t("上一条目"), "ArrowUp"],
+      ["next", t("下一条目"), "ArrowDown"],
+      ["fold", t("折叠／展开"), "Ctrl+E"],
+      ["insert", t("添加"), "Ctrl+Q"],
+      ["level", t("更改条目等级"), "Ctrl+G"],
+      ["drag", t("拖动排序"), "Ctrl+Shift+G"],
+      ["exclude", t("排除本条目"), "Ctrl+Shift+E"],
+      ["delete", t("删除本条目"), "Ctrl+Shift+Backspace"],
+      ["cutEntry", t("剪切本条目（未选文字）"), "Ctrl+X"],
     ],
   },
-  { id: "footer", name: "状态栏", actions: [["save", "保存", "Ctrl+S"]] },
+  { id: "footer", name: t("状态栏"), actions: [["save", t("保存"), "Ctrl+S"]] },
 ];
 SHORTCUT_GROUPS.unshift(
   SHORTCUT_GROUPS.splice(
@@ -102,28 +103,28 @@ export function validateBindings(bindings) {
   const used = new Map();
   for (const [id, label] of SHORTCUTS) {
     const value = bindings[id];
-    if (typeof value !== "string") return "快捷键格式无效";
+    if (typeof value !== "string") return t("快捷键格式无效");
     if (!value) continue;
     if (
       !/^(Ctrl\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|F([1-9]|1[0-2])|Arrow(Up|Down)|Backspace|Delete|Enter|Space|Home|End|PageUp|PageDown|Escape)$/.test(
         value,
       )
     )
-      return "请使用有效的组合键";
+      return t("请使用有效的组合键");
     if (
       !/Ctrl\+|Alt\+/.test(value) &&
       !/^F\d+$/.test(value) &&
       !["ArrowUp", "ArrowDown"].includes(value)
     )
-      return "请使用 Ctrl 或 Alt 组合键";
+      return t("请使用 Ctrl 或 Alt 组合键");
     if (
       ["Ctrl+Alt+Backspace", "Ctrl+Alt+Delete", "Alt+F4", "Alt+Tab"].includes(
         value,
       ) ||
       /^Ctrl\+Alt\+F\d+$/.test(value)
     )
-      return "该组合键由系统保留";
-    if (used.has(value)) return `与“${used.get(value)}”冲突`;
+      return t("该组合键由系统保留");
+    if (used.has(value)) return t("与“{0}”冲突", used.get(value));
     used.set(value, label);
   }
   return "";
@@ -160,7 +161,7 @@ export function mountShortcuts(
   function updateDraft() {
     edited = true;
     const error = validateBindings(draft);
-    status.textContent = error || "尚未保存";
+    status.textContent = error || t("尚未保存");
     root.querySelector("#saveShortcuts").disabled = !!error;
   }
   for (const group of SHORTCUT_GROUPS) {
@@ -183,9 +184,9 @@ export function mountShortcuts(
       const input = document.createElement("input");
       input.className = "shortcut-key";
       input.readOnly = true;
-      input.placeholder = "未设置";
+      input.placeholder = t("未设置");
       input.dataset.action = id;
-      input.setAttribute("aria-label", label + "快捷键");
+      input.setAttribute("aria-label", label + t("快捷键"));
       input.onkeydown = (event) => {
         if (event.key === "Tab") return;
         event.preventDefault();
@@ -224,16 +225,16 @@ export function mountShortcuts(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bindings: snapshot }),
       });
-      if (!response.ok) throw new Error("快捷键保存失败");
+      if (!response.ok) throw new Error(t("快捷键保存失败"));
       const saved = await response.json();
       if (validateBindings(saved.bindings || {}))
-        throw new Error("快捷键保存失败");
+        throw new Error(t("快捷键保存失败"));
       bindings = { ...saved.bindings };
       onChange?.({ ...bindings });
       status.textContent =
         JSON.stringify(draft) === JSON.stringify(snapshot)
-          ? "已保存"
-          : "尚未保存";
+          ? t("已保存")
+          : t("尚未保存");
     } catch (error) {
       status.textContent = error.message;
     }
@@ -261,7 +262,7 @@ export function mountShortcuts(
       }
       onChange?.({ ...bindings });
     } catch {
-      status.textContent = "快捷键设置未能载入，当前使用默认值";
+      status.textContent = t("快捷键设置未能载入，当前使用默认值");
     }
   })();
   return {

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { plain } from "./core";
 function pointRange(x, y) {
   if (document.caretRangeFromPoint) return document.caretRangeFromPoint(x, y);
@@ -227,7 +228,7 @@ export function mountSelectionStats(paper, stats) {
       return;
     }
     const normalized = text.replace(/\r\n?/g, "\n");
-    stats.textContent = `${Math.max(normalized.split("\n").length, selectedVisualLines(paper))} 行 · ${Array.from(normalized.replace(/\n/g, "")).length} 字`;
+    stats.textContent = t("{0} 行 · {1} 字", Math.max(normalized.split("\n").length, selectedVisualLines(paper)), Array.from(normalized.replace(/\n/g, "")).length);
   };
   document.addEventListener("selectionchange", () => {
     clearTimeout(timer);
@@ -235,7 +236,7 @@ export function mountSelectionStats(paper, stats) {
   });
   return {
     setTotal(entries, characters) {
-      total = `${entries} 个条目 · ${characters} 字`;
+      total = t("{0} 个条目 · {1} 字", entries, characters);
       paint();
     },
     paint,

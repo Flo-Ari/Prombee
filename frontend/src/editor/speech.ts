@@ -1,3 +1,4 @@
+import { interfaceLanguage, t } from "./i18n";
 export function bindSpeech({
   button,
   capture,
@@ -16,8 +17,8 @@ export function bindSpeech({
     stopping = false;
   const paint = (value) => {
     running = value;
-    button.setAttribute("aria-label", value ? "停止听写" : "语音输入");
-    button.dataset.shortcutName = value ? "停止听写" : "语音输入";
+    button.setAttribute("aria-label", value ? t("停止听写") : t("语音输入"));
+    button.dataset.shortcutName = value ? t("停止听写") : t("语音输入");
     button.setAttribute("aria-pressed", String(value));
   };
   const action = async (name) => {
@@ -47,7 +48,7 @@ export function bindSpeech({
     } catch {
       system = false;
       finish();
-      notify("语音输入不可用");
+      notify(t("语音输入不可用"));
     }
   };
   button.onmousedown = (event) => event.preventDefault();
@@ -59,7 +60,7 @@ export function bindSpeech({
     }
     target = capture();
     if (!target) {
-      notify("请选择条目");
+      notify(t("请选择条目"));
       return;
     }
     busy = true;
@@ -71,9 +72,7 @@ export function bindSpeech({
         return;
       }
       recognition = new Recognition();
-      recognition.lang = globalThis.navigator?.language?.startsWith("zh")
-        ? "zh-CN"
-        : globalThis.navigator?.language || "zh-CN";
+      recognition.lang = interfaceLanguage === "zh-Hant" ? "zh-HK" : interfaceLanguage;
       recognition.continuous = true;
       recognition.interimResults = false;
       recognition.onresult = (event) => {
@@ -99,7 +98,7 @@ export function bindSpeech({
           finish();
           if (event.error !== "aborted")
             notify(
-              event.error === "not-allowed" ? "麦克风未授权" : "未识别到语音",
+              event.error === "not-allowed" ? t("麦克风未授权") : t("未识别到语音"),
             );
         }
       };

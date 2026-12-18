@@ -1,15 +1,16 @@
+import { t } from "../editor/i18n";
 export function UpdatesSurface() {
   return (
     <section
       id="updatesPanel"
       className="settings-card"
       role="tabpanel"
-      aria-label="版本更新"
+      aria-label={t("版本更新")}
       hidden={true}
     >
-      <h2>{"版本更新"}</h2>
+      <h2>{t("版本更新")}</h2>
       <p>
-        {"\n          当前版本 "}
+        {t("\n          当前版本 ")}
         <strong id="currentVersion">{"—"}</strong>
       </p>
       <p id="latestVersion"></p>
@@ -21,10 +22,8 @@ export function UpdatesSurface() {
         hidden={true}
       ></progress>
       <div className="update-actions">
-        <button id="checkUpdate">检查更新</button>
-        <button id="installUpdate" className="primary" disabled title="安装已检查到的更新">
-          启动更新
-        </button>
+        <button id="checkUpdate">{t("检查更新")}</button>
+        <button id="installUpdate" className="primary" disabled title={t("安装已检查到的更新")}>{t("启动更新")}</button>
       </div>
     </section>
   );

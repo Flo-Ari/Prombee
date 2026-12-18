@@ -212,12 +212,15 @@ class DeviceTargets:
         else:raise ValueError('跳转目标无效')
 
 
+INTERFACE_LANGUAGES = ("zh-CN", "zh-Hant", "en-US", "en-GB")
+
+
 class OtherSettings:
     def __init__(self,folder,targets=None):
         self.path=Path(folder)/'other.json';self.targets=targets or DeviceTargets()
     def load(self):
         defaults={'enabled':True,'target':None,'recognizeMarkdown':True,'pairDelimiters':True,
-                  'autoSort':False,'collapseEmptyHeadings':True,'targetAgent':'codex','agentSkillFolders':{},'theme':'system','roles':[]}
+                  'autoSort':False,'collapseEmptyHeadings':True,'targetAgent':'codex','agentSkillFolders':{},'theme':'system','language':INTERFACE_LANGUAGES[0],'roles':[]}
         try:
             value=json.loads(self.path.read_text(encoding='utf-8'))
             if not isinstance(value,dict) or not isinstance(value.get('enabled'),bool):return defaults
@@ -225,6 +228,8 @@ class OtherSettings:
             for key in ('recognizeMarkdown','pairDelimiters','collapseEmptyHeadings'):result[key]=value.get(key) is not False
             result['autoSort']=value.get('autoSort') is True
             if value.get('theme') in ('light','dark','system'): result['theme']=value['theme']
+            if value.get('language') in INTERFACE_LANGUAGES:
+                result['language'] = value['language']
             agent=value.get('targetAgent')
             if isinstance(agent,str) and agent in AGENTS:result['targetAgent']=agent
             folders=value.get('agentSkillFolders')
@@ -265,6 +270,11 @@ class OtherSettings:
     def theme(self,value):
         if value not in ("light","dark","system"): raise ValueError("主题无效")
         return self._patch("theme",value)
+    def language(self, value):
+        if value not in INTERFACE_LANGUAGES:
+            raise ValueError("界面语言无效")
+        return self._patch("language", value)
+
     def agent(self,value):
         if value not in AGENTS:raise ValueError('目标智能体无效')
         return self._patch('targetAgent',value)

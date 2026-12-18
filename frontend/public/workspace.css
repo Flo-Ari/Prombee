@@ -462,3 +462,13 @@ html:not(.mobile) #otherPanel #clearUserData {
   padding-block: 6px;
   border-bottom: 1px solid var(--line);
 }
+
+.language-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  gap: 8px;
+}
+.language-options button {
+  padding-inline: 10px;
+}

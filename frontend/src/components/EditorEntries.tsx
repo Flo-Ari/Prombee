@@ -1,3 +1,4 @@
+import { t } from "../editor/i18n";
 import { isMobile } from "../editor/platform";
 import { useLayoutEffect, useRef } from "react";
 import { createPortal, flushSync } from "react-dom";
@@ -57,8 +58,8 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
         <button
           ref={handle}
           className="drag-handle"
-          aria-label="拖动排序"
-          title={actions.title("拖动排序", "drag")}
+          aria-label={t("拖动排序")}
+          title={actions.title(t("拖动排序"), "drag")}
         >
           ⠿
         </button>
@@ -66,7 +67,7 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
           <input
             type="checkbox"
             defaultChecked={selected.has(node.id)}
-            aria-label="选择此条目"
+            aria-label={t("选择此条目")}
             ref={(input) => {
               if (input)
                 input.onchange = () =>
@@ -77,9 +78,9 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
         {node.kind === "heading" ? (
           <button
             className="fold"
-            aria-label={node.collapsed ? "展开此层级" : "折叠此层级"}
+            aria-label={node.collapsed ? t("展开此层级") : t("折叠此层级")}
             aria-expanded={!node.collapsed}
-            title={actions.title(node.collapsed ? "展开" : "折叠", "fold")}
+            title={actions.title(node.collapsed ? t("展开") : t("折叠"), "fold")}
             onClick={() => actions.fold(node)}
           >
             {node.collapsed ? "▸" : "▾"}
@@ -89,13 +90,13 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
         )}
         <label className="marker-control">
           <span className="marker" aria-hidden="true" />
-          {isMobile && <select data-native="" className="marker-level" aria-label="修改条目等级" value={node.kind === "heading" ? node.level : 0} onChange={event => {
+          {isMobile && <select data-native="" className="marker-level" aria-label={t("修改条目等级")} value={node.kind === "heading" ? node.level : 0} onChange={event => {
             content.current!.focus();
             const model = document.getElementById("headingLevel") as HTMLSelectElement;
             model.value = event.currentTarget.value;
             model.dispatchEvent(new window.Event("change", {bubbles:true}));
           }}>
-            <option value="0">正文</option>
+            <option value="0">{t("正文")}</option>
             {[1,2,3,4,5,6].map(level => <option key={level} value={level}>H{level}</option>)}
           </select>}
         </label>
@@ -108,38 +109,36 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
         spellCheck={false}
         data-id={node.id}
         data-placeholder={
-          node.kind === "heading" ? "标题正文" : "写下一条要求…"
+          node.kind === "heading" ? t("标题正文") : t("写下一条要求…")
         }
         role="textbox"
         aria-multiline="true"
         aria-label={
-          node.kind === "heading" ? `H${node.level} 条目` : "正文条目"
+          node.kind === "heading" ? t("H{0} 条目", node.level) : t("正文条目")
         }
       />
       <div className="row-controls">
         {state.common && (
           <button
             className="row-action copy-branch"
-            title="复制当前条目及其子层级（含 Markdown 标题）"
-            aria-label="复制此条目及其子层级"
+            title={t("复制当前条目及其子层级（含 Markdown 标题）")}
+            aria-label={t("复制此条目及其子层级")}
             onClick={() => actions.copy(node)}
-          >
-            复制
-          </button>
+          >{t("\n            复制\n          ")}</button>
         )}
         <button
           className="add-heading"
-          title={actions.title("添加", "insert")}
-          aria-label="添加"
+          title={actions.title(t("添加"), "insert")}
+          aria-label={t("添加")}
           onClick={(event) => actions.add(node, event.currentTarget)}
         >
           ＋
         </button>
         <button
           className="row-action eye"
-          aria-label="排除"
+          aria-label={t("排除")}
           aria-pressed={flags.excluded}
-          title={actions.title("排除", "exclude")}
+          title={actions.title(t("排除"), "exclude")}
           disabled={flags.inherited}
           onClick={() => actions.exclude(node)}
         >
@@ -156,8 +155,8 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
         </button>
         <button
           className="row-action remove"
-          aria-label="删除"
-          title={actions.title("删除", "delete")}
+          aria-label={t("删除")}
+          title={actions.title(t("删除"), "delete")}
           onClick={() => actions.remove(node)}
         >
           <svg viewBox="0 0 24 24">

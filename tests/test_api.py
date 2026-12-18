@@ -26,6 +26,23 @@ class ApiTests(unittest.TestCase):
             finally:
                 services.close()
 
+    def test_interface_language_defaults_and_survives_a_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with TestClient(create_app(ROOT, directory, dev=True)) as client:
+                self.assertEqual(client.get('/api/other?preferences=1').json()['language'], 'zh-CN')
+                for language in ('en-US', 'zh-Hant', 'zh-CN', 'en-GB'):
+                    response = client.post('/api/other', json={'action': 'language', 'language': language})
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.json()['language'], language)
+                self.assertEqual(client.post('/api/other', json={
+                    'action': 'language', 'language': 'fr-FR',
+                }).status_code, 400)
+                client.post('/api/other', json={'action': 'theme', 'theme': 'dark'}).raise_for_status()
+            with TestClient(create_app(ROOT, directory, dev=True)) as client:
+                preferences = client.get('/api/other?preferences=1').json()
+                self.assertEqual(preferences['language'], 'en-GB')
+                self.assertEqual(preferences['theme'], 'dark')
+
     def test_failed_save_recovery_is_independent_and_does_not_overwrite_source(self):
         with tempfile.TemporaryDirectory() as directory:
             app = create_app(ROOT, directory, dev=True)

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { byId as $ } from "./dom";
 
 export function mountRoles({ roles, editRole }) {
@@ -9,7 +10,7 @@ export function mountRoles({ roles, editRole }) {
   function reset() {
     renaming = null;
     input.value = "";
-    submit.textContent = "新增";
+    submit.textContent = t("新增");
     cancel.hidden = true;
     status.textContent = "";
   }
@@ -21,13 +22,13 @@ export function mountRoles({ roles, editRole }) {
       label.textContent = name;
       const rename = document.createElement("button");
       rename.type = "button";
-      rename.textContent = "重命名";
-      rename.setAttribute("aria-label", "重命名 " + name);
+      rename.textContent = t("重命名");
+      rename.setAttribute("aria-label", t("重命名 ") + name);
       rename.onclick = () => {
         if (saving) return;
         renaming = name;
         input.value = name;
-        submit.textContent = "保存";
+        submit.textContent = t("保存");
         cancel.hidden = false;
         status.textContent = "";
         input.select();
@@ -35,8 +36,8 @@ export function mountRoles({ roles, editRole }) {
       };
       const remove = document.createElement("button");
       remove.type = "button";
-      remove.textContent = "删除";
-      remove.setAttribute("aria-label", "删除 " + name);
+      remove.textContent = t("删除");
+      remove.setAttribute("aria-label", t("删除 ") + name);
       remove.onclick = () => { void submitChange("delete", name); };
       row.append(label, rename, remove);
       return row;
@@ -52,7 +53,7 @@ export function mountRoles({ roles, editRole }) {
       reset();
       show();
     } catch (error) {
-      status.textContent = error.message;
+      status.textContent = t(error.message);
     } finally {
       saving = false;
       submit.disabled = false;

@@ -1,12 +1,12 @@
-// Existing markup and identifiers are preserved for desktop integration.
+import { t } from "../editor/i18n";
 export function StatusFooter() {
   return (
     <footer>
       <span id="status" role="status"></span>
-      <span className="keys">{"Enter 下一条 · Shift+Enter 换行"}</span>
+      <span className="keys">{t("Enter 下一条 · Shift+Enter 换行")}</span>
       <span className="spacer"></span>
       <span id="stats"></span>
-      <EdgeNavigation id="edgeNavigation" label="页面跳转" />
+      <EdgeNavigation id="edgeNavigation" label={t("页面跳转")} />
     </footer>
   );
 }
@@ -18,8 +18,8 @@ export function EdgeNavigation({ id, label }: { id: string; label: string }) {
           type="button"
           data-edge="up"
           data-visible="false"
-          aria-label="到顶部"
-          title="到顶部"
+          aria-label={t("到顶部")}
+          title={t("到顶部")}
           aria-hidden="true"
           tabIndex={-1}
         >
@@ -40,8 +40,8 @@ export function EdgeNavigation({ id, label }: { id: string; label: string }) {
           type="button"
           data-edge="down"
           data-visible="false"
-          aria-label="到底部"
-          title="到底部"
+          aria-label={t("到底部")}
+          title={t("到底部")}
           aria-hidden="true"
           tabIndex={-1}
         >

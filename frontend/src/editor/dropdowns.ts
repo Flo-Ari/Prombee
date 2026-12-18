@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { isMobile } from "./platform";
 // Keep native select elements as the data model; render one consistent accessible popup.
 export function mountDropdowns(root = document) {
@@ -12,10 +13,10 @@ export function mountDropdowns(root = document) {
   function paintRecentSetHint(button: HTMLButtonElement, name: string, id: string) {
     const unsaved = id === unsavedSetId;
     button.classList.toggle("has-unsaved", unsaved);
-    const title = unsaved ? name + "\n未保存" : name;
+    const title = unsaved ? name + t("\n未保存") : name;
     if (title !== (button.title || button.dataset.longpressHint))
       button.title = title;
-    if (unsaved) button.setAttribute("aria-description", "未保存");
+    if (unsaved) button.setAttribute("aria-description", t("未保存"));
     else button.removeAttribute("aria-description");
   }
   let opened = null,
@@ -94,9 +95,9 @@ export function mountDropdowns(root = document) {
       button.id = control.popup.id + "-option-" + control.popup.children.length;
       button.textContent = option.textContent;
       if (control.select.id === "listType" && lastGroup) {
-        const scope = lastGroup.label;
-        if (option.textContent.startsWith(scope))
-          button.textContent = option.textContent.slice(scope.length);
+        const mode = option.value.replace(/^all-/, "");
+        const labels = { ordered: "有序", unordered: "无序", none: "取消" };
+        button.textContent = t(labels[mode]) || option.textContent;
         button.setAttribute("aria-label", option.textContent);
       }
       if (control.select.id === "recentSets") {
@@ -134,7 +135,7 @@ export function mountDropdowns(root = document) {
     if (!control.popup.childElementCount) {
       const empty = document.createElement("div");
       empty.className = "dropdown-group";
-      empty.textContent = "没有匹配的应用或页面";
+      empty.textContent = t("没有匹配的应用或页面");
       control.popup.append(empty);
       control.searchInput?.removeAttribute("aria-activedescendant");
     }
@@ -168,7 +169,7 @@ export function mountDropdowns(root = document) {
       "aria-label",
       select.getAttribute("aria-label") ||
         select.labels?.[0]?.textContent ||
-        "选择",
+        t("选择"),
     );
     const label = document.createElement("span");
     label.className = "dropdown-label";
@@ -187,13 +188,13 @@ export function mountDropdowns(root = document) {
       searchInput.type = "text";
       searchInput.inputMode = "search";
       searchInput.autocomplete = "off";
-      searchInput.placeholder = "搜索应用或页面";
+      searchInput.placeholder = t("搜索应用或页面");
       searchInput.setAttribute("role", "combobox");
       searchInput.setAttribute("aria-autocomplete", "list");
       searchInput.setAttribute("aria-controls", popup.id);
       searchInput.setAttribute("aria-expanded", "false");
       trigger.removeAttribute("role");
-      trigger.setAttribute("aria-label", "选择跳转目标");
+      trigger.setAttribute("aria-label", t("选择跳转目标"));
       label.hidden = true;
       shell.classList.add("search-select");
       shell.insertBefore(searchInput, trigger);
@@ -208,7 +209,7 @@ export function mountDropdowns(root = document) {
     };
     controls.set(select, control);
     const paint = () => {
-      label.textContent = select.id === "listType" && isMobile ? "序号" : select.selectedOptions[0]?.textContent || "";
+      label.textContent = select.id === "listType" && isMobile ? t("序号") : select.selectedOptions[0]?.textContent || "";
       if (select.id === "font") label.style.fontFamily = select.value;
       trigger.classList.toggle(
         "list-state",
@@ -221,7 +222,7 @@ export function mountDropdowns(root = document) {
             paintRecentSetHint(row, row.textContent, row.dataset.value);
         }
       } else {
-        trigger.title = select.id === "listType" ? "正文序号" : select.dataset.shortcutHint || label.textContent;
+        trigger.title = select.id === "listType" ? t("正文序号") : select.dataset.shortcutHint || label.textContent;
       }
       if (searchInput && opened !== control)
         searchInput.value = select.value ? label.textContent : "";

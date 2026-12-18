@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { isMobile } from "./platform";
 // Public style names intentionally match the names used in the product discussion.
 export const BUTTON_STYLES = {
@@ -21,8 +22,8 @@ export function mountButtonStyles(root = document) {
       if (
         ["deleteRound", "batchDelete", "clearUserData"].includes(element.id) ||
         element.matches(".remove,.attachment-remove") ||
-        /^(删除|清除用户数据)/.test(element.textContent.trim()) ||
-        element.getAttribute("aria-label") === "删除"
+        [t("删除"), t("清除用户数据")].some(label => element.textContent.trim().startsWith(label)) ||
+        element.getAttribute("aria-label") === t("删除")
       )
         element.classList.add("delete-action");
       if (element.matches(".set-name")) {

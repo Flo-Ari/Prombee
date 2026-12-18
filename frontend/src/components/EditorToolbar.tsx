@@ -1,15 +1,16 @@
+import { t } from "../editor/i18n";
 import { isMobile } from "../editor/platform";
 // Existing markup and identifiers are preserved for desktop integration.
 export function EditorToolbar() {
   const formatControls = (
     <>
-      <select id="font" aria-label="字体">
-        <option value="Noto Sans CJK SC">{"思源黑体"}</option>
-        <option value="Noto Serif CJK SC">{"思源宋体"}</option>
-        <option value="Noto Sans Mono CJK SC">{"思源等宽"}</option>
-        <option value="sans-serif">{"无衬线"}</option>
-        <option value="serif">{"衬线"}</option>
-        <option value="monospace">{"等宽"}</option>
+      <select id="font" aria-label={t("字体")}>
+        <option value="Noto Sans CJK SC">{t("思源黑体")}</option>
+        <option value="Noto Serif CJK SC">{t("思源宋体")}</option>
+        <option value="Noto Sans Mono CJK SC">{t("思源等宽")}</option>
+        <option value="sans-serif">{t("无衬线")}</option>
+        <option value="serif">{t("衬线")}</option>
+        <option value="monospace">{t("等宽")}</option>
       </select>
       <input
         id="size"
@@ -17,24 +18,24 @@ export function EditorToolbar() {
         min="9"
         max="96"
         defaultValue="14"
-        aria-label="字号"
+        aria-label={t("字号")}
       />
-      <button id="bold" title="粗体 Ctrl+B">
+      <button id="bold" title={t("粗体 Ctrl+B")}>
         <b>{"B"}</b>
       </button>
-      <button id="italic" title="斜体 Ctrl+I">
+      <button id="italic" title={t("斜体 Ctrl+I")}>
         <i>{"I"}</i>
       </button>
-      <label className="color-control" title="文字颜色">
+      <label className="color-control" title={t("文字颜色")}>
         <span>{"A"}</span>
         <input
           id="color"
           type="color"
           defaultValue="#2563eb"
-          aria-label="文字颜色"
+          aria-label={t("文字颜色")}
         />
       </label>
-      <button id="clear">{"清除格式"}</button>
+      <button id="clear">{t("清除格式")}</button>
     </>
   );
   return (
@@ -42,18 +43,18 @@ export function EditorToolbar() {
       id="editorToolbar"
       className="toolbar app-bar"
       role="toolbar"
-      aria-label="文字格式"
+      aria-label={t("文字格式")}
     >
-      <button id="outlineToggle" aria-controls="outline" aria-pressed="false">目录</button>
+      <button id="outlineToggle" aria-controls="outline" aria-pressed="false">{t("目录")}</button>
       {isMobile && <button id="mobileFormatting" aria-controls="mobileFormatControls" aria-expanded="false" onClick={event => {
         const expanded = event.currentTarget.closest(".toolbar")!.classList.toggle("formatting-open");
         event.currentTarget.setAttribute("aria-expanded", String(expanded));
-      }}>格式</button>}
+      }}>{t("格式")}</button>}
       <button
         id="voiceInput"
         aria-pressed="false"
-        aria-label="语音输入"
-        title="语音输入"
+        aria-label={t("语音输入")}
+        title={t("语音输入")}
       >
         <svg
           viewBox="0 0 24 24"
@@ -68,11 +69,11 @@ export function EditorToolbar() {
           <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"></path>
         </svg>
       </button>
-      <button id="multiSelect">选择</button>
-      <button id="undo" title="撤销 Ctrl+Z" aria-label="撤销">
+      <button id="multiSelect">{t("选择")}</button>
+      <button id="undo" title={t("撤销 Ctrl+Z")} aria-label={t("撤销")}>
         {"↶"}
       </button>
-      <button id="redo" title="重做 Ctrl+Shift+Z" aria-label="重做">
+      <button id="redo" title={t("重做 Ctrl+Shift+Z")} aria-label={t("重做")}>
         {"↷"}
       </button>
       <span className="separator"></span>
@@ -80,48 +81,48 @@ export function EditorToolbar() {
         <div id="mobileFormatControls">{formatControls}</div>
       ) : formatControls}
       <span className="separator"></span>
-      <select id="headingLevel" aria-label="条目等级">
-        <option value="0">{"正文"}</option>
-        <option value="1">{"一级标题"}</option>
-        <option value="2">{"二级标题"}</option>
-        <option value="3">{"三级标题"}</option>
-        <option value="4">{"四级标题"}</option>
-        <option value="5">{"五级标题"}</option>
-        <option value="6">{"六级标题"}</option>
+      <select id="headingLevel" aria-label={t("条目等级")}>
+        <option value="0">{t("正文")}</option>
+        <option value="1">{t("一级标题")}</option>
+        <option value="2">{t("二级标题")}</option>
+        <option value="3">{t("三级标题")}</option>
+        <option value="4">{t("四级标题")}</option>
+        <option value="5">{t("五级标题")}</option>
+        <option value="6">{t("六级标题")}</option>
       </select>
-      <select id="listType" aria-label="正文序号" defaultValue="all-unordered">
-        <optgroup label="局部">
-          <option value="unordered">{"局部无序"}</option>
-          <option value="ordered">{"局部有序"}</option>
-          <option value="none">{"局部取消"}</option>
+      <select id="listType" aria-label={t("正文序号")} defaultValue="all-unordered">
+        <optgroup label={t("局部")}>
+          <option value="unordered">{t("局部无序")}</option>
+          <option value="ordered">{t("局部有序")}</option>
+          <option value="none">{t("局部取消")}</option>
         </optgroup>
-        <optgroup label="全部">
-          <option value="all-ordered">{"全部有序"}</option>
-          <option value="all-unordered">{"全部无序"}</option>
-          <option value="all-none">{"全部取消"}</option>
+        <optgroup label={t("全部")}>
+          <option value="all-ordered">{t("全部有序")}</option>
+          <option value="all-unordered">{t("全部无序")}</option>
+          <option value="all-none">{t("全部取消")}</option>
         </optgroup>
       </select>
       <div id="batchControls" hidden={true}>
         <span id="selectedCount"></span>
-        <button id="batchExclude">{"排除"}</button>
-        <button id="batchDelete">{"删除"}</button>
+        <button id="batchExclude">{t("排除")}</button>
+        <button id="batchDelete">{t("删除")}</button>
       </div>
       <textarea
         id="speechResult"
-        aria-label="听写结果"
+        aria-label={t("听写结果")}
         hidden={true}
         readOnly={true}
       ></textarea>
       <button id="copyAll" hidden={true}>
-        {"全部复制"}
+        {t("全部复制")}
       </button>
       <div className="spacer"></div>
       <div id="hierarchyControls" hidden={true}>
         <label>
-          {"历史层级\n          "}
-          <select id="hierarchyRound" aria-label="历史层级轮次"></select>
+          {t("历史层级\n          ")}
+          <select id="hierarchyRound" aria-label={t("历史层级轮次")}></select>
         </label>
-        <button id="copyHierarchy">{"更新层级"}</button>
+        <button id="copyHierarchy">{t("更新层级")}</button>
       </div>
     </div>
   );

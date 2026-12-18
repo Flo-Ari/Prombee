@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import "./brand.js";
 import { mountMascot } from "./mascot";
 const platform = new URLSearchParams(location.search).get("desktop");
@@ -39,8 +40,8 @@ const chrome = document.querySelector(".window-chrome");
 function windowState(maximized) {
   const button = chrome.querySelector("#maximizeWindow");
   (button as HTMLElement).dataset.maximized = String(maximized);
-  (button as HTMLElement).title = maximized ? "还原" : "最大化";
-  button.setAttribute("aria-label", maximized ? "还原窗口" : "最大化窗口");
+  (button as HTMLElement).title = maximized ? t("还原") : t("最大化");
+  button.setAttribute("aria-label", maximized ? t("还原窗口") : t("最大化窗口"));
   button.innerHTML = maximized
     ? '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 8V4h12v12h-4M4 8h12v12H4z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
     : '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="4" y="4" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
@@ -95,7 +96,7 @@ function demoAction(action, data?) {
       demo = document.createElement("section");
       demo.id = "mascotDemo";
       demo.innerHTML =
-        '<canvas id="mascotCanvas" role="button" tabindex="0" aria-label="蜜蜂悬浮球，点击打开，右键选择动画"></canvas><div id="mascotMenu" role="menu" hidden></div><span class="demo-hint">悬浮球预览 · 点击蜜蜂展开 · 右键选择待机动画 · 拖动蜜蜂</span>';
+        `<canvas id="mascotCanvas" role="button" tabindex="0" aria-label="${t("蜜蜂悬浮球，点击打开，右键选择动画")}"></canvas><div id="mascotMenu" role="menu" hidden></div><span class="demo-hint">${t("悬浮球预览 · 点击蜜蜂展开 · 右键选择待机动画 · 拖动蜜蜂")}</span>`;
       document.body.append(demo);
       mascot = mountMascot(
         demo.querySelector("canvas"),

@@ -1,3 +1,4 @@
+import { LanguageSurface } from "./LanguageSurface";
 import { RolesSurface } from "./RolesSurface";
 import { OtherSurface } from "./OtherSurface";
 import { FloatingSurface } from "./FloatingSurface";
@@ -12,6 +13,7 @@ export function DisplayArea({ children = null }) {
     <main>
       {children}
       <OtherSurface />
+      <LanguageSurface />
       <RolesSurface />
       <FloatingSurface />
       <UpdatesSurface />

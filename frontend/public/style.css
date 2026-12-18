@@ -1358,6 +1358,8 @@ body:is(
   [data-page="shortcuts"],
   [data-page="floating"],
   [data-page="updates"],
+  [data-page="roles"],
+  [data-page="language"],
   [data-page="other"]
 ) {
   background:

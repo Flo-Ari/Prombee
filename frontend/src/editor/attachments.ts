@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { isMobile } from "./platform";
 const reference = (a) => {
   const dot = a.name.lastIndexOf(".");
@@ -17,7 +18,7 @@ export function mountAttachments({
 }) {
   const gallery = document.createElement("nav");
   gallery.id = "attachmentGallery";
-  gallery.setAttribute("aria-label", "附件画廊");
+  gallery.setAttribute("aria-label", t("附件画廊"));
   const panel = document.getElementById("editorPanel");
   (panel || (isMobile ? document.querySelector("main") : document.body)).append(gallery);
   const main = panel?.closest("main");
@@ -64,10 +65,10 @@ export function mountAttachments({
     }
   }
   async function copyName(name: string) {
-    if ((await copyReference(name)) !== false) notify("已复制文件名");
+    if ((await copyReference(name)) !== false) notify(t("已复制文件名"));
   }
   async function copyAttachmentFiles(ids: string[]) {
-    if (await copyFiles(ids)) notify("已复制附件");
+    if (await copyFiles(ids)) notify(t("已复制附件"));
   }
   const scopeFor = (collection) =>
     (collection.attachments || []).map((a) => a.id);
@@ -98,7 +99,7 @@ export function mountAttachments({
         },
       );
       const value = await r.json();
-      if (!r.ok) throw Error(value.error || "附件添加失败");
+      if (!r.ok) throw Error(value.error || t("附件添加失败"));
       return [value];
     });
     return result[0];
@@ -131,8 +132,8 @@ export function mountAttachments({
     const add = document.createElement("button");
     add.className = "attachment-add";
     add.textContent = "＋";
-    add.title = "添加本机附件";
-    add.setAttribute("aria-label", "添加附件");
+    add.title = t("添加本机附件");
+    add.setAttribute("aria-label", t("添加附件"));
     add.disabled = busy;
     add.onclick = async () => {
       const collection = getDoc();
@@ -163,7 +164,7 @@ export function mountAttachments({
     if (assets.length && (mobileSharing() || canCopyFiles)) {
       const transfer = document.createElement("button");
       transfer.className = "attachment-transfer";
-      transfer.textContent = isMobile ? "分享附件" : "复制附件";
+      transfer.textContent = isMobile ? t("分享附件") : t("复制附件");
       transfer.onclick = () => {
         const ids = assets.map(asset => asset.id);
         if (isMobile) return shareFiles(ids);
@@ -176,8 +177,8 @@ export function mountAttachments({
       card.className = "attachment-card";
       card.title =
         asset.name +
-        (asset.temporary ? "\n临时附件 · 退出后清理" : "") +
-        (isMobile ? "\n长按复制文件名" : asset.temporary ? " · 右键另存为" : "");
+        (asset.temporary ? t("\n临时附件 · 退出后清理") : "") +
+        (isMobile ? t("\n长按复制文件名") : asset.temporary ? t(" · 右键另存为") : "");
       if (isMobile) {
         card.setAttribute("data-longpress-action", "");
         card.addEventListener("prombee-longpress", () => {
@@ -223,8 +224,8 @@ export function mountAttachments({
       actions.className = "attachment-actions";
       const copy = document.createElement("button");
       copy.className = "attachment-reference";
-      copy.textContent = "复制引用";
-      copy.title = "复制此附件的文件名";
+      copy.textContent = t("复制引用");
+      copy.title = t("复制此附件的文件名");
       copy.onclick = async () => {
         try {
           await copyReference(reference(asset));
@@ -236,7 +237,7 @@ export function mountAttachments({
       if (isMobile) {
         const more = document.createElement("button");
         more.textContent = "⋯";
-        more.setAttribute("aria-label", "附件操作");
+        more.setAttribute("aria-label", t("附件操作"));
         more.onclick = () => {
           const { left, bottom } = more.getBoundingClientRect();
           showContextMenu(asset, { clientX: left, clientY: bottom });
@@ -246,7 +247,7 @@ export function mountAttachments({
       const remove = document.createElement("button");
       remove.className = "attachment-remove";
       remove.textContent = "×";
-      remove.title = "移出本轮附件（保留文件和已有引用）";
+      remove.title = t("移出本轮附件（保留文件和已有引用）");
       remove.onclick = () => {
         remember();
         getDoc().attachments = getDoc().attachments.filter(
@@ -262,7 +263,7 @@ export function mountAttachments({
     const toggle = document.createElement("button");
     toggle.className = "attachment-toggle";
     toggle.textContent = collapsed ? "▾" : "▴";
-    toggle.title = collapsed ? "展开附件栏" : "收起附件栏";
+    toggle.title = collapsed ? t("展开附件栏") : t("收起附件栏");
     toggle.setAttribute("aria-label", toggle.title);
     toggle.setAttribute("aria-expanded", String(!collapsed));
     toggle.setAttribute("aria-controls", "attachmentItems");
@@ -287,12 +288,12 @@ export function mountAttachments({
       };
       menu.append(button);
     }
-    if (isMobile) addAction("复制文件名", () => copyName(asset.name));
+    if (isMobile) addAction(t("复制文件名"), () => copyName(asset.name));
     if (mobileSharing()) {
-      addAction("分享此附件", () => shareFiles([asset.id]));
-      if (copyFiles) addAction("复制文件", () => copyAttachmentFiles([asset.id]));
+      addAction(t("分享此附件"), () => shareFiles([asset.id]));
+      if (copyFiles) addAction(t("复制文件"), () => copyAttachmentFiles([asset.id]));
     }
-    addAction("另存为", async () => {
+    addAction(t("另存为"), async () => {
       const response = await fetch("/api/attachments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -339,7 +340,7 @@ export function mountAttachments({
       window.addEventListener("prombee-clipboard-files", done);
       timer = setTimeout(() => {
         window.removeEventListener("prombee-clipboard-files", done);
-        reject(Error("读取剪贴板超时，请重试或使用添加附件"));
+        reject(Error(t("读取剪贴板超时，请重试或使用添加附件")));
       }, 17000);
       window.webkit.messageHandlers.clipboardFiles.postMessage(
         JSON.stringify({ id }),
@@ -422,7 +423,7 @@ export function mountAttachments({
           }
         });
       if (!event.dataTransfer.files?.length && !paths.length) {
-        notify("请拖入图片文件，或复制图片后粘贴");
+        notify(t("请拖入图片文件，或复制图片后粘贴"));
         return;
       }
       await paste(
@@ -485,7 +486,7 @@ export function mountAttachments({
     const temporary = !files.length && longText(clipboardText);
     if (temporary)
       files.push(
-        new File([clipboardText], "粘贴内容.txt", { type: "text/plain" }),
+        new File([clipboardText], t("粘贴内容.txt"), { type: "text/plain" }),
       );
     const native =
       window.pywebview?.api?.clipboard_files ||

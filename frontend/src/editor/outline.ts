@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { mountEdgeNavigation } from "./edge-navigation";
 import { plain } from "./core";
 import { isMobile } from "./platform";
@@ -78,7 +79,7 @@ export function mountOutline(jump: (id: string) => void) {
       return;
     }
     const headings = nodes.filter(node => node.kind === "heading")
-      .map(node => ({ id: node.id, level: node.level, title: plain(node.html).trim() || "空标题" }));
+      .map(node => ({ id: node.id, level: node.level, title: plain(node.html).trim() || t("空标题") }));
     const signature = JSON.stringify([headings, [...collapsed], selected]);
     if (signature === previous) {
       edges.update();
@@ -102,7 +103,7 @@ export function mountOutline(jump: (id: string) => void) {
         fold.className = "outline-fold";
         const expanded = !collapsed.has(heading.id);
         fold.setAttribute("aria-expanded", String(expanded));
-        fold.setAttribute("aria-label", (expanded ? "收起 " : "展开 ") + heading.title);
+        fold.setAttribute("aria-label", (expanded ? t("收起 ") : t("展开 ")) + heading.title);
         fold.textContent = expanded ? "▾" : "▸";
         fold.onclick = () => {
           if (expanded) collapsed.add(heading.id);

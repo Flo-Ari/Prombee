@@ -1,5 +1,4 @@
-// Identity-preserving animation rig. Every visible surface comes from bee-source.png.
-// bee-alpha.png supplies transparency only; none of its generated RGB is displayed.
+import { t } from "./i18n";
 export const BEE_SOURCE = "bee-source.png";
 export const BEE_ALPHA = "bee-alpha.png";
 export const SOURCE_SCALE = 0.18;
@@ -101,7 +100,7 @@ export function createBeeArt() {
       (image) =>
         new Promise((resolve, reject) => {
           image.onload = resolve;
-          image.onerror = () => reject(new Error("机械蜂原图素材无法加载"));
+          image.onerror = () => reject(new Error(t("机械蜂原图素材无法加载")));
         }),
     ),
   ).then(() => {
@@ -111,7 +110,7 @@ export function createBeeArt() {
       alpha.naturalWidth !== 1536 ||
       alpha.naturalHeight !== 1024
     )
-      throw new Error("机械蜂素材尺寸不匹配");
+      throw new Error(t("机械蜂素材尺寸不匹配"));
     const make = () => {
       const c = document.createElement("canvas");
       c.width = 1536;

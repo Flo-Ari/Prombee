@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { isMobile } from "./platform";
 import { byId as $ } from "./dom";
 export function mountUpdates({ beforeInstall, request = fetch }) {
@@ -10,8 +11,8 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
     updateHint = "",
     canStart = false;
   const busy = ["checking", "downloading", "installing", "restart"];
-  const controls = [["updatesTab", "更新"]];
-  if (!isMobile) controls.push(["settingsTab", "设置"]);
+  const controls = [["updatesTab", t("更新")]];
+  if (!isMobile) controls.push(["settingsTab", t("设置")]);
   function refreshHints() {
     for (const [id, label] of controls) {
       const button = document.getElementById(id);
@@ -37,14 +38,14 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
         : undefined,
     );
     const value = await response.json();
-    if (!response.ok) throw Error(value.error || "更新失败");
+    if (!response.ok) throw Error(value.error || t("更新失败"));
     return value;
   }
   function error(message) {
     installRequested = false;
     working = false;
     clearTimeout(timer);
-    $("updateStatus").textContent = message;
+    $("updateStatus").textContent = t(message);
     $("checkUpdate").disabled = false;
     $("installUpdate").disabled = !canStart;
   }
@@ -55,19 +56,19 @@ export function mountUpdates({ beforeInstall, request = fetch }) {
       (!!value.latest &&
         !["current", "installed", "restart"].includes(value.status));
     updateHint = available
-      ? `可更新至 ${value.latest || "新版本"}，${value.cached || value.status === "ready" ? "已缓存，点击安装更新" : value.status === "downloading" ? "正在后台下载缓存，安装需手动确认" : "等待下载缓存，安装需手动确认"}`
+      ? t("可更新至 {0}，{1}", value.latest || t("新版本"), value.cached || value.status === "ready" ? t("已缓存，点击安装更新") : value.status === "downloading" ? t("正在后台下载缓存，安装需手动确认") : t("等待下载缓存，安装需手动确认"))
       : "";
     canStart = !!value.canInstall && (available || value.status === "installed");
     refreshHints();
     $("currentVersion").textContent = value.current || "—";
     $("latestVersion").textContent = value.latest
-      ? "最新版本 " + value.latest
+      ? t("最新版本 {0}", value.latest)
       : "";
     $("updateStatus").textContent =
-      value.message ||
+      t(value.message) ||
       (value.canInstall
-        ? "点击检查更新"
-        : "浏览器和开发预览可检查版本，请在桌面版中安装更新");
+        ? t("点击检查更新")
+        : t("浏览器和开发预览可检查版本，请在桌面版中安装更新"));
     $("updateProgress").hidden = value.status !== "downloading";
     $("updateProgress").value = value.progress || 0;
     $("checkUpdate").disabled = busy.includes(value.status) || working;

@@ -1,4 +1,4 @@
-/** Closing is bounded even when saving, speech shutdown or recovery fails. */
+import { t } from "./i18n";
 export async function finishClose({
   save,
   preserve,
@@ -12,7 +12,7 @@ export async function finishClose({
       Promise.resolve().then(save),
       new Promise((_, reject) => {
         timer = setTimeout(
-          () => reject(new Error("关闭时保存超时")),
+          () => reject(new Error(t("关闭时保存超时"))),
           timeoutMs,
         );
       }),
@@ -20,7 +20,7 @@ export async function finishClose({
   } catch (error) {
     result = "error";
     try {
-      await preserve(error.message || "关闭时保存失败");
+      await preserve(error.message || t("关闭时保存失败"));
     } catch {}
   } finally {
     clearTimeout(timer);

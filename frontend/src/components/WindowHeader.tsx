@@ -1,15 +1,16 @@
+import { t } from "../editor/i18n";
 import { isMobile } from "../editor/platform";
 // Existing markup and identifiers are preserved for desktop integration.
 export function WindowHeader() {
   const settingsButton = (
     <button
       id="settingsTab"
-      aria-label="设置"
-      title="设置"
+      aria-label={t("设置")}
+      title={t("设置")}
       role="tab"
-      aria-controls={isMobile ? "otherPanel" : "settingsToolbar"}
+      aria-controls="settingsToolbar"
     >
-      {isMobile ? "设置" : (
+      {isMobile ? t("设置") : (
         <svg
           viewBox="0 0 24 24"
           width="18"
@@ -26,13 +27,13 @@ export function WindowHeader() {
       {!isMobile && <span className="update-dot" aria-hidden="true" />}
     </button>
   );
-  const templateTab = <button id="template" role="tab" aria-controls="editorPanel">模板</button>;
-  const libraryTab = <button id="libraryTab" role="tab" aria-controls="libraryPanel">文件</button>;
+  const templateTab = <button id="template" role="tab" aria-controls="editorPanel">{t("模板")}</button>;
+  const libraryTab = <button id="libraryTab" role="tab" aria-controls="libraryPanel">{t("文件")}</button>;
   const pageTabs = (
     <>
-      <button id="compare" role="tab" aria-controls="comparePanel">历史</button>
-      <button id="preview" role="tab" aria-controls="previewPanel">预览</button>
-      <button id="commonTab" role="tab" aria-controls="editorPanel">常用</button>
+      <button id="compare" role="tab" aria-controls="comparePanel">{t("历史")}</button>
+      <button id="preview" role="tab" aria-controls="previewPanel">{t("预览")}</button>
+      <button id="commonTab" role="tab" aria-controls="editorPanel">{t("常用")}</button>
     </>
   );
   return (
@@ -43,8 +44,8 @@ export function WindowHeader() {
           className="brand"
           role="tab"
           aria-controls="editorPanel"
-          aria-label="编写"
-          title="编写"
+          aria-label={t("编写")}
+          title={t("编写")}
         >
           <img className="brand-lockup" src={isMobile ? "logo.svg" : "brand-lockup.svg"} alt="" />
           <span className="logo-glitch" aria-hidden="true"></span>
@@ -52,7 +53,7 @@ export function WindowHeader() {
             {"提示蜂"}
           </span>
         </button>
-        <button id="copy" aria-label="复制提示词" title="复制提示词">
+        <button id="copy" aria-label={t("复制提示词")} title={t("复制提示词")}>
           <span className="copy-circle" aria-hidden="true"></span>
           <svg
             className="copy-icon copy-arr-1"
@@ -73,24 +74,23 @@ export function WindowHeader() {
           </svg>
         </button>
         {!isMobile && templateTab}
-        <button id="newDoc" aria-label="新建" title="新建">
+        <button id="newDoc" aria-label={t("新建")} title={t("新建")}>
           {"＋"}
         </button>
-        <select id="documents" aria-label="切换文档"></select>
-        <button id="deleteRound" aria-label="删除" title="删除">
+        <select id="documents" aria-label={t("切换文档")}></select>
+        <button id="deleteRound" aria-label={t("删除")} title={t("删除")}>
           {"−"}
         </button>
         <span className="separator header-separator" aria-hidden="true"></span>
         {!isMobile && libraryTab}
-        <select id="recentSets" aria-label="最近使用的提示词集"></select>
+        <select id="recentSets" aria-label={t("最近使用的提示词集")}></select>
         <span className="separator header-separator" aria-hidden="true"></span>
         {isMobile ? (
           <div className="window-page-tabs">
             {libraryTab}
             {templateTab}
             {pageTabs}
-            <button id="updatesTab" role="tab" aria-controls="updatesPanel">
-              更新<span className="update-dot" aria-hidden="true"></span>
+            <button id="updatesTab" role="tab" aria-controls="updatesPanel">{t("\n              更新")}<span className="update-dot" aria-hidden="true"></span>
             </button>
             {settingsButton}
           </div>
@@ -104,8 +104,8 @@ export function WindowHeader() {
           className="theme-switch"
           role="switch"
           aria-checked="true"
-          aria-label="主题"
-          title="主题"
+          aria-label={t("主题")}
+          title={t("主题")}
         >
           <span className="theme-toggle">
             <span className="theme-led"></span>
@@ -114,20 +114,20 @@ export function WindowHeader() {
         <button
           id="minimizeWindow"
           data-shortcut-action="collapse"
-          data-shortcut-name="最小化"
-          title="最小化"
-          aria-label="最小化"
+          data-shortcut-name={t("最小化")}
+          title={t("最小化")}
+          aria-label={t("最小化")}
         >
           {"\n          −\n        "}
         </button>
         <button
           id="maximizeWindow"
-          title="最大化 / 还原"
-          aria-label="最大化或还原"
+          title={t("最大化 / 还原")}
+          aria-label={t("最大化或还原")}
         >
           {"\n          □\n        "}
         </button>
-        <button id="closeWindow" title="关闭" aria-label="关闭">
+        <button id="closeWindow" title={t("关闭")} aria-label={t("关闭")}>
           {"×"}
         </button>
       </div>

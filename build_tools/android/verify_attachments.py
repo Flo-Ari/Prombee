@@ -14,6 +14,7 @@ PROMBEE = "io.prombee.android"
 PROBE = "io.prombee.attachmentprobe"
 IMAGE = "prombee-fixture.png"
 DOCUMENT = "prombee-fixture.txt"
+PROMPT = "Attachment verification prompt"
 
 
 def run(*args, timeout=30):
@@ -153,11 +154,14 @@ def verify(apk):
 
         start_editor()
         import_attachment(DOCUMENT)
+        tap(control("正文条目"))
+        adb("shell", "input", "text", PROMPT.replace(" ", "%s"))
         tap(control("复制提示词"))
         time.sleep(1)
         prompt = launch_probe("clipboard")
         assert prompt["types"] == ["text/plain"] and len(prompt["items"]) == 1, prompt
-        assert Path(IMAGE).stem in prompt["items"][0]["text"], prompt
+        assert PROMPT in prompt["items"][0]["text"], prompt
+        print("PASS Android prompt clipboard: text remains separate from shared files", flush=True)
 
         start_editor()
         before = len(probe_log("share"))

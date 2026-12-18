@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { isMobile } from "./platform";
 export function mountMobileBridge() {
   if (!isMobile) return;
@@ -36,7 +37,7 @@ export function mountMobileBridge() {
         body: JSON.stringify({ action: "shareAttachments", files }),
       });
       const result = await response.json();
-      if (!response.ok) throw Error(result.error || "分享附件失败");
+      if (!response.ok) throw Error(result.error || t("分享附件失败"));
     },
     clipboard: (text, files = []) => new Promise<void>((resolve, reject) => {
       const id = crypto.randomUUID();
@@ -47,7 +48,7 @@ export function mountMobileBridge() {
       };
       const timer = setTimeout(() => {
         window.removeEventListener("prombee-android-copy", done as EventListener);
-        reject(Error("复制超时"));
+        reject(Error(t("复制超时")));
       }, 15000);
       window.addEventListener("prombee-android-copy", done as EventListener);
       native.copy(text, JSON.stringify(files), id);

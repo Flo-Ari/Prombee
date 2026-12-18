@@ -1,4 +1,4 @@
-// Automatic persistence stays quiet; only explicit saves display a timed receipt.
+import { t } from "./i18n";
 export function mountSaveStatus(
   root,
   { setTimer = setTimeout, clearTimer = clearTimeout, duration = 5000 } = {},
@@ -13,7 +13,7 @@ export function mountSaveStatus(
   }
   return {
     dismiss,
-    success(text = "已保存到本机") {
+    success(text = t("已保存到本机")) {
       dismiss();
       message = text;
       root.textContent = text;

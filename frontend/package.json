@@ -1,7 +1,7 @@
 {
   "name": "prombee",
   "private": true,
-  "version": "0.9.39",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "test": "node tools/test.mjs",

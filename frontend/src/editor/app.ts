@@ -1,3 +1,4 @@
+import { interfaceLanguage, localizedRoundName, t } from "./i18n";
 import { mountRoles } from "./roles";
 import { mountOutline } from "./outline";
 import { isMobile } from "./platform";
@@ -88,10 +89,10 @@ let multi = false,
   selected = new Set<string>();
 let page = "editor",
   previewSource = null;
-const settingsPages = ["shortcuts", "floating", "updates", "other", "roles"];
+const settingsPages = ["shortcuts", "floating", "updates", "other", "roles", "language"];
 let lastSettingsPage = isMobile ? "other" : "shortcuts";
 let previousPage = "editor";
-const pageGroup = (p) => (settingsPages.includes(p) && (!isMobile || p === "other" || p === "roles") ? "settings" : p);
+const pageGroup = (p) => (settingsPages.includes(p) && (!isMobile || p === "other" || p === "roles" || p === "language") ? "settings" : p);
 function activateTab(target) {
   switchPage(pageGroup(page) === pageGroup(target) ? previousPage : target);
 }
@@ -116,7 +117,7 @@ const doc = () =>
         : currentDoc();
 const editing = () => ["editor", "template", "common"].includes(page);
 function toast(text) {
-  $("toast").textContent = text;
+  $("toast").textContent = t(text);
   $("toast").classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2000);
@@ -140,7 +141,7 @@ const speech = bindSpeech({
       ) ||
       !collection.nodes.includes(node)
     ) {
-      toast("原条目已删除或词集已切换，听写文字：" + text);
+      toast(t("原条目已删除或词集已切换，听写文字：") + text);
       $("speechResult").hidden = false;
       $("speechResult").value = text;
       return;
@@ -291,7 +292,7 @@ function render() {
   applyTheme();
   $("documents").replaceChildren();
   for (const d of state.documents) {
-    const o = element("option", "", d.name + (d.copied ? " ✓" : ""));
+    const o = element("option", "", localizedRoundName(d.name) + (d.copied ? " ✓" : ""));
     o.value = d.id;
     $("documents").append(o);
   }
@@ -307,8 +308,8 @@ function render() {
     common: page === "common",
     emptyLabel:
       state.documents.length || page !== "editor"
-        ? "＋ 添加条目"
-        : "＋ 新建一轮",
+        ? t("＋ 添加条目")
+        : t("＋ 新建一轮"),
     actions: {
       bindContent,
       bindRow,
@@ -453,7 +454,7 @@ function bindRow(n: Entry, row: HTMLElement, drag: HTMLButtonElement) {
       fold.textContent = "▾";
       fold.setAttribute("aria-expanded", "true");
       (fold as HTMLElement).title = shortcutTitle(
-        "折叠",
+        t("折叠"),
         "fold",
         shortcutBindings,
       );
@@ -572,7 +573,7 @@ function syncToolbar(el) {
 function restoreSelection() {
   const el = contentFor(active);
   if (!el) {
-    toast("请先选择文字或条目");
+    toast(t("请先选择文字或条目"));
     return null;
   }
   const saved = selection?.cloneRange();
@@ -721,7 +722,7 @@ async function save() {
     lastSaveError = "";
     revision = result.revision;
     fingerprint = result.fingerprint || fingerprint;
-    if ($("status").textContent.startsWith("保存失败"))
+    if ($("status").textContent.startsWith(t("保存失败")))
       $("status").textContent = "";
     try {
       if (!dirty) localStorage.removeItem("prombee-draft");
@@ -733,9 +734,9 @@ async function save() {
     } catch {}
   } catch (error) {
     dirty = true;
-    lastSaveError = error.message || "未知错误";
+    lastSaveError = error.message || t("未知错误");
     conflict = error instanceof SaveError && error.status === 409;
-    $("status").textContent = "保存失败 · " + lastSaveError;
+    $("status").textContent = t("保存失败 · ") + lastSaveError;
   } finally {
     saveRunning = false;
     refreshSaveIndicator();
@@ -927,13 +928,13 @@ function integrateCurrent() {
 }
 function updateBatch() {
   $("multiSelect").textContent = !multi
-    ? "选择"
+    ? t("选择")
     : selected.size && selected.size === doc().nodes.length
-      ? (isMobile ? "取消" : "取消全选")
-      : "全选";
+      ? (isMobile ? t("取消") : t("取消全选"))
+      : t("全选");
   $("multiSelect").setAttribute("aria-pressed", String(multi));
   $("batchControls").hidden = !multi;
-  $("selectedCount").textContent = `已选 ${selected.size} 项`;
+  $("selectedCount").textContent = t("已选 {0} 项", selected.size);
   $("batchDelete").disabled = $("batchExclude").disabled = !selected.size;
 }
 $("multiSelect").onclick = () => {
@@ -1013,7 +1014,7 @@ function nativeClipboard(text, files = []) {
     const done = (event) => {
       if (event.detail?.id !== id) return;
       cleanup();
-      event.detail.ok ? resolve() : reject(Error("剪贴板写入失败"));
+      event.detail.ok ? resolve() : reject(Error(t("剪贴板写入失败")));
     };
     const cleanup = () => {
       clearTimeout(timer);
@@ -1021,7 +1022,7 @@ function nativeClipboard(text, files = []) {
     };
     const timer = setTimeout(() => {
       cleanup();
-      reject(Error("剪贴板写入超时"));
+      reject(Error(t("剪贴板写入超时")));
     }, 3000);
     window.addEventListener("prombee-clipboard", done);
     try {
@@ -1049,22 +1050,22 @@ async function copyText(text, { jump = true, quiet = false, files = [] } = {}) {
       (window.webkit?.messageHandlers?.clipboardWrite ||
         window.pywebview?.api?.clipboard)
     ) {
-      toast("附件复制失败，内容已保留，请重试");
+      toast(t("附件复制失败，内容已保留，请重试"));
       return false;
     }
     const previous = document.activeElement,
       ranges = [...Array(window.getSelection().rangeCount)].map((_, i) =>
         window.getSelection().getRangeAt(i).cloneRange(),
       );
-    const t = element("textarea");
-    t.value = text;
-    document.body.append(t);
-    t.select();
+    const textarea = element("textarea");
+    textarea.value = text;
+    document.body.append(textarea);
+    textarea.select();
     try {
       success = document.execCommand("copy");
     } catch {
     } finally {
-      t.remove();
+      textarea.remove();
       (previous as HTMLElement)?.focus();
       const selected = window.getSelection();
       selected.removeAllRanges();
@@ -1072,7 +1073,7 @@ async function copyText(text, { jump = true, quiet = false, files = [] } = {}) {
     }
   }
   if (!success) {
-    toast("复制失败，条目已保留");
+    toast(t("复制失败，条目已保留"));
     return false;
   }
   if (!quiet) {
@@ -1081,15 +1082,15 @@ async function copyText(text, { jump = true, quiet = false, files = [] } = {}) {
       files.length &&
         !window.webkit?.messageHandlers?.clipboardWrite &&
         !window.pywebview?.api?.clipboard
-        ? "已复制提示词与附件引用"
-        : "已复制提示词",
+        ? t("已复制提示词与附件引用")
+        : t("已复制提示词"),
     );
   }
   if (jump) {
     try {
       await otherUI.afterCopy();
     } catch (error) {
-      toast("已复制，" + error.message);
+      toast(t("已复制，") + error.message);
     }
   }
   return true;
@@ -1130,19 +1131,19 @@ async function copy() {
     try {
       await flushWorkspace();
     } catch (error) {
-      toast("已复制，复制记录尚未保存：" + error.message);
+      toast(t("已复制，复制记录尚未保存：") + error.message);
     }
     if (!shareSeparately) {
       try {
         await otherUI.afterCopy();
       } catch (error) {
-        toast("已复制，" + error.message);
+        toast(t("已复制，") + error.message);
       }
     }
     const option = [...$("documents").options].find(
       (o) => o.value === collection.id,
     );
-    if (option) option.textContent = collection.name + " ✓";
+    if (option) option.textContent = localizedRoundName(collection.name) + " ✓";
     dropdowns.sync();
   }
 }
@@ -1250,7 +1251,7 @@ function fillRounds(select, fallback) {
   const value = select.value;
   select.replaceChildren();
   for (const d of state.documents) {
-    const option = element("option", "", d.name + (d.copied ? " ✓" : ""));
+    const option = element("option", "", localizedRoundName(d.name) + (d.copied ? " ✓" : ""));
     option.value = d.id;
     select.append(option);
   }
@@ -1275,14 +1276,16 @@ function updatePages() {
   }
   document.body.dataset.page = page;
   const logoImage = $("editorTab").querySelector("img");
-  logoImage.src =
-    isMobile ? "logo.svg" : page === "editor" ? "brand-lockup-active.svg" : "brand-lockup.svg";
+  logoImage.src = isMobile || interfaceLanguage.startsWith("en")
+    ? "logo.svg"
+    : page === "editor" ? "brand-lockup-active.svg" : "brand-lockup.svg";
   $("libraryPanel").hidden = page !== "library";
   $("shortcutsPanel").hidden = page !== "shortcuts";
   $("floatingPanel").hidden = page !== "floating";
   $("updatesPanel").hidden = page !== "updates";
   $("otherPanel").hidden = page !== "other";
   $("rolesPanel").hidden = page !== "roles";
+  $("languagePanel").hidden = page !== "language";
   $("settingsToolbar").hidden = pageGroup(page) !== "settings";
   $("settingsTab").setAttribute(
     "aria-selected",
@@ -1294,6 +1297,7 @@ function updatePages() {
     ["updatesTab", "updates"],
     ["otherTab", "other"],
     ["rolesTab", "roles"],
+    ["languageTab", "language"],
   ]) {
     $(id).setAttribute("aria-selected", String(page === target));
   }
@@ -1325,10 +1329,10 @@ function updatePages() {
   $("paper").setAttribute(
     "aria-label",
     page === "template"
-      ? "模板编辑区"
+      ? t("模板编辑区")
       : page === "common"
-        ? "常用提示词编辑区"
-        : "提示词编辑区",
+        ? t("常用提示词编辑区")
+        : t("提示词编辑区"),
   );
   fillRounds($("hierarchyRound"), currentDoc().id);
   fillRounds(
@@ -1353,13 +1357,13 @@ function updatePreview() {
   $("previewContent").hidden = raw;
   $("rawMarkdown").textContent = text;
   if (text) renderMarkdown(text, $("previewContent"));
-  else $("previewContent").textContent = "没有参与复制的内容。";
+  else $("previewContent").textContent = t("没有参与复制的内容。");
 }
 function updateComparison() {
   const left = state.documents.find((d) => d.id === $("compareLeft").value);
   const right = state.documents.find((d) => d.id === $("compareRight").value);
-  $("leftTitle").textContent = left?.name || "暂无轮次";
-  $("rightTitle").textContent = right?.name || "暂无轮次";
+  $("leftTitle").textContent = left ? localizedRoundName(left.name) : t("暂无轮次");
+  $("rightTitle").textContent = right ? localizedRoundName(right.name) : t("暂无轮次");
   renderComparison(
     toMarkdown(left?.nodes || [], copyOptions()),
     toMarkdown(right?.nodes || [], copyOptions()),
@@ -1367,8 +1371,8 @@ function updateComparison() {
   );
   if (isMobile) for (const row of $("diffRows").children) {
     const cells = row.querySelectorAll<HTMLElement>(".diff-cell");
-    cells[0]?.setAttribute("data-round", "之前 · " + (left?.name || "暂无轮次"));
-    cells[1]?.setAttribute("data-round", "之后 · " + (right?.name || "暂无轮次"));
+    cells[0]?.setAttribute("data-round", t("之前 · ") + (left ? localizedRoundName(left.name) : t("暂无轮次")));
+    cells[1]?.setAttribute("data-round", t("之后 · ") + (right ? localizedRoundName(right.name) : t("暂无轮次")));
   }
   requestAnimationFrame(() => {
     const scroll = $("diffScroll");
@@ -1470,7 +1474,7 @@ $("copyHierarchy").onclick = () => {
   selection = null;
   render();
   changed();
-  toast(`已复制${source.name}的标题层级，可撤销`);
+  toast(t("已复制{0}的标题层级，可撤销", localizedRoundName(source.name)));
 };
 $("copy").onclick = copy;
 async function floatingSettings(enabled?) {
@@ -1485,7 +1489,7 @@ async function floatingSettings(enabled?) {
         },
   );
   const value = await response.json();
-  if (!response.ok) throw Error(value.error || "悬浮球设置保存失败");
+  if (!response.ok) throw Error(value.error || t("悬浮球设置保存失败"));
   $("floatingEnabled").checked = value.enabled !== false;
   window.dispatchEvent(
     new window.CustomEvent("prombee-floating-enabled", {
@@ -1648,6 +1652,27 @@ $("rolesTab").onclick = () => {
   switchPage("roles");
   rolesUI.show();
 };
+$("languageTab").onclick = () => {
+  lastSettingsPage = "language";
+  switchPage("language");
+};
+const languageButtons = document.querySelectorAll<HTMLButtonElement>("[data-interface-language]");
+for (const button of languageButtons) {
+  button.onclick = async () => {
+    if (button.dataset.interfaceLanguage === interfaceLanguage) return;
+    languageButtons.forEach(option => { option.disabled = true; });
+    $("languageStatus").textContent = "";
+    try {
+      await flushWorkspace();
+      await otherUI.setLanguage(button.dataset.interfaceLanguage);
+      try { sessionStorage.setItem("prombee-open-language", "1"); } catch {}
+      location.reload();
+    } catch (error) {
+      $("languageStatus").textContent = t(error.message || "设置保存失败");
+      languageButtons.forEach(option => { option.disabled = false; });
+    }
+  };
+}
 $("otherTab").onclick = () => {
   lastSettingsPage = "other";
   switchPage("other");
@@ -1660,7 +1685,7 @@ $("updatesTab").onclick = () => {
 };
 $("settingsTab").onclick = () => {
   if (isMobile) {
-    activateTab(lastSettingsPage === "roles" ? "roles" : "other");
+    activateTab(pageGroup(lastSettingsPage) === "settings" ? lastSettingsPage : "other");
     if (page === "roles") rolesUI.show();
     if (page === "other") otherUI.show();
     updaterUI.show();
@@ -1675,12 +1700,12 @@ $("settingsTab").onclick = () => {
 const shortcutsUI = isMobile ? { ready: Promise.resolve() } : mountShortcuts($("shortcutsPanel"), {
   onChange: (bindings) => {
     shortcutBindings = bindings;
-    $("headingLevel").dataset.shortcutHint = shortcutTitle("条目等级", "level", bindings);
+    $("headingLevel").dataset.shortcutHint = shortcutTitle(t("条目等级"), "level", bindings);
     dropdowns.sync();
     if ($("insertShortcutHint"))
       $("insertShortcutHint").textContent = bindings.insert
-        ? `添加：${displayCombo(bindings.insert)} → 1–6 立即创建；↑↓ 选择，Enter 添加正文，Esc 取消。`
-        : "添加快捷键未设置";
+        ? t("添加：{0} → 1–6 立即创建；↑↓ 选择，Enter 添加正文，Esc 取消。", displayCombo(bindings.insert))
+        : t("添加快捷键未设置");
     refreshShortcutHints();
     window.webkit?.messageHandlers?.shortcutHints?.postMessage(
       JSON.stringify({ collapse: bindings.collapse }),
@@ -1689,25 +1714,25 @@ const shortcutsUI = isMobile ? { ready: Promise.resolve() } : mountShortcuts($("
 });
 function refreshShortcutHints() {
   for (const [id, action, name] of [
-    ["libraryTab", "library", "文件"],
-    ["template", "template", "模板"],
-    ["newDoc", "newRound", "新建"],
-    ["editorTab", "editor", "编写"],
-    ["compare", "compare", "历史"],
-    ["preview", "preview", "预览"],
-    ["commonTab", "common", "常用"],
-    ["settingsTab", "settings", "设置"],
-    ["theme", "theme", "主题"],
-    ["copy", "copy", "复制提示词"],
+    ["libraryTab", "library", t("文件")],
+    ["template", "template", t("模板")],
+    ["newDoc", "newRound", t("新建")],
+    ["editorTab", "editor", t("编写")],
+    ["compare", "compare", t("历史")],
+    ["preview", "preview", t("预览")],
+    ["commonTab", "common", t("常用")],
+    ["settingsTab", "settings", t("设置")],
+    ["theme", "theme", t("主题")],
+    ["copy", "copy", t("复制提示词")],
     ["multiSelect", "multi", $("multiSelect").textContent],
-    ["deleteEmpty", "deleteEmpty", "排除空项"],
-    ["undo", "undo", "撤销"],
-    ["redo", "redo", "重做"],
-    ["bold", "bold", "粗体"],
-    ["italic", "italic", "斜体"],
-    ["voiceInput", "voice", "语音输入"],
-    ["copyAll", "copyAll", "全部复制"],
-    ["deleteRound", "deleteRound", "删除"],
+    ["deleteEmpty", "deleteEmpty", t("排除空项")],
+    ["undo", "undo", t("撤销")],
+    ["redo", "redo", t("重做")],
+    ["bold", "bold", t("粗体")],
+    ["italic", "italic", t("斜体")],
+    ["voiceInput", "voice", t("语音输入")],
+    ["copyAll", "copyAll", t("全部复制")],
+    ["deleteRound", "deleteRound", t("删除")],
   ]) {
     $(id).dataset.shortcutAction = action;
     $(id).dataset.shortcutName = name;
@@ -1719,22 +1744,22 @@ function refreshShortcutHints() {
       .join("\n");
   }
   for (const [selector, action, name] of [
-    [".add-heading", "insert", "添加"],
-    [".eye", "exclude", "排除"],
-    [".remove", "delete", "删除"],
+    [".add-heading", "insert", t("添加")],
+    [".eye", "exclude", t("排除")],
+    [".remove", "delete", t("删除")],
     [".fold", "fold", null],
-    [".drag-handle", "drag", "拖动排序"],
+    [".drag-handle", "drag", t("拖动排序")],
   ])
     for (const button of $("paper").querySelectorAll(selector))
       (button as HTMLElement).title = shortcutTitle(
         name ||
-          (button.getAttribute("aria-expanded") === "true" ? "折叠" : "展开"),
+          (button.getAttribute("aria-expanded") === "true" ? t("折叠") : t("展开")),
         action,
         shortcutBindings,
       );
   const minimize = document.getElementById("minimizeWindow");
   if (minimize)
-    minimize.title = shortcutTitle("最小化", "collapse", shortcutBindings);
+    minimize.title = shortcutTitle(t("最小化"), "collapse", shortcutBindings);
 }
 document.addEventListener("mouseover", (event) => {
   const button = (event.target as HTMLElement).closest?.(
@@ -2061,12 +2086,12 @@ window.addEventListener("pagehide", () => {
 });
 async function manualSave() {
   if (noSet) {
-    $("status").textContent = "请新建或打开词集";
+    $("status").textContent = t("请新建或打开词集");
     return;
   }
   try {
     await flushWorkspace(true);
-    if (!isMobile) saveStatus.success("已保存到本机");
+    if (!isMobile) saveStatus.success(t("已保存到本机"));
   } catch (error) {
     $("status").textContent = error.message;
   }
@@ -2074,7 +2099,7 @@ async function manualSave() {
 async function recoverWorkspace(reason: string) {
   if (
     !window.confirm(
-      `保存失败：${reason}\n\n是否把当前完整词集另存为恢复副本？请选择一个新文件名。原文件不会被覆盖，保存成功后可继续切换。`,
+      t("保存失败：{0}\n\n是否把当前完整词集另存为恢复副本？请选择一个新文件名。原文件不会被覆盖，保存成功后可继续切换。", reason),
     )
   )
     return false;
@@ -2084,10 +2109,10 @@ async function recoverWorkspace(reason: string) {
     const picker = await fetch("/api/picker", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "save", initial: "提示词-恢复副本.txt" }),
+      body: JSON.stringify({ kind: "save", initial: t("提示词-恢复副本.txt") }),
     });
     const picked = await picker.json();
-    if (!picker.ok) throw new Error(picked.error || "无法选择保存位置");
+    if (!picker.ok) throw new Error(picked.error || t("无法选择保存位置"));
     if (!picked.path) return false;
     const response = await fetch("/api/library", {
       method: "POST",
@@ -2100,14 +2125,14 @@ async function recoverWorkspace(reason: string) {
       }),
     });
     const registry = await response.json();
-    if (!response.ok) throw new Error(registry.error || "恢复副本保存失败");
+    if (!response.ok) throw new Error(registry.error || t("恢复副本保存失败"));
     const loaded = await fetch(
       "/api/state?setId=" + encodeURIComponent(registry.active),
     );
     const envelope = await loaded.json();
     if (!loaded.ok)
       throw new Error(
-        envelope.error || "副本已写入，但未能打开，请从文件页打开该副本",
+        envelope.error || t("副本已写入，但未能打开，请从文件页打开该副本"),
       );
     clearTimeout(saveTimer);
     acceptWorkspace(envelope);
@@ -2128,10 +2153,10 @@ async function flushWorkspace(allowRecovery = false) {
     await new Promise((resolve) => setTimeout(resolve, 30));
   if (dirty && !conflict && !saveRunning) await save();
   if (dirty || conflict || saveRunning) {
-    const reason = lastSaveError || "保存仍在进行，请稍后重试";
+    const reason = lastSaveError || t("保存仍在进行，请稍后重试");
     if (allowRecovery && !saveRunning && (await recoverWorkspace(reason)))
       return;
-    throw new Error("当前内容尚未保存：" + reason);
+    throw new Error(t("当前内容尚未保存：") + reason);
   }
 }
 function acceptWorkspace(data) {
@@ -2159,15 +2184,15 @@ function acceptWorkspace(data) {
   if (!state.template) {
     state.template = {
       id: "template",
-      name: "模板",
+      name: t("模板"),
       nodes: hierarchyNodes(currentDoc().nodes),
     };
   }
   if (!state.common) {
     state.common = {
       id: "common",
-      name: "常用",
-      nodes: [makeNode("heading", 1, "常用"), makeNode()],
+      name: t("常用"),
+      nodes: [makeNode("heading", 1, t("常用")), makeNode()],
     };
   }
   if (installCommonPresets(state.common)) dirty = true;
@@ -2241,7 +2266,7 @@ const attachments = mountAttachments({
 $("clearUserData").onclick = async () => {
   if (
     !window.confirm(
-      "清除设置、分组和最近使用记录？磁盘上的 TXT 词集及附件会保留。",
+      t("清除设置、分组和最近使用记录？磁盘上的 TXT 词集及附件会保留。"),
     )
   )
     return;
@@ -2283,7 +2308,7 @@ try {
     refreshSaveIndicator();
     page = "library";
     render();
-    $("status").textContent = "请选择或新建词集";
+    $("status").textContent = t("请选择或新建词集");
   } else acceptWorkspace(data);
   if (
     !noSet &&
@@ -2318,7 +2343,7 @@ try {
     dirty = true;
     render();
     changed();
-    toast("已恢复上次未完成保存的编辑");
+    toast(t("已恢复上次未完成保存的编辑"));
   }
   libraryUI = createLibraryUI({
     beforeAction: () => flushWorkspace(true),
@@ -2336,7 +2361,7 @@ try {
       setId = null;
       refreshSaveIndicator();
       switchPage("library");
-      $("status").textContent = "请新建或打开词集";
+      $("status").textContent = t("请新建或打开词集");
     },
   });
   $("libraryTab").onclick = () => {
@@ -2346,6 +2371,15 @@ try {
   };
   await libraryUI.refresh();
   await shortcutsUI.ready;
+  let reopenLanguage = false;
+  try {
+    reopenLanguage = sessionStorage.getItem("prombee-open-language") === "1";
+    sessionStorage.removeItem("prombee-open-language");
+  } catch {}
+  if (reopenLanguage) {
+    lastSettingsPage = "language";
+    switchPage("language");
+  }
   updaterUI.start();
   window.prombeeReady = true;
   window.pywebview?.api?.mascot?.({ action: "editorReady" });

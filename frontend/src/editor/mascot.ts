@@ -1,13 +1,14 @@
+import { t } from "./i18n";
 import { alphaRegions } from "./hit-regions";
 import { createBeeArt, articulatedMouth, STINGER_TIP } from "./bee-art";
 import "./brand.js";
 // Reference-image mascot: original pixels on an articulated transparent rig.
 export const IDLE_DELAY = 60_000;
 export const SCENES = [
-  { name: "机甲除虫", duration: 16_000 },
-  { name: "低功耗休眠", duration: 14_000 },
-  { name: "机械花蕊 · Token 充能", duration: 16_000 },
-  { name: "蜂针击碎屏幕", duration: 5_200 },
+  { name: t("机甲除虫"), duration: 16_000 },
+  { name: t("低功耗休眠"), duration: 14_000 },
+  { name: t("机械花蕊 · Token 充能"), duration: 16_000 },
+  { name: t("蜂针击碎屏幕"), duration: 5_200 },
 ];
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const ease = (t) => t * t * (3 - 2 * t);
@@ -1477,11 +1478,11 @@ export function mountMascot(
     nextIdle = performance.now() + IDLE_DELAY;
     menu.replaceChildren();
     for (const [label, name] of [
-      ["打开编辑器", "open"],
-      ["隐藏悬浮球", "hide"],
-      [enabled ? "取消动画" : "开启动画", "toggle"],
-      direction === "right" ? ["← 向左飞行", "left"] : ["向右飞行 →", "right"],
-      ...SCENES.map((s, i) => [`播放待机动画 ${i + 1}`, `scene${i}`]),
+      [t("打开编辑器"), "open"],
+      [t("隐藏悬浮球"), "hide"],
+      [enabled ? t("取消动画") : t("开启动画"), "toggle"],
+      direction === "right" ? [t("← 向左飞行"), "left"] : [t("向右飞行 →"), "right"],
+      ...SCENES.map((s, i) => [t("播放待机动画 {0}", i + 1), `scene${i}`]),
     ]) {
       const b = document.createElement("button");
       b.type = "button";

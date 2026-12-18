@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { isMobile } from "./platform";
 import { byId as $ } from "./dom";
 import { bindHoldDrag } from "./reorder";
@@ -12,6 +13,11 @@ const el = <K extends keyof HTMLElementTagNameMap>(
   if (cls) n.className = cls;
   return n;
 };
+function setLabel({ name, temporary }) {
+  const index = temporary && /^临时词集(\d+)$/.exec(name)?.[1];
+  return index ? t("临时词集{0}", index) : name;
+}
+
 export function createLibraryUI({
   beforeAction,
   onOpen,
@@ -46,7 +52,7 @@ export function createLibraryUI({
         : undefined,
     );
     const value = await response.json();
-    if (!response.ok) throw new Error(value.error || "操作失败");
+    if (!response.ok) throw new Error(value.error || t("操作失败"));
     return value;
   }
   const run = (fn) => async (_event?: unknown) => {
@@ -89,7 +95,7 @@ export function createLibraryUI({
   function editName(parent, value, commit, cancel = () => paint()) {
     const input = el("input");
     input.value = value;
-    input.setAttribute("aria-label", "名称");
+    input.setAttribute("aria-label", t("名称"));
     parent.replaceChildren(input);
     let done = false;
     const finish = () => {
@@ -144,25 +150,25 @@ export function createLibraryUI({
     }
     if (registry.temporaryDirectory)
       $("createTemporarySet").title =
-        "新建临时词集，无需选择位置。保存到：" + registry.temporaryDirectory;
+        t("新建临时词集，无需选择位置。保存到：") + registry.temporaryDirectory;
     const selected = getSetId(),
       recent = [...registry.sets].sort((a, b) => b.lastOpened - a.lastOpened);
     if (!registry.groups?.some((g) => g.id === groupFilter))
       groupFilter = "ungrouped";
     $("recentSets").replaceChildren();
     for (const s of recent.filter((s, i) => i < 12 || s.id === selected)) {
-      const o = el("option", s.name);
+      const o = el("option", setLabel(s));
       o.value = s.id;
       o.title = s.path;
       $("recentSets").append(o);
     }
     if (!selected) {
-      const placeholder = el("option", "选择词集");
+      const placeholder = el("option", t("选择词集"));
       placeholder.value = "";
       placeholder.disabled = true;
       $("recentSets").prepend(placeholder);
     }
-    const temporary = el("option", "新建词集");
+    const temporary = el("option", t("新建词集"));
     temporary.value = "__temporary__";
     temporary.dataset.action = "createTemporarySet";
     $("recentSets").append(temporary);
@@ -176,31 +182,31 @@ export function createLibraryUI({
     for (const g of groups) {
       const row = el("div", undefined, "group-row");
       row.dataset.id = g.id;
-      const name = el("button", (g.pinned ? "⌖ " : "") + g.name, "group-name");
+      const name = el("button", (g.pinned ? "⌖ " : "") + (g.id === "ungrouped" ? t("未分组") : g.name), "group-name");
       name.classList.toggle("active", groupFilter === g.id);
       name.onclick = () => {
         groupFilter = g.id;
         paint();
       };
       const menu = el("button", "⋯", "group-menu");
-      menu.setAttribute("aria-label", "编辑分组：" + g.name);
+      menu.setAttribute("aria-label", t("编辑分组：") + g.name);
       menu.onclick = () =>
         popup(menu, [
           [
-            g.pinned ? "取消置顶" : "置顶",
+            g.pinned ? t("取消置顶") : t("置顶"),
             () => act({ action: "pinGroup", id: g.id }),
           ],
           ...(g.id === "ungrouped"
             ? []
             : [
                 [
-                  "重命名",
+                  t("重命名"),
                   () =>
                     editName(row, g.name, (name) =>
                       act({ action: "renameGroup", id: g.id, name }),
                     ),
                 ],
-                ["删除", () => act({ action: "deleteGroup", id: g.id })],
+                [t("删除"), () => act({ action: "deleteGroup", id: g.id })],
               ]),
         ]);
       row.append(name, menu);
@@ -255,15 +261,15 @@ export function createLibraryUI({
     )) {
       const row = el("div", undefined, "set-row"),
         info = el("div", undefined, "set-info"),
-        name = el("button", s.name, "set-name");
-      name.title = "点击重命名词集";
+        name = el("button", setLabel(s), "set-name");
+      name.title = t("点击重命名词集");
       name.onclick = () =>
         editName(line, s.name, (name) =>
           act({ action: "renameSet", id: s.id, name }),
         );
       info.append(name, el("small", s.path));
       const actions = el("div", undefined, "set-actions"),
-        group = el("button", "分组", "assign-group");
+        group = el("button", t("分组"), "assign-group");
       group.onclick = () =>
         popup(
           group,
@@ -272,11 +278,11 @@ export function createLibraryUI({
             () => act({ action: "assignGroup", id: s.id, groupId: g.id }),
           ]),
         );
-      const jump = el("button", "跳转");
-      jump.title = "打开这个词集并返回编写";
+      const jump = el("button", t("跳转"));
+      jump.title = t("打开这个词集并返回编写");
       jump.onclick = run(() => act({ action: "activateSet", id: s.id }, true));
-      const saveAs = el("button", "另存为");
-      saveAs.title = "在所选位置保存一份独立的 TXT 副本";
+      const saveAs = el("button", t("另存为"));
+      saveAs.title = t("在所选位置保存一份独立的 TXT 副本");
       saveAs.onclick = run(async () => {
         await beforeAction();
         const value = await request("/api/picker", {
@@ -286,8 +292,8 @@ export function createLibraryUI({
         if (value.path)
           await act({ action: "saveAsSet", id: s.id, path: value.path });
       });
-      const remove = el("button", "删除");
-      remove.title = "从词集管理移除，保留 TXT 文件";
+      const remove = el("button", t("删除"));
+      remove.title = t("从词集管理移除，保留 TXT 文件");
       remove.onclick = run(() => act({ action: "deleteSet", id: s.id }));
       actions.append(group, jump, saveAs, remove);
       const line = el("div", undefined, "set-name-line");
@@ -297,12 +303,12 @@ export function createLibraryUI({
       $("setsList").append(row);
     }
     if (!$("setsList").children.length)
-      $("setsList").append(el("p", "此分组暂无词集", "muted"));
+      $("setsList").append(el("p", t("此分组暂无词集"), "muted"));
   }
   $("newGroup").onclick = () => {
     const row = el("div", undefined, "group-row");
     $("groupsList").append(row);
-    editName(row, "新分组", (name) => act({ action: "createGroup", name }));
+    editName(row, t("新分组"), (name) => act({ action: "createGroup", name }));
   };
   async function pick(kind) {
     if (picking) return;
@@ -340,7 +346,7 @@ export function createLibraryUI({
     if (!isMobile) {
       location = "";
       $("libraryCreate").disabled = true;
-      $("chosenLocation").textContent = "尚未选择保存位置";
+      $("chosenLocation").textContent = t("尚未选择保存位置");
     }
   });
   const createTemporary = () =>
