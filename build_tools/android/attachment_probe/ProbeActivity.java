@@ -12,6 +12,7 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.util.Log;
 import android.widget.TextView;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -97,10 +98,14 @@ public class ProbeActivity extends Activity {
     private JSONObject describe(Uri uri) throws Exception {
         try (InputStream input = getContentResolver().openInputStream(uri)) {
             if (input == null) throw new IllegalStateException("unable to open shared file");
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) bytes.write(buffer, 0, count);
             return new JSONObject()
                 .put("name", uri.getLastPathSegment())
                 .put("type", getContentResolver().getType(uri))
-                .put("sha256", hash(input.readAllBytes()));
+                .put("sha256", hash(bytes.toByteArray()));
         }
     }
 
