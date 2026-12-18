@@ -26,7 +26,8 @@ UninstallDisplayName={cm:PrombeeName}
 VersionInfoDescription=Prombee
 VersionInfoProductName=Prombee
 Uninstallable=yes
-CloseApplications=yes
+; The updater waits for Prombee to exit. AppMutex also guards manual installs.
+CloseApplications=no
 AppMutex=Prombee.Desktop
 LicenseFile=..\..\..\LICENSE
 [Languages]

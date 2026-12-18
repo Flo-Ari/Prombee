@@ -110,7 +110,10 @@ jobs:
           # Updating must retain every saved byte; only explicit uninstall purges.
           $floating = Join-Path $install 'data/floating.json'
           Set-Content $floating '{"orb_enabled":false,"enabled":false,"direction":"right"}'
-          $saved = Get-FileHash -Path @((Join-Path $install 'data/library.json'), $floating)
+          $preferences = Join-Path $install 'data/other.json'
+          Set-Content $preferences '{"enabled":true,"language":"en-GB"}'
+          Write-Host 'Hashing the installed workspace and preferences'
+          $saved = Get-FileHash -Path @((Join-Path $install 'data/library.json'), $floating, $preferences)
           Invoke-InstallerPhase 'upgrade' $setup $installFlags
           foreach ($file in $saved) {
             if ((Get-FileHash $file.Path).Hash -ne $file.Hash) { throw "Upgrade changed user data: $($file.Path)" }
