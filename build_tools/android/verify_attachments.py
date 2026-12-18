@@ -14,6 +14,7 @@ PROMBEE = "io.prombee.android"
 PROBE = "io.prombee.attachmentprobe"
 IMAGE = "prombee-fixture.png"
 DOCUMENT = "prombee-fixture.txt"
+IMPORTED_DOCUMENT = "prombee-fixture(1).txt"
 PROMPT = "Attachment verification prompt"
 
 
@@ -96,7 +97,7 @@ def control(label, package=PROMBEE):
     return wait_for(lambda: find_node({label}, package), label)
 
 
-def import_attachment(name):
+def import_attachment(name, imported_name=None):
     tap(control("添加附件"))
     root_labels = {"Show roots", "Open navigation drawer", "打开导航抽屉"}
     node = wait_for(lambda: find_node({name, *root_labels}), "Android file picker")
@@ -105,7 +106,7 @@ def import_attachment(name):
         tap(wait_for(lambda: find_node({"Downloads", "下载内容", "下载"}), "Downloads folder"))
         node = wait_for(lambda: find_node({name}), name)
     tap(node)
-    control(name)
+    control(imported_name or name)
 
 
 def probe_log(kind):
@@ -153,8 +154,10 @@ def verify(apk):
         print("PASS Android touch hold: complete filename copied as plain text", flush=True)
 
         start_editor()
-        import_attachment(DOCUMENT)
-        tap(control("正文条目"))
+        # Prompt references omit extensions, so names with the same stem
+        # are made distinct even when their file types differ.
+        import_attachment(DOCUMENT, IMPORTED_DOCUMENT)
+        tap(control("写下一条要求…"))
         adb("shell", "input", "text", PROMPT.replace(" ", "%s"))
         tap(control("复制提示词"))
         time.sleep(1)
@@ -169,7 +172,7 @@ def verify(apk):
         tap(wait_for(lambda: find_node({"Prombee Attachment Probe"}), "probe on the Android Sharesheet"))
         share = wait_for(lambda: next(iter(probe_log("share")[before:]), None), "shared attachments from the receiver")
         assert share["action"] == "android.intent.action.SEND_MULTIPLE", share
-        assert share["files"] == [image, {"name": DOCUMENT, **expected[DOCUMENT]}], share
+        assert share["files"] == [image, {"name": IMPORTED_DOCUMENT, **expected[DOCUMENT]}], share
         print("PASS Android Sharesheet: two original attachments, matching MIME types and bytes", flush=True)
 
 

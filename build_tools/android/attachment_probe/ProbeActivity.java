@@ -25,7 +25,7 @@ import org.json.JSONObject;
 public class ProbeActivity extends Activity {
     private static final String TAG = "PrombeeAttachmentProbe";
     private static final String PNG =
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j7xkAAAAASUVORK5CYII=";
+        "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGNQTH6NFTEMLQkAp1VbweV5gAEAAAAASUVORK5CYII=";
     private boolean clipboardChecked;
 
     @Override public void onCreate(Bundle state) {
