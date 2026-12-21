@@ -54,7 +54,8 @@ def main():
                 if hasattr(self,'floating') and self.floating.mode=='orb':self.floating.open()
                 else:
                     if hasattr(self,'floating'):
-                        self.floating.mode='editor';self.floating.hidden_by_user=False
+                        # Restoring the editor leaves the user's orb choice in effect.
+                        self.floating.mode='editor'
                     self.window.unminimize();self.window.present()
                 return
             self.window=Gtk.ApplicationWindow(application=self,title=app_name())

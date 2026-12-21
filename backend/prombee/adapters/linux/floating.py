@@ -178,9 +178,8 @@ class GtkFloating:
 
     def active_changed(self, window, _):
         # Losing focus (including Alt+Tab) must leave the editor unchanged.
-        if window.is_active():
-            self.hidden_by_user=False
-            if self.mode=='orb' and self.background:self.dismiss_background()
+        if window.is_active() and self.mode=='orb' and self.background:
+            self.dismiss_background()
 
     def dismiss_background(self):
         self.orb_rect=self.x.position(self.orb)
@@ -196,9 +195,7 @@ class GtkFloating:
     def editor_state_changed(self,surface,_):
         self.window_state()
         minimized=bool(surface.get_state() & self.Gdk.ToplevelState.MINIMIZED)
-        if not minimized and self.mode!='hidden':
-            self.hidden_by_user=False
-        elif self.mode=='editor' and not self.hidden_by_user and self.preferences.orb_enabled:
+        if minimized and self.mode=='editor' and not self.hidden_by_user and self.preferences.orb_enabled:
             # Also handle taskbar / WM keyboard minimization. Restore without focus
             # before immediately hiding the editor.
             self.window.unminimize()
@@ -286,9 +283,10 @@ class GtkFloating:
             if self.mode=='orb':self.x.input_region(self.orb,rectangles=getattr(self,'hit_rectangles',[]))
 
     def collapse(self,background=False):
+        if background and self.hidden_by_user:return
         if not self.preferences.orb_enabled:
             self.window.minimize();return
-        if self.mode!='editor':return
+        if self.mode not in ('editor','hidden'):return
         if not self.ready:self.pending=True;return
         self.hidden_by_user=False;self.menu_open=False
         if not self.orb_rect:
@@ -324,5 +322,5 @@ class GtkFloating:
 
     def hide(self):
         if self.mode=='orb':self.orb_rect=self.x.position(self.orb);self.preferences.save_position(self.orb_rect)
-        self.menu_open=False;self.hidden_by_user=True;self.mode='hidden'
+        self.pending=False;self.menu_open=False;self.hidden_by_user=True;self.mode='hidden'
         self.orb.set_visible(False);self.emit('pause');self.window.present();self.window.minimize();return True

@@ -2322,6 +2322,9 @@ try {
     if (draft.commonRevision !== commonRevision) {
       if (draft.commonRevision == null) mergeLegacyCommonDraft(sharedCommon, state.common);
       state.common = sharedCommon;
+    } else {
+      state.common ??= sharedCommon;
+      installCommonPresets(state.common);
     }
     for (const collection of [
       ...state.documents,

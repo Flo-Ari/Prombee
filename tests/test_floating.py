@@ -171,6 +171,41 @@ class FloatingTests(unittest.TestCase):
             control.active_changed(SimpleNamespace(is_active=lambda:active),None)
         self.assertEqual(control.mode,'editor')
 
+    def test_linux_hide_survives_editor_restore_until_explicit_collapse(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from prombee.adapters.linux.floating import GtkFloating
+
+        control=GtkFloating.__new__(GtkFloating)
+        control.mode='orb';control.background=False;control.ready=True
+        control.completed_switches=1;control.pending=True
+        control.preferences=SimpleNamespace(orb_enabled=True,save_position=Mock())
+        control.window=Mock();control.orb=Mock();control.emit=Mock()
+        control.x=Mock();control.x.position.return_value=(1,2,520,420)
+        control.Gdk=SimpleNamespace(ToplevelState=SimpleNamespace(MINIMIZED=1))
+        control.editor=None
+        control.command({'action':'hide'})
+        self.assertFalse(control.pending)
+        control.orb.set_visible.assert_called_once_with(False)
+        self.assertTrue(control.hidden_by_user)
+
+        for mode in ('hidden','editor'):
+            # GTK can restore the editor via the WM or activate the application.
+            control.mode=mode
+            for minimized in (0,1,0):
+                control.active_changed(SimpleNamespace(is_active=lambda:not minimized),None)
+                control.editor_state_changed(SimpleNamespace(get_state=lambda:minimized),None)
+            control.collapse(background=True)
+            control.orb.present.assert_not_called()
+            control.orb.set_visible.assert_called_once_with(False)
+            self.assertTrue(control.hidden_by_user)
+
+        control.command({'action':'collapse'})
+        control.orb.present.assert_called_once_with()
+        control.emit.assert_called_with('show')
+        self.assertFalse(control.hidden_by_user)
+        self.assertEqual(control.mode,'orb')
+
     def test_windows_only_real_minimization_shows_orb(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, patch
