@@ -42,11 +42,11 @@ export function mountDropdowns(root = document) {
       p = opened.popup,
       id = opened.select.id;
     const baseWidth = Math.max(r.width, isMobile ? 108 : 180);
-    const matchTrigger = ["documents", "recentSets", "copyJumpTarget"].includes(id);
-    const menuWidth = id === "font" ? Math.max(baseWidth, 152)
-      : id === "listType" ? Math.max(baseWidth, 120)
+    const menuWidth = id === "copyJumpTarget" ? r.width
+      : id === "recentSets" || id === "font" ? Math.max(baseWidth, 160)
+      : id === "documents" || id === "listType" ? Math.max(baseWidth, 120)
       : id === "headingLevel" ? baseWidth * .6 : baseWidth;
-    const width = Math.min(matchTrigger ? r.width : menuWidth, window.innerWidth - 16);
+    const width = Math.min(menuWidth, window.innerWidth - 16);
     p.style.width = width + "px";
     if (["recentSets", "documents"].includes(id))
       p.style.setProperty("--dropdown-option-size", window.getComputedStyle(opened.trigger).fontSize);
