@@ -1098,10 +1098,12 @@ body.dark .fold {
   outline: 1px solid var(--blue);
   outline-offset: -1px;
 }
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   .shortcut-rows {
     grid-template-columns: 1fr;
   }
+}
+@media (max-width: 760px) {
   #shortcutsPanel {
     margin: 16px;
     padding: 20px;
