@@ -463,12 +463,8 @@ html:not(.mobile) #otherPanel #clearUserData {
   border-bottom: 1px solid var(--line);
 }
 
-.language-options {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-evenly;
-  gap: 8px;
-}
-.language-options button {
-  padding-inline: 10px;
+#interfaceLanguage {
+  min-height: 44px;
+  width: min(100%, 16rem);
+  touch-action: manipulation;
 }

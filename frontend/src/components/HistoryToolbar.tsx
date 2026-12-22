@@ -1,4 +1,4 @@
-import { t } from "../editor/i18n";
+import { shortLabel, t } from "../editor/i18n";
 export function HistoryToolbar() {
   return (
     <div
@@ -9,12 +9,12 @@ export function HistoryToolbar() {
       hidden={true}
     >
       <label>
-        {t("左侧轮次\n        ")}
-        <select id="compareLeft"></select>
+        {shortLabel("左侧轮次")}
+        <select id="compareLeft" aria-label={t("左侧轮次")}></select>
       </label>
       <label>
-        {t("右侧轮次\n        ")}
-        <select id="compareRight"></select>
+        {shortLabel("右侧轮次")}
+        <select id="compareRight" aria-label={t("右侧轮次")}></select>
       </label>
       <span className="toolbar-note">{t("红色为删除 · 绿色为新增")}</span>
     </div>

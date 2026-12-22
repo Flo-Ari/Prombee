@@ -8,14 +8,25 @@ test('React shell preserves every existing control ID, type, label, option and n
   const before = new JSDOM(await readFile(new URL('./fixtures/editor-compatibility.html', import.meta.url), 'utf8')).window.document;
   const after = new JSDOM(await reactFixture(new URL('../dist/index.html', import.meta.url), 'utf8')).window.document;
   const original = [...before.querySelectorAll('[id]')];
-  const added = ["cancelRole", "languagePanel", "languageStatus", "languageTab", "outline", "outlineEdges", "outlineEntries", "outlineResize", "outlineToggle", "roleForm", "roleName", "roleStatus", "rolesList", "rolesPanel", "rolesTab", "submitRole"];
+  const added = ["cancelRole", "interfaceLanguage", "languagePanel", "languageStatus", "languageTab", "outline", "outlineEdges", "outlineEntries", "outlineResize", "outlineToggle", "roleForm", "roleName", "roleStatus", "rolesList", "rolesPanel", "rolesTab", "submitRole"];
   assert.deepEqual([...after.querySelectorAll('[id]:not(#root)')]
     .filter(element => !before.getElementById(element.id))
     .map(element => element.id).sort(), added);
   const updatedAttributes = {
     installUpdate: { title: "安装已检查到的更新" },
     listType: { "aria-label": "正文序号" },
-    deleteEmpty: { title: "复制时排除空标题和空正文；保留原始条目" },
+    clear: { "aria-label": "清除格式", title: "清除格式" },
+    collapseEmptyHeadings: { "aria-label": "收起空标题" },
+    compareLeft: { "aria-label": "左侧轮次" },
+    compareRight: { "aria-label": "右侧轮次" },
+    copyHierarchy: { "aria-label": "更新层级", title: "更新层级" },
+    copyJumpEnabled: { "aria-label": "应用跳转" },
+    autoSort: { "aria-label": "改变条目顺序" },
+    createTemporarySet: { "aria-label": "临时词集" },
+    deleteEmpty: { "aria-label": "排除空项", title: "复制时排除空标题和空正文；保留原始条目" },
+    floatingButton: { "aria-label": "悬浮球", title: "悬浮球" },
+    previewRendered: { "aria-label": "Markdown 预览", title: "Markdown 预览" },
+    previewRaw: { "aria-label": "原始 Markdown", title: "原始 Markdown" },
   };
   for (const control of original) {
     const current = after.getElementById(control.id);

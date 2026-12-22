@@ -1,4 +1,4 @@
-import { t } from "../editor/i18n";
+import { shortLabel, t } from "../editor/i18n";
 import { isMobile } from "../editor/platform";
 // Existing markup and identifiers are preserved for desktop integration.
 export function WindowHeader() {
@@ -10,20 +10,18 @@ export function WindowHeader() {
       role="tab"
       aria-controls="settingsToolbar"
     >
-      {isMobile ? t("设置") : (
-        <svg
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          aria-hidden="true"
-        >
-          <path d="m9 3-1 3-3 1-2 5 2 5 3 1 1 3h6l1-3 3-1 2-5-2-5-3-1-1-3Z"></path>
-          <circle cx="12" cy="12" r="3.5"></circle>
-        </svg>
-      )}
+      <svg
+        viewBox="0 0 24 24"
+        width="18"
+        height="18"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        aria-hidden="true"
+      >
+        <path d="m9 3-1 3-3 1-2 5 2 5 3 1 1 3h6l1-3 3-1 2-5-2-5-3-1-1-3Z"></path>
+        <circle cx="12" cy="12" r="3.5"></circle>
+      </svg>
       {!isMobile && <span className="update-dot" aria-hidden="true" />}
     </button>
   );
@@ -31,9 +29,18 @@ export function WindowHeader() {
   const libraryTab = <button id="libraryTab" role="tab" aria-controls="libraryPanel">{t("文件")}</button>;
   const pageTabs = (
     <>
-      <button id="compare" role="tab" aria-controls="comparePanel">{t("历史")}</button>
-      <button id="preview" role="tab" aria-controls="previewPanel">{t("预览")}</button>
-      <button id="commonTab" role="tab" aria-controls="editorPanel">{t("常用")}</button>
+      <button id="compare" role="tab" aria-controls="comparePanel"
+        aria-label={isMobile ? t("历史") : undefined} title={isMobile ? t("历史") : undefined}>
+        {isMobile ? shortLabel("历史") : t("历史")}
+      </button>
+      <button id="preview" role="tab" aria-controls="previewPanel"
+        aria-label={isMobile ? t("预览") : undefined} title={isMobile ? t("预览") : undefined}>
+        {isMobile ? shortLabel("预览") : t("预览")}
+      </button>
+      <button id="commonTab" role="tab" aria-controls="editorPanel"
+        aria-label={isMobile ? t("常用") : undefined} title={isMobile ? t("常用") : undefined}>
+        {isMobile ? <span aria-hidden="true">★</span> : t("常用")}
+      </button>
     </>
   );
   return (

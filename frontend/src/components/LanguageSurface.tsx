@@ -4,15 +4,12 @@ export function LanguageSurface() {
   return (
     <section id="languagePanel" className="settings-card" role="tabpanel"
       aria-labelledby="languageTab" hidden>
-      <h2>{t("语言")}</h2>
-      <div className="language-options" role="group" aria-label={t("界面语言")}>
+      <h2><label htmlFor="interfaceLanguage">{t("界面语言")}</label></h2>
+      <select id="interfaceLanguage" data-native="" defaultValue={interfaceLanguage}>
         {languageOptions.map(({ code, name }) => (
-          <button key={code} data-interface-language={code} lang={code}
-            className="button-state" type="button" aria-pressed={code === interfaceLanguage}>
-            {name}
-          </button>
+          <option key={code} value={code} lang={code}>{name}</option>
         ))}
-      </div>
+      </select>
       <p id="languageStatus" role="status"></p>
     </section>
   );

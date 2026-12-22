@@ -46,11 +46,16 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  column-gap: clamp(2px, 1.3vw, 8px);
+  column-gap: clamp(2px, .6vw, 8px);
   row-gap: 4px;
   order: 8;
 }
-.mobile .window-page-tabs button { padding-inline:3px; font-size:13px; }
+.mobile .window-page-tabs button { padding-inline:2px; font-size:12px; white-space:nowrap; }
+.mobile .window-page-tabs :is(#settingsTab,#commonTab) {
+  display:inline-grid;
+  place-items:center;
+  min-width:30px;
+}
 .mobile .window-page-tabs #updatesTab > .update-dot {
   top: 2px;
   right: 2px;
@@ -81,8 +86,12 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
   order: 2;
 }
 .mobile #editorToolbar.formatting-open > #mobileFormatControls { display: flex; }
-.mobile #editorToolbar #size { width:68px !important; min-width:68px; height:28px; min-height:28px; padding-inline:6px; }
+.mobile #editorToolbar #size { width:48px !important; min-width:48px; height:28px; min-height:28px; padding-inline:4px; }
 .mobile #editorToolbar .color-control { height:28px; min-width:28px; display:flex; align-items:center; justify-content:center; }
+.mobile #editorToolbar :is(#outlineToggle,#multiSelect,#undo,#redo,#mobileFormatting,#voiceInput) { padding-inline:4px; }
+.mobile #editorToolbar #outlineToggle { display:grid; place-items:center; }
+.mobile #mobileFormatControls :is(#bold,#italic,.color-control) { min-width:28px; }
+.mobile #mobileFormatControls [data-select-id="font"] { width:84px !important; }
 .mobile #editorToolbar :is(#batchControls,#hierarchyControls,#copyAll) { flex-basis:auto; }
 .mobile .mobile-tool-rail #batchControls { flex-flow:row wrap; align-items:center; justify-content:flex-end; }
 .mobile .mobile-tool-rail #hierarchyControls { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; }
@@ -174,7 +183,16 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile .attachment-card { padding:4px; gap:3px; }
 /* History pairs stack with per-cell labels instead of two narrow columns. */
 .mobile .mobile-tool-rail #compareToolbar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
-.mobile #compareToolbar label { min-width:0; width:auto; font-size:12px; }
+.mobile #compareToolbar label {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:4px;
+  min-width:0;
+  width:auto;
+  font-size:12px;
+  padding-inline:5px;
+}
 .mobile #compareToolbar .toolbar-note { grid-column:1 / -1; }
 .mobile #comparePanel .comparison-head { display:none; }
 .mobile #diffScroll { height:auto; max-height:none; overflow:visible; }
@@ -229,7 +247,7 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 
 .mobile #paper .row-leading:has(input) .marker-control { display:none; }
 
-.mobile .library-create-row > button { justify-self:center; }
+.mobile .library-create-row > button { justify-self:stretch; min-width:0; padding-inline:4px; }
 
 /* mobile-compact-controls — shared touch alignment and 60% dropdown widths. */
 .mobile .window-chrome :is(#newDoc,#deleteRound) { display:inline-flex; align-items:center; justify-content:center; min-width:26px; padding:0; line-height:1; font-size:25px; }

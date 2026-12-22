@@ -42,8 +42,11 @@ export function mountDropdowns(root = document) {
       p = opened.popup,
       id = opened.select.id;
     const baseWidth = Math.max(r.width, isMobile ? 108 : 180);
-    const matchTrigger = ["documents", "font", "recentSets", "copyJumpTarget"].includes(id) || (isMobile && id === "listType");
-    const width = Math.min(matchTrigger ? r.width : ["headingLevel", "listType"].includes(id) ? baseWidth * .6 : baseWidth, window.innerWidth - 16);
+    const matchTrigger = ["documents", "recentSets", "copyJumpTarget"].includes(id);
+    const menuWidth = id === "font" ? Math.max(baseWidth, 152)
+      : id === "listType" ? Math.max(baseWidth, 120)
+      : id === "headingLevel" ? baseWidth * .6 : baseWidth;
+    const width = Math.min(matchTrigger ? r.width : menuWidth, window.innerWidth - 16);
     p.style.width = width + "px";
     if (["recentSets", "documents"].includes(id))
       p.style.setProperty("--dropdown-option-size", window.getComputedStyle(opened.trigger).fontSize);
@@ -209,7 +212,8 @@ export function mountDropdowns(root = document) {
     };
     controls.set(select, control);
     const paint = () => {
-      label.textContent = select.id === "listType" && isMobile ? t("序号") : select.selectedOptions[0]?.textContent || "";
+      const option = select.selectedOptions[0];
+      label.textContent = select.id === "listType" && isMobile ? t("序号") : option?.dataset.shortLabel || option?.textContent || "";
       if (select.id === "font") label.style.fontFamily = select.value;
       trigger.classList.toggle(
         "list-state",
@@ -222,7 +226,7 @@ export function mountDropdowns(root = document) {
             paintRecentSetHint(row, row.textContent, row.dataset.value);
         }
       } else {
-        trigger.title = select.id === "listType" ? t("正文序号") : select.dataset.shortcutHint || label.textContent;
+        trigger.title = select.id === "listType" ? t("正文序号") : select.dataset.shortcutHint || option?.textContent || "";
       }
       if (searchInput && opened !== control)
         searchInput.value = select.value ? label.textContent : "";

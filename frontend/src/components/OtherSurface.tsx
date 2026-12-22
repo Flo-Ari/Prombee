@@ -1,4 +1,4 @@
-import { t } from "../editor/i18n";
+import { shortLabel, t } from "../editor/i18n";
 import { isMobile } from "../editor/platform";
 export function OtherSurface() {
   return (
@@ -50,28 +50,28 @@ export function OtherSurface() {
         <h3>{t("新轮次")}</h3>
         <div className="setting-options">
           <label className="setting-switch" title={t("新建一轮时，收起上一轮没有正文的标题及其子层级；不修改上一轮")}>
-            <input id="collapseEmptyHeadings" type="checkbox" defaultChecked={true} />
-            {t("收起空标题")}
+            <input id="collapseEmptyHeadings" type="checkbox" defaultChecked={true} aria-label={t("收起空标题")} />
+            {shortLabel("收起空标题")}
           </label>
           <label
             className="setting-switch"
             title={t("新建一轮时，把上一轮无正文的标题及子层级移到父层级末尾；原有内容不删除")}
           >
-            <input id="autoSort" type="checkbox" defaultChecked={false} />
-            {t("改变条目顺序")}
+            <input id="autoSort" type="checkbox" defaultChecked={false} aria-label={t("改变条目顺序")} />
+            {shortLabel("改变条目顺序")}
           </label>
         </div>
       </section>
       <section className="other-section">
         <h3>{t("复制提示词")}</h3>
         <div className="setting-options">
-          <button id="deleteEmpty" aria-pressed="true" title={t("复制时排除空标题和空正文；保留原始条目")}>{t("排除空项")}</button>
+          <button id="deleteEmpty" aria-pressed="true" aria-label={t("排除空项")} title={t("复制时排除空标题和空正文；保留原始条目")}>{shortLabel("排除空项")}</button>
           <label
             className="setting-switch"
             title={t("复制提示词成功后，切换到选择的已打开窗口、应用或网页；剪切条目不触发")}
           >
-            <input id="copyJumpEnabled" type="checkbox" defaultChecked={true} />
-            {t("应用跳转")}
+            <input id="copyJumpEnabled" type="checkbox" defaultChecked={true} aria-label={t("应用跳转")} />
+            {shortLabel("应用跳转")}
           </label>
         </div>
         <div className="copy-jump-target">

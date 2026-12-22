@@ -32,8 +32,14 @@ test('mobile keeps pages visible and formatting disclosure preserves the mounted
  for(const id of ['template','libraryTab','compare','preview','commonTab','settingsTab','updatesTab']) assert.ok(document.querySelector('header #'+id),id);
  assert.ok(document.querySelector('#otherPanel #deleteEmpty'));
  assert.equal(document.querySelector('#editorToolbar #deleteEmpty'),null);
- assert.equal(document.getElementById('settingsTab').textContent.trim(),'设置');
- assert.equal(document.querySelector('#settingsTab svg'),null);
+ assert.equal(document.getElementById('settingsTab').getAttribute('aria-label'),'设置');
+ assert.ok(document.querySelector('#settingsTab svg[aria-hidden="true"]'));
+ const language = document.getElementById('interfaceLanguage');
+ assert.equal(language.labels[0].textContent, '界面语言');
+ assert.ok(language.hasAttribute('data-native'));
+ assert.deepEqual([...language.options].map(option => [option.value, option.lang, option.text]),
+   [['zh-CN','zh-CN','简体中文'],['zh-Hant','zh-Hant','繁體中文'],
+    ['en-US','en-US','American English'],['en-GB','en-GB','British English']]);
  const {mountButtonStyles}=awaitStyles;
  const stop=mountButtonStyles();
  assert.ok(document.getElementById('settingsTab').classList.contains('button-standard'));

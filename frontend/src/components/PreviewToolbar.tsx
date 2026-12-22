@@ -1,4 +1,4 @@
-import { t } from "../editor/i18n";
+import { shortLabel, t } from "../editor/i18n";
 export function PreviewToolbar() {
   return (
     <div
@@ -9,11 +9,11 @@ export function PreviewToolbar() {
       hidden={true}
     >
       <input id="previewMode" type="hidden" defaultValue="rendered" />
-      <button id="previewRendered" aria-pressed="true">
-        {t("Markdown 预览")}
+      <button id="previewRendered" aria-pressed="true" aria-label={t("Markdown 预览")} title={t("Markdown 预览")}>
+        {shortLabel("Markdown 预览")}
       </button>
-      <button id="previewRaw" aria-pressed="false">
-        {t("原始 Markdown")}
+      <button id="previewRaw" aria-pressed="false" aria-label={t("原始 Markdown")} title={t("原始 Markdown")}>
+        {shortLabel("原始 Markdown")}
       </button>
     </div>
   );

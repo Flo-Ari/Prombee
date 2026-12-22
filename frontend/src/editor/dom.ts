@@ -29,6 +29,7 @@ interface Elements {
   color: HTMLInputElement;
   clear: HTMLButtonElement;
   headingLevel: HTMLSelectElement;
+  interfaceLanguage: HTMLSelectElement;
   listType: HTMLSelectElement;
   batchControls: HTMLElement;
   selectedCount: HTMLElement;

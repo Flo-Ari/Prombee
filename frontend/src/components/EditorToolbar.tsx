@@ -1,13 +1,13 @@
-import { t } from "../editor/i18n";
+import { shortLabel, t } from "../editor/i18n";
 import { isMobile } from "../editor/platform";
 // Existing markup and identifiers are preserved for desktop integration.
 export function EditorToolbar() {
   const formatControls = (
     <>
       <select id="font" aria-label={t("字体")}>
-        <option value="Noto Sans CJK SC">{t("思源黑体")}</option>
-        <option value="Noto Serif CJK SC">{t("思源宋体")}</option>
-        <option value="Noto Sans Mono CJK SC">{t("思源等宽")}</option>
+        <option value="Noto Sans CJK SC" data-short-label={shortLabel("思源黑体")}>{t("思源黑体")}</option>
+        <option value="Noto Serif CJK SC" data-short-label={shortLabel("思源宋体")}>{t("思源宋体")}</option>
+        <option value="Noto Sans Mono CJK SC" data-short-label={shortLabel("思源等宽")}>{t("思源等宽")}</option>
         <option value="sans-serif">{t("无衬线")}</option>
         <option value="serif">{t("衬线")}</option>
         <option value="monospace">{t("等宽")}</option>
@@ -35,7 +35,7 @@ export function EditorToolbar() {
           aria-label={t("文字颜色")}
         />
       </label>
-      <button id="clear">{t("清除格式")}</button>
+      <button id="clear" aria-label={t("清除格式")} title={t("清除格式")}>{shortLabel("清除格式")}</button>
     </>
   );
   return (
@@ -45,11 +45,18 @@ export function EditorToolbar() {
       role="toolbar"
       aria-label={t("文字格式")}
     >
-      <button id="outlineToggle" aria-controls="outline" aria-pressed="false">{t("目录")}</button>
-      {isMobile && <button id="mobileFormatting" aria-controls="mobileFormatControls" aria-expanded="false" onClick={event => {
+      <button id="outlineToggle" aria-controls="outline" aria-pressed="false"
+        aria-label={isMobile ? t("目录") : undefined} title={isMobile ? t("目录") : undefined}>
+        {isMobile ? <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor"
+          strokeWidth="1.5" aria-hidden="true">
+          <path d="M2 4h2m2 0h10M4 9h2m2 0h8M6 14h2m2 0h6" />
+        </svg> : t("目录")}
+      </button>
+      {isMobile && <button id="mobileFormatting" aria-controls="mobileFormatControls" aria-expanded="false"
+        aria-label={t("格式")} title={t("格式")} onClick={event => {
         const expanded = event.currentTarget.closest(".toolbar")!.classList.toggle("formatting-open");
         event.currentTarget.setAttribute("aria-expanded", String(expanded));
-      }}>{t("格式")}</button>}
+      }}>{shortLabel("格式")}</button>}
       <button
         id="voiceInput"
         aria-pressed="false"
@@ -119,10 +126,10 @@ export function EditorToolbar() {
       <div className="spacer"></div>
       <div id="hierarchyControls" hidden={true}>
         <label>
-          {t("历史层级\n          ")}
+          {shortLabel("历史层级")}
           <select id="hierarchyRound" aria-label={t("历史层级轮次")}></select>
         </label>
-        <button id="copyHierarchy">{t("更新层级")}</button>
+        <button id="copyHierarchy" aria-label={t("更新层级")} title={t("更新层级")}>{shortLabel("更新层级")}</button>
       </div>
     </div>
   );

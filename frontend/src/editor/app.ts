@@ -1,4 +1,4 @@
-import { interfaceLanguage, localizedRoundName, t } from "./i18n";
+import { interfaceLanguage, localizedRoundName, shortLabel, t } from "./i18n";
 import { mountRoles } from "./roles";
 import { mountOutline } from "./outline";
 import { isMobile } from "./platform";
@@ -927,11 +927,13 @@ function integrateCurrent() {
   return modified;
 }
 function updateBatch() {
-  $("multiSelect").textContent = !multi
-    ? t("选择")
+  const label = !multi
+    ? "选择"
     : selected.size && selected.size === doc().nodes.length
-      ? (isMobile ? t("取消") : t("取消全选"))
-      : t("全选");
+      ? "取消全选"
+      : "全选";
+  $("multiSelect").textContent = shortLabel(label);
+  $("multiSelect").setAttribute("aria-label", t(label));
   $("multiSelect").setAttribute("aria-pressed", String(multi));
   $("batchControls").hidden = !multi;
   $("selectedCount").textContent = t("已选 {0} 项", selected.size);
@@ -1656,23 +1658,26 @@ $("languageTab").onclick = () => {
   lastSettingsPage = "language";
   switchPage("language");
 };
-const languageButtons = document.querySelectorAll<HTMLButtonElement>("[data-interface-language]");
-for (const button of languageButtons) {
-  button.onclick = async () => {
-    if (button.dataset.interfaceLanguage === interfaceLanguage) return;
-    languageButtons.forEach(option => { option.disabled = true; });
-    $("languageStatus").textContent = "";
-    try {
-      await flushWorkspace();
-      await otherUI.setLanguage(button.dataset.interfaceLanguage);
-      try { sessionStorage.setItem("prombee-open-language", "1"); } catch {}
-      location.reload();
-    } catch (error) {
-      $("languageStatus").textContent = t(error.message || "设置保存失败");
-      languageButtons.forEach(option => { option.disabled = false; });
+const languageSelect = $("interfaceLanguage");
+languageSelect.onchange = async () => {
+  const language = languageSelect.value;
+  if (languageSelect.disabled || language === interfaceLanguage) return;
+  languageSelect.disabled = true;
+  $("languageStatus").textContent = "";
+  try {
+    await flushWorkspace();
+    await otherUI.setLanguage(language);
+    try { sessionStorage.setItem("prombee-open-language", "1"); } catch {}
+    location.reload();
+  } catch (error) {
+    languageSelect.value = interfaceLanguage;
+    languageSelect.disabled = false;
+    $("languageStatus").textContent = t(error.message || "设置保存失败");
+    if (page === "language" && document.activeElement === document.body) {
+      languageSelect.focus();
     }
-  };
-}
+  }
+};
 $("otherTab").onclick = () => {
   lastSettingsPage = "other";
   switchPage("other");
@@ -2382,6 +2387,7 @@ try {
   if (reopenLanguage) {
     lastSettingsPage = "language";
     switchPage("language");
+    languageSelect.focus({ preventScroll: true });
   }
   updaterUI.start();
   window.prombeeReady = true;

@@ -1,4 +1,4 @@
-import { t } from "../editor/i18n";
+import { shortLabel, t } from "../editor/i18n";
 import { isMobile } from "../editor/platform";
 export function LibrarySurface() {
   return (
@@ -37,9 +37,10 @@ export function LibrarySurface() {
             </button>
             <button
               id="createTemporarySet"
+              aria-label={t("临时词集")}
               title={t("新建临时词集，保存到软件目录下的 ./data，无需选择位置")}
             >
-              {t("临时词集")}
+              {shortLabel("临时词集")}
             </button>
           </div>
           <span id="chosenLocation" hidden={isMobile}>{t("尚未选择保存位置")}</span>
