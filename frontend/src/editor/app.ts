@@ -1968,28 +1968,33 @@ function pointerSort(y) {
   if (y < r.top + 45) main.scrollTop -= 18;
   else if (y > r.bottom - 45) main.scrollTop += 18;
 }
+function markTouchTarget() {
+  const { point, targets } = sorting;
+  const row = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>("#paper .row");
+  const target = row && targets.has(row.dataset.id) ? row : null;
+  const rect = target?.getBoundingClientRect();
+  const side = rect && point.y > (rect.top + rect.bottom) / 2 ? "after" : "before";
+  if (sorting.target?.row === target && sorting.target?.side === side) return;
+  sorting.target?.row.removeAttribute("data-drop-side");
+  sorting.target = target ? { row: target, side } : null;
+  target?.setAttribute("data-drop-side", side);
+}
 function touchSort(x, y) {
   if (!sorting) return;
   sorting.point = { x, y };
+  markTouchTarget();
   if (sorting.frame) return;
-  const update = () => {
-    const { point, targets } = sorting;
-    const main = $("paper").closest("main");
+  const main = $("paper").closest("main");
+  const scroll = () => {
+    const { y } = sorting.point;
     const bounds = main.getBoundingClientRect();
-    if (point.y < bounds.top + 36) main.scrollTop -= 10;
-    else if (point.y > bounds.bottom - 36) main.scrollTop += 10;
-    const row = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>("#paper .row");
-    const target = row && targets.has(row.dataset.id) ? row : null;
-    const rect = target?.getBoundingClientRect();
-    const side = rect && point.y > (rect.top + rect.bottom) / 2 ? "after" : "before";
-    if (sorting.target?.row !== target || sorting.target?.side !== side) {
-      sorting.target?.row.removeAttribute("data-drop-side");
-      sorting.target = target ? { row: target, side } : null;
-      target?.setAttribute("data-drop-side", side);
-    }
-    sorting.frame = requestAnimationFrame(update);
+    const before = main.scrollTop;
+    if (y < bounds.top + 36) main.scrollTop -= 10;
+    else if (y > bounds.bottom - 36) main.scrollTop += 10;
+    if (main.scrollTop !== before) markTouchTarget();
+    sorting.frame = requestAnimationFrame(scroll);
   };
-  sorting.frame = requestAnimationFrame(update);
+  sorting.frame = requestAnimationFrame(scroll);
 }
 function finishSort(cancel = false) {
   if (!sorting) return;

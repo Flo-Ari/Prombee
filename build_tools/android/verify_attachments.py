@@ -152,15 +152,16 @@ def editor_layout(labels, expected=None):
     return (rows, handles) if handles else None
 
 
-def drag_before(labels, source, target, expected):
+def drag_entry(labels, source, target, expected, *, after=False):
     rows, handles = wait_for(lambda: editor_layout(labels), "editor rows and sort handles")
     def center(box):
         return (box[1] + box[3]) // 2
     handle = min(handles, key=lambda box: abs(center(box) - center(rows[source])))
     x = (handle[0] + handle[2]) // 2
-    y = rows[target][1] + (rows[target][3] - rows[target][1]) // 4
+    top, bottom = rows[target][1], rows[target][3]
+    y = top + (bottom - top) * (3 if after else 1) // 4
     adb("shell", "input", "draganddrop", str(x), str(center(handle)), str(x), str(y), "700")
-    wait_for(lambda: editor_layout(labels, expected), f"{source} moved above {target}")
+    wait_for(lambda: editor_layout(labels, expected), f"{source} sorted relative to {target}")
 
 
 def verify_entry_gestures(folder):
@@ -182,9 +183,9 @@ def verify_entry_gestures(folder):
     tap(control("打开文件"))
     pick_download(fixture.name)
     first = ["AlphaRoot", "CharlieChild", "BravoChild", "DeltaDeep", "NestedText", "ZuluRoot"]
-    drag_before(labels, "CharlieChild", "BravoChild", first)
+    drag_entry(labels, "CharlieChild", "BravoChild", first)
     final = ["ZuluRoot", *first[:-1]]
-    drag_before(labels, "ZuluRoot", "AlphaRoot", final)
+    drag_entry(labels, "AlphaRoot", "ZuluRoot", final, after=True)
     print("PASS Android touch sorting: deep siblings and complete parent branches", flush=True)
 
     left, top, right, bottom = bounds(control("AlphaRoot"))

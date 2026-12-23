@@ -302,10 +302,10 @@ export function selectionScope(nodes, ids) {
 
 export function favoriteEntries(source: Collection, target: Collection, ids: Iterable<string>) {
   const selected = new Set(ids);
-  const branches: Entry[] = [];
+  const branches: Entry[][] = [];
   const items: Entry[] = [];
-  const clone = (node: Entry, offset = 0): Entry => node.kind === "heading"
-    ? { ...node, id: uid(), level: node.level - offset }
+  const clone = (node: Entry): Entry => node.kind === "heading"
+    ? { ...node, id: uid() }
     : { ...node, id: uid(), listType: node.listType ?? source.defaultListType ?? "unordered" };
   for (let i = 0; i < source.nodes.length; i++) {
     const root = source.nodes[i];
@@ -315,16 +315,27 @@ export function favoriteEntries(source: Collection, target: Collection, ids: Ite
       items.push(clone(root));
       continue;
     }
-    // Each saved branch starts at H1 so surrounding favorites cannot become its ancestors.
-    for (; i < end; i++) branches.push(clone(source.nodes[i], root.level - 1));
-    i--;
+    branches.push(source.nodes.slice(i, end).map(clone));
+    i = end - 1;
   }
   if (!items.length && !branches.length) return 0;
-  const firstHeading = target.nodes.findIndex(node => node.kind === "heading");
+  const existing = target.nodes;
+  let cursor = existing.findIndex(node => node.kind === "heading");
+  if (cursor === -1) cursor = existing.length;
   // Body entries before the first heading have no parent in the TXT format.
-  target.nodes.splice(firstHeading === -1 ? target.nodes.length : firstHeading, 0, ...items);
-  target.nodes.push(...branches);
-  return items.length + branches.length;
+  const chunks = [existing.slice(0, cursor), items];
+  // Root headings in the flat format appear in descending level order. Insert
+  // each branch among those roots so every heading keeps its original level.
+  branches.sort((a, b) => b[0].level - a[0].level);
+  for (const branch of branches) {
+    const start = cursor;
+    while (cursor < existing.length && existing[cursor].level >= branch[0].level)
+      cursor = scopeEnd(existing, cursor);
+    chunks.push(existing.slice(start, cursor), branch);
+  }
+  chunks.push(existing.slice(cursor));
+  target.nodes = chunks.flat();
+  return target.nodes.length - existing.length;
 }
 export function foldedNodes(nodes) {
   const hidden = new Set<string>(),

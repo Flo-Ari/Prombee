@@ -175,11 +175,11 @@ test("favorites preserve rich, folded descendants without duplicating a selected
   const source = { nodes };
   const target = { nodes: [heading("old", 1, "Previous")] };
   assert.equal(favoriteEntries(source, target, ["parent", "deep", "child", "peer"]), 6);
-  assert.deepEqual(target.nodes.slice(1).map(n => [n.level, n.html]),
-    [[1, "<b>Parent</b>"], [1, "One<br>Two"], [5, "Deep"], [1, "Keep"], [1, "Peer"], [1, "Other"]]);
-  assert.equal(target.nodes[3].collapsed, true);
+  assert.deepEqual(target.nodes.slice(0, 6).map(n => [n.level, n.html]),
+    [[2, "<b>Parent</b>"], [1, "One<br>Two"], [6, "Deep"], [1, "Keep"], [2, "Peer"], [1, "Other"]]);
+  assert.equal(target.nodes[2].collapsed, true);
   assert.equal(new Set([...target.nodes, ...nodes].map(n => n.id)).size, 13);
-  assert.equal(scopeEnd(target.nodes, 1), 5);
+  assert.equal(scopeEnd(target.nodes, 0), 4);
   assert.equal(favoriteEntries(source, target, ["child"]), 1);
   assert.equal(target.nodes[0].html, "Keep");
 });

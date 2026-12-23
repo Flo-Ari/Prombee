@@ -47,7 +47,8 @@ export function bindHoldDrag(
     if (!onHandle && event.target.closest("button,input,select,a") &&
         !(holdSelector && event.target.closest(holdSelector))) return;
     const x = event.clientX,
-      y = event.clientY;
+      y = event.clientY,
+      capture = mobile ? handle : row;
     let dragging = false,
       timer;
     const begin = () => {
@@ -55,7 +56,7 @@ export function bindHoldDrag(
       dragging = true;
       window.getSelection()?.removeAllRanges();
       try {
-        row.setPointerCapture?.(event.pointerId);
+        capture.setPointerCapture?.(event.pointerId);
       } catch {
         /* Synthetic test events have no active pointer. */
       }
@@ -77,8 +78,9 @@ export function bindHoldDrag(
       document.removeEventListener("pointerup", finish);
       document.removeEventListener("pointercancel", finish);
       if (dragging) {
-        if (row.hasPointerCapture?.(event.pointerId))
-          row.releasePointerCapture(event.pointerId);
+        if (mobile && e.type === "pointerup") move(e.clientX, e.clientY);
+        if (capture.hasPointerCapture?.(event.pointerId))
+          capture.releasePointerCapture(event.pointerId);
         end(e.type !== "pointerup");
         if (!mobile && e.type === "pointerup") {
           const suppress = (click) => {
