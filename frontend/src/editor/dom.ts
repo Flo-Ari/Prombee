@@ -33,7 +33,7 @@ interface Elements {
   listType: HTMLSelectElement;
   batchControls: HTMLElement;
   selectedCount: HTMLElement;
-  batchExclude: HTMLButtonElement;
+  batchFavorite: HTMLButtonElement;
   batchDelete: HTMLButtonElement;
   speechResult: HTMLTextAreaElement;
   copyAll: HTMLButtonElement;

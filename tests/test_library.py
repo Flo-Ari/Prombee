@@ -78,7 +78,7 @@ class LibraryTests(unittest.TestCase):
 
     def test_txt_is_self_contained_and_preserves_all_state(self):
         state=copy.deepcopy(self.library.seed)
-        state['documents'][0]['nodes'][0].update(html='<b>中文 🐝</b><br>第二行',collapsed=True,excluded=True)
+        state['documents'][0]['nodes'][0].update(html='<b>中文 🐝</b><br>第二行',collapsed=True)
         state['documents'][0]['nodes'][1].update(html='@node {literal}<br>| 正文<br>```md<br># 代码<br>```',raw=True,listType='ordered')
         state['template']={'id':'t','name':'模板','nodes':[]}
         state['common']={'id':'c','name':'常用','nodes':[]}
@@ -87,6 +87,18 @@ class LibraryTests(unittest.TestCase):
         # An external edit wins over stored display HTML rather than getting discarded.
         edited=text.replace('| 中文 🐝','| 外部编辑 🐝')
         self.assertIn('外部编辑',decode_workspace(edited,self.library.seed)['state']['documents'][0]['nodes'][0]['html'])
+
+    def test_legacy_exclusion_flags_are_removed_without_losing_nodes(self):
+        state = copy.deepcopy(self.library.seed)
+        nodes = state['documents'][0]['nodes']
+        nodes[0].update(html='<b>父级</b><br>第二行', collapsed=True)
+        nodes[1].update(html='子条目', listType='ordered')
+        current = encode_workspace(state, 8)
+        legacy = current.replace('@node {', '@node {"excluded": true, ', 1)
+        self.assertNotEqual(legacy, current)
+        self.assertEqual(decode_workspace(legacy, self.library.seed), {'revision': 8, 'state': state})
+        nodes[0]['excluded'] = True
+        self.assertEqual(encode_workspace(state, 8), current)
 
     def test_legacy_migration_preserves_json_backup(self):
         data=Path(self.temp.name)/'legacy';data.mkdir()

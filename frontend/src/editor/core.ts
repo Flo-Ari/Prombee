@@ -1,4 +1,4 @@
-import type { Entry } from "../types/workspace";
+import type { Collection, Entry } from "../types/workspace";
 import { marked } from "./vendor/marked.esm";
 export const uid = () =>
   globalThis.crypto?.randomUUID?.() ||
@@ -90,20 +90,6 @@ export function inlineMarkdown(html, { literal = false } = {}) {
   };
   return [...t.childNodes].map(convert).join("");
 }
-export function visibility(nodes) {
-  const stack = [],
-    result = new Map();
-  for (const node of nodes) {
-    if (node.kind === "heading") {
-      while (stack.length && stack.at(-1).level >= node.level) stack.pop();
-    }
-    const inherited = stack.some((parent) => parent.excluded);
-    const excluded = inherited || node.excluded === true;
-    result.set(node.id, { excluded, inherited });
-    if (node.kind === "heading") stack.push({ level: node.level, excluded });
-  }
-  return result;
-}
 export function scopeEnd(nodes, index) {
   const node = nodes[index];
   if (!node || node.kind !== "heading") return index + 1;
@@ -175,7 +161,7 @@ export function containsMarkdown(text) {
   );
 }
 // Empty headings are omitted from copy, while stored hierarchy remains untouched.
-export function populatedHeadings(nodes, states = visibility(nodes)) {
+export function populatedHeadings(nodes) {
   const populated = new Set(),
     stack = [];
   const mark = () => {
@@ -186,7 +172,6 @@ export function populatedHeadings(nodes, states = visibility(nodes)) {
       while (stack.length && stack.at(-1).level >= n.level) stack.pop();
       stack.push(n);
     }
-    if (states.get(n.id).excluded) continue;
     const text = plain(n.html);
     if (!text.trim()) continue;
     if (n.kind !== "heading") {
@@ -221,8 +206,7 @@ export function toMarkdown(
   let count = 0;
   const lines = [],
     stack = [];
-  const states = visibility(nodes),
-    populated = populatedHeadings(nodes, states);
+  const populated = populatedHeadings(nodes);
   const blank = () => {
     if (lines.length && lines.at(-1) !== "") lines.push("");
   };
@@ -232,7 +216,6 @@ export function toMarkdown(
     if (n.kind === "heading") {
       while (stack.length && stack.at(-1).level >= n.level) stack.pop();
     }
-    if (states.get(n.id).excluded) continue;
     const source = plain(n.html);
     const authored = recognizeMarkdown && containsMarkdown(source);
     const text = authored
@@ -295,7 +278,7 @@ export function makeNode(
   return { id: uid(), kind, level, html };
 }
 
-// A template copies hierarchy, never prior-round body text or copy exclusions.
+// A template copies hierarchy and starts with empty body entries.
 export function hierarchyNodes(nodes) {
   return nodes
     .filter((n) => n.kind === "heading")
@@ -308,12 +291,40 @@ export function hierarchyNodes(nodes) {
 export function selectionScope(nodes, ids) {
   const selected = new Set(ids),
     result = new Set();
-  nodes.forEach((node, index) => {
-    if (selected.has(node.id))
-      for (let i = index; i < scopeEnd(nodes, index); i++)
-        result.add(nodes[i].id);
-  });
+  for (let i = 0; i < nodes.length; i++) {
+    if (!selected.has(nodes[i].id)) continue;
+    const end = scopeEnd(nodes, i);
+    for (; i < end; i++) result.add(nodes[i].id);
+    i--;
+  }
   return result;
+}
+
+export function favoriteEntries(source: Collection, target: Collection, ids: Iterable<string>) {
+  const selected = new Set(ids);
+  const branches: Entry[] = [];
+  const items: Entry[] = [];
+  const clone = (node: Entry, offset = 0): Entry => node.kind === "heading"
+    ? { ...node, id: uid(), level: node.level - offset }
+    : { ...node, id: uid(), listType: node.listType ?? source.defaultListType ?? "unordered" };
+  for (let i = 0; i < source.nodes.length; i++) {
+    const root = source.nodes[i];
+    if (!selected.has(root.id)) continue;
+    const end = scopeEnd(source.nodes, i);
+    if (root.kind === "item") {
+      items.push(clone(root));
+      continue;
+    }
+    // Each saved branch starts at H1 so surrounding favorites cannot become its ancestors.
+    for (; i < end; i++) branches.push(clone(source.nodes[i], root.level - 1));
+    i--;
+  }
+  if (!items.length && !branches.length) return 0;
+  const firstHeading = target.nodes.findIndex(node => node.kind === "heading");
+  // Body entries before the first heading have no parent in the TXT format.
+  target.nodes.splice(firstHeading === -1 ? target.nodes.length : firstHeading, 0, ...items);
+  target.nodes.push(...branches);
+  return items.length + branches.length;
 }
 export function foldedNodes(nodes) {
   const hidden = new Set<string>(),
@@ -364,7 +375,6 @@ export function integrateMarkdown(nodes, id) {
       htmlText(heading ? token.text : token.raw.replace(/\n+$/, "")),
     );
     if (!heading) node.raw = true;
-    if (source.excluded) node.excluded = true;
     replacements.push(node);
   }
   if (!replacements.length) return null;

@@ -5,10 +5,15 @@ import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.speech.RecognizerIntent
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -44,10 +49,19 @@ class MainActivity : Activity() {
     private data class PickRequest(val kind: String, val initial: String, val latch: CountDownLatch = CountDownLatch(1), var path: String = "")
     private var origin = ""
     private var speechRequest: String? = null
+    private data class EntryAction(val id: String, val label: String)
+    @Volatile private var entryAction: EntryAction? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        view = WebView(this)
+        view = object : WebView(this) {
+            override fun startActionMode(callback: ActionMode.Callback, type: Int): ActionMode? {
+                val entry = entryAction
+                if (entry == null || type != ActionMode.TYPE_FLOATING)
+                    return super.startActionMode(callback, type)
+                return super.startActionMode(entryMenu(callback, entry), type)
+            }
+        }
         view.settings.javaScriptEnabled = true
         view.settings.domStorageEnabled = true
         view.settings.allowFileAccess = false
@@ -107,6 +121,47 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun entryMenu(callback: ActionMode.Callback, entry: EntryAction) =
+        object : ActionMode.Callback2() {
+            private val favoriteId = View.generateViewId()
+
+            private fun addFavorite(menu: Menu): Boolean {
+                if (menu.findItem(favoriteId) != null) return false
+                menu.add(Menu.NONE, favoriteId, Menu.NONE, entry.label)
+                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+                return true
+            }
+
+            override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+                if (!callback.onCreateActionMode(mode, menu)) return false
+                addFavorite(menu)
+                return true
+            }
+
+            override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
+                val prepared = callback.onPrepareActionMode(mode, menu)
+                return addFavorite(menu) || prepared
+            }
+
+            override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+                if (item.itemId != favoriteId) return callback.onActionItemClicked(mode, item)
+                val id = JSONObject.quote(entry.id)
+                mode.finish()
+                view.evaluateJavascript(
+                    "document.dispatchEvent(new CustomEvent('prombee-android-favorite',{detail:$id}))",
+                    null
+                )
+                return true
+            }
+
+            override fun onDestroyActionMode(mode: ActionMode) = callback.onDestroyActionMode(mode)
+
+            override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
+                if (callback is ActionMode.Callback2) callback.onGetContentRect(mode, view, outRect)
+                else super.onGetContentRect(mode, view, outRect)
+            }
+        }
+
     private fun copyAssets(source: String, target: File) {
         val children = assets.list(source) ?: emptyArray()
         if (children.isEmpty()) {
@@ -119,6 +174,10 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+        @JavascriptInterface fun entryMenuTarget(id: String, label: String) {
+            entryAction = if (id.isBlank()) null else EntryAction(id, label)
+        }
+
         @JavascriptInterface fun copy(text: String, ids: String, requestId: String) {
             worker.execute {
                 val error = runCatching { host!!.callAttr("copy",text,ids) }.exceptionOrNull()?.message

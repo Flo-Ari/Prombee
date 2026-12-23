@@ -27,7 +27,7 @@ export const SHORTCUT_GROUPS = [
     name: t("编辑工具栏"),
     actions: [
       ["multi", t("选择／全选"), "Ctrl+Shift+M"],
-      ["deleteEmpty", t("排除空项"), "Ctrl+Alt+K"],
+      ["deleteEmpty", t("跳过空项"), "Ctrl+Alt+K"],
       ["undo", t("撤销"), "Ctrl+Z"],
       ["redo", t("重做"), "Ctrl+Shift+Z"],
       ["bold", t("粗体"), "Ctrl+B"],
@@ -44,9 +44,11 @@ export const SHORTCUT_GROUPS = [
       ["next", t("下一条目"), "ArrowDown"],
       ["fold", t("折叠／展开"), "Ctrl+E"],
       ["insert", t("添加"), "Ctrl+Q"],
+      ["enterEntry", t("新建或进入条目"), "Enter"],
+      ["lineBreak", t("条目内换行"), "Shift+Enter"],
+      ["favorite", t("收藏"), "Ctrl+F9"],
       ["level", t("更改条目等级"), "Ctrl+G"],
       ["drag", t("拖动排序"), "Ctrl+Shift+G"],
-      ["exclude", t("排除本条目"), "Ctrl+Shift+E"],
       ["delete", t("删除本条目"), "Ctrl+Shift+Backspace"],
       ["cutEntry", t("剪切本条目（未选文字）"), "Ctrl+X"],
     ],
@@ -114,7 +116,8 @@ export function validateBindings(bindings) {
     if (
       !/Ctrl\+|Alt\+/.test(value) &&
       !/^F\d+$/.test(value) &&
-      !["ArrowUp", "ArrowDown"].includes(value)
+      !["ArrowUp", "ArrowDown"].includes(value) &&
+      !(["enterEntry", "lineBreak"].includes(id) && ["Enter", "Shift+Enter"].includes(value))
     )
       return t("请使用 Ctrl 或 Alt 组合键");
     if (

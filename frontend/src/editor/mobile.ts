@@ -5,6 +5,12 @@ export function mountMobileBridge() {
   document.documentElement.classList.add("mobile");
   const native = (window as any).PrombeeAndroid;
   if (!native) return;
+  const menuTarget = (event: Event) => {
+    const field = (event.target as HTMLElement).closest<HTMLElement>("#paper .content[contenteditable=true]");
+    native.entryMenuTarget(field?.dataset.id || "", t("收藏"));
+  };
+  document.addEventListener("pointerdown", menuTarget, true);
+  document.addEventListener("focusin", menuTarget, true);
   // Delegate microphone permissions and recognition UI to the system provider.
   class MobileRecognition {
     lang = ""; continuous = false; interimResults = false;

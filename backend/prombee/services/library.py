@@ -51,7 +51,8 @@ def encode_workspace(state, revision):
         if 'attachments' in meta:meta['attachments']=[a for a in meta['attachments'] if not a.get('temporary')]
         lines += ['', '@' + kind + ' ' + json.dumps(meta, ensure_ascii=False)]
         for node in collection['nodes']:
-            meta = {k: v for k, v in node.items() if k != 'html'}
+            # Legacy workspace.json and older recovery requests can still carry this flag.
+            meta = {k: v for k, v in node.items() if k not in ('html', 'excluded')}
             body = text_of(node['html'])
             # Keep visual formatting, but external edits to the text always take precedence.
             if node['html'] != as_html(body): meta['richHTML'] = node['html']
@@ -74,6 +75,8 @@ def decode_workspace(text, seed):
         if node is None: return
         content = '\n'.join(body)
         rich = node.pop('richHTML', None)
+        # TXT 1 files may mark nodes as excluded. Keep every node and its hierarchy.
+        node.pop('excluded', None)
         node['html'] = rich if isinstance(rich, str) and text_of(rich) == content else as_html(content)
         collection['nodes'].append(node)
         node, body = None, []

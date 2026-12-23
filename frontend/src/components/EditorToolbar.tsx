@@ -111,7 +111,7 @@ export function EditorToolbar() {
       </select>
       <div id="batchControls" hidden={true}>
         <span id="selectedCount"></span>
-        <button id="batchExclude">{t("排除")}</button>
+        <button id="batchFavorite">{t("收藏")}</button>
         <button id="batchDelete">{t("删除")}</button>
       </div>
       <textarea

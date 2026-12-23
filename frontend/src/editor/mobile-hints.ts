@@ -28,7 +28,7 @@ export function mountMobileHints(root = document, delay = 550) {
   titles.observe(root, {subtree:true,childList:true,attributes:true,attributeFilter:["title"]});
   const down = (event: PointerEvent) => {
     cancel();
-    if (event.button !== 0 || (event.target as Element).closest('[contenteditable="true"],input,textarea,select')) return;
+    if (event.button !== 0 || (event.target as Element).closest('[contenteditable="true"],input,textarea,select,[data-mobile-hold]')) return;
     const target = (event.target as Element).closest<HTMLElement>('[data-longpress-action],[data-longpress-hint],[aria-label],.dropdown-trigger');
     const message = target?.dataset.longpressHint || target?.getAttribute("aria-description") || target?.getAttribute("aria-label");
     const action = target?.hasAttribute("data-longpress-action");

@@ -26,7 +26,13 @@ export function WindowHeader() {
     </button>
   );
   const templateTab = <button id="template" role="tab" aria-controls="editorPanel">{t("模板")}</button>;
-  const libraryTab = <button id="libraryTab" role="tab" aria-controls="libraryPanel">{t("文件")}</button>;
+  const libraryTab = (
+    <button id="libraryTab" role="tab" aria-controls="libraryPanel" aria-label={t("文件")} title={t("文件")}>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+        <path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z" />
+      </svg>
+    </button>
+  );
   const pageTabs = (
     <>
       <button id="compare" role="tab" aria-controls="comparePanel"

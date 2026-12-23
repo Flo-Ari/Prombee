@@ -1,5 +1,4 @@
 import { t } from "./i18n";
-import { isMobile } from "./platform";
 // Public style names intentionally match the names used in the product discussion.
 export const BUTTON_STYLES = {
   state: "状态类样式",
@@ -38,7 +37,6 @@ export function mountButtonStyles(root = document) {
       )
         return;
       const kind =
-        isMobile && element.id === "settingsTab" ? "standard" :
         element.closest(".window-controls") ||
         [
           "undo",
@@ -49,7 +47,7 @@ export function mountButtonStyles(root = document) {
           "newGroup",
         ].includes(element.id) ||
         element.matches(
-          ".add-heading,.eye,.remove,.group-menu,.group-name,.library-popover button,.attachment-add,.attachment-remove,.attachment-toggle",
+          ".add-heading,.remove,.group-menu,.group-name,.library-popover button,.attachment-add,.attachment-remove,.attachment-toggle",
         )
           ? "frameless"
           : element.id === "editorTab"
@@ -60,8 +58,6 @@ export function mountButtonStyles(root = document) {
                 ? "state"
                 : "standard";
       element.classList.add(BUTTON_STYLES[kind], "button-" + kind);
-      if (kind === "state" && element.matches(".eye"))
-        element.classList.add("compact-state");
     } else if (element.matches(".setting-switch")) {
       element.classList.add(BUTTON_STYLES.state, "button-state");
     } else if (element.matches(".color-control")) {

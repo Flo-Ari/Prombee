@@ -35,7 +35,6 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile .window-chrome #editorTab { width:32px !important; height:30px; min-height:30px; padding:2px; border-radius:8px; order:0; }
 .mobile #editorTab .brand-lockup { width:26px; height:26px; object-fit:contain; }
 .mobile .window-chrome #copy { width:32px !important; height:30px; border-radius:8px; order:1; }
-.mobile .window-chrome #settingsTab { width:auto !important; border-radius:var(--button-radius); }
 .mobile .window-chrome [data-select-id="recentSets"] { order:4; }
 .mobile .window-chrome #deleteRound { order:5; width:26px !important; height:30px; min-height:30px; display:flex; }
 .mobile .window-chrome [data-select-id="documents"] { order:6; }
@@ -51,10 +50,18 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
   order: 8;
 }
 .mobile .window-page-tabs button { padding-inline:2px; font-size:12px; white-space:nowrap; }
-.mobile .window-page-tabs :is(#settingsTab,#commonTab) {
+.mobile .window-page-tabs :is(#settingsTab,#libraryTab,#commonTab) {
   display:inline-grid;
   place-items:center;
   min-width:30px;
+}
+.mobile .window-page-tabs #settingsTab {
+  width:44px !important;
+  height:44px;
+  min-height:44px;
+  padding:0;
+  border:0;
+  box-shadow:none;
 }
 .mobile .window-page-tabs #updatesTab > .update-dot {
   top: 2px;
@@ -122,7 +129,30 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile #paper .row-leading .fold-spacer { display:none; }
 .mobile #paper .row-leading input { width:20px; height:20px; min-width:20px; margin:0 2px 0 0; }
 .mobile #paper .row-leading:has(input) .marker { display:none; }
-.mobile #paper .drag-handle { display:none; }
+.mobile #paper .drag-handle {
+  width:28px;
+  min-width:28px;
+  height:44px;
+  padding:0;
+  font-size:22px;
+  touch-action:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+}
+.mobile #paper .row[data-drop-side="before"] { box-shadow:0 -3px var(--blue); }
+.mobile #paper .row[data-drop-side="after"] { box-shadow:0 3px var(--blue); }
+.mobile .entry-context-actions {
+  position:fixed;
+  z-index:10000;
+  display:flex;
+  gap:4px;
+  padding:4px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--paper);
+  box-shadow:var(--shadow);
+}
+.mobile .entry-context-actions button { min-height:44px; }
 .mobile #paper .content { grid-column:2; grid-row:1; width:100%; min-width:0; min-height:28px; padding:7px 2px; overflow-wrap:anywhere; word-break:break-word; scroll-margin-block:16px 80px; }
 .mobile #paper .row-controls { grid-column:3; grid-row:1; align-self:center; display:flex; flex-wrap:nowrap; justify-content:flex-end; gap:0; min-width:0; margin:0; padding:0; }
 .mobile #paper .row-controls :is(button,.button-frameless) { width:25.3px; height:26px; min-width:25.3px; min-height:26px; margin:0; padding:3px; }

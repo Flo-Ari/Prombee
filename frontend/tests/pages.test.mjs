@@ -71,14 +71,15 @@ test("initial editor uses all-unordered, excludes empty entries, and has the new
   assert.equal($("listType").value, "all-unordered");
   assert.equal(document.querySelector('[data-select-id="listType"] .dropdown-label').textContent, "全部无序");
   assert.equal($("deleteEmpty").getAttribute("aria-pressed"), "true");
-  assert.match(document.querySelector('.add-heading').title, /Ctrl\+Q/);
+  assert.equal(document.querySelector("#paper .row-controls"), null);
+  assert.equal($("libraryTab").getAttribute("aria-label"), "文件");
+  assert.match($("batchFavorite").title, /Ctrl\+F9/);
   for (const [id, combo] of [["newDoc","Ctrl+N"],["editorTab","Ctrl+D"],["copy","Ctrl+P"]])
     assert.ok($(id).title.includes(combo), `${id}: ${$(id).title}`);
 });
 
-test("template cloning keeps fresh heading IDs and empty bodies, with no exclusions", () => {
+test("template cloning keeps fresh heading IDs and empty bodies", () => {
   const original = [...source.documents[0].nodes];
-  original[0] = { ...original[0], excluded: true };
   const a = hierarchyNodes(original),
     b = hierarchyNodes(a);
   assert.deepEqual(
@@ -90,7 +91,6 @@ test("template cloning keeps fresh heading IDs and empty bodies, with no exclusi
       ["item", 1, ""],
     ],
   );
-  assert.ok(a.every((n) => !n.excluded));
   assert.ok(a.every((n) => !b.some((other) => other.id === n.id)));
 });
 
@@ -200,8 +200,10 @@ test("split diff aligns left/right rows and reconstructs exact original texts", 
   }
 });
 
-test("batch selection cycles, exclusion and subtree deletion can be undone", () => {
+test("batch selection favorites a branch once, cancels and supports subtree deletion", () => {
   if(document.body.dataset.page!=="editor")$("editorTab").click();
+  const contents = () => [...document.querySelectorAll("#paper .content")];
+  const original = contents().map(field => field.innerHTML);
   $("multiSelect").click();
   assert.equal($("multiSelect").textContent, "全选");
   assert.equal(
@@ -209,24 +211,60 @@ test("batch selection cycles, exclusion and subtree deletion can be undone", () 
     2,
   );
   $("multiSelect").click();
-  assert.equal($("multiSelect").textContent, "取消全选");
-  $("batchExclude").click();
-  assert.equal(document.querySelectorAll(".row.excluded").length, 2);
-  $("batchExclude").click();
-  assert.equal(document.querySelectorAll(".row.excluded").length, 0);
-  $("batchExclude").click();
-  assert.equal(document.querySelectorAll(".row.excluded").length, 2);
-  $("undo").click();
-  assert.equal(document.querySelectorAll(".row.excluded").length, 0);
+  assert.equal($("multiSelect").textContent, "取消");
+  $("batchFavorite").click();
+  $("commonTab").click();
+  assert.deepEqual(contents().slice(-original.length).map(field => field.innerHTML), original);
+  $("editorTab").click();
   $("batchDelete").click();
   assert.equal(document.querySelectorAll(".row").length, 0);
   assert.ok(document.querySelector(".empty-document button"));
   $("undo").click();
   assert.equal(document.querySelectorAll(".row").length, 2);
   $("multiSelect").click();
-  assert.equal($("multiSelect").textContent, "取消全选");
+  assert.equal($("multiSelect").textContent, "取消");
   $("multiSelect").click();
   assert.equal($("multiSelect").textContent, "选择");
+});
+
+test("favorite shortcut copies the current branch and Enter and line break can be swapped", async () => {
+  if(document.body.dataset.page!=="editor")$("editorTab").click();
+  const first = () => document.querySelector("#paper .content");
+  first().focus();
+  assert.equal(key("F9", { ctrlKey: true }).defaultPrevented, true);
+  assert.equal($("toast").textContent, "已收藏到常用提示词");
+  const count = () => document.querySelectorAll("#paper .row").length;
+  const before = count();
+  assert.equal(key("Enter", { shiftKey: true }).defaultPrevented, false);
+  assert.equal(count(), before);
+  $("shortcutsTab").click();
+  for (const [action, shiftKey] of [["enterEntry", true], ["lineBreak", false]]) {
+    document.querySelector(`[data-action="${action}"]`).focus();
+    key("Enter", { shiftKey });
+  }
+  await $("saveShortcuts").onclick();
+  assert.equal(savedShortcuts.enterEntry, "Shift+Enter");
+  assert.equal(savedShortcuts.lineBreak, "Enter");
+  $("editorTab").click();
+  const field = first();
+  field.focus();
+  const exec = document.execCommand;
+  let command;
+  document.execCommand = value => { command = value; return true; };
+  try {
+    assert.equal(key("Enter").defaultPrevented, true);
+    assert.equal(command, "insertLineBreak");
+    assert.equal(count(), before);
+    assert.equal(key("Enter", { shiftKey: true }).defaultPrevented, true);
+    assert.notEqual(document.activeElement.dataset.id, field.dataset.id);
+  } finally {
+    document.execCommand = exec;
+    if (count() > before) $("undo").click();
+    $("shortcutsTab").click();
+    $("resetShortcuts").click();
+    await $("saveShortcuts").onclick();
+    $("editorTab").click();
+  }
 });
 
 test("folding changes visibility only; contextual add has item first and keeps ancestor levels enabled", () => {
@@ -239,7 +277,8 @@ test("folding changes visibility only; contextual add has item first and keeps a
     "false",
   );
   document.querySelector(".fold").click();
-  document.querySelectorAll(".add-heading")[1].click();
+  document.querySelectorAll(".content")[1].focus();
+  key("q", { ctrlKey: true });
   assert.equal($("headingMenu").querySelector("button").id, "menuAddItem");
   const current = $("headingMenu").querySelector(".current-level");
   assert.equal(current.dataset.level, "1");
@@ -511,8 +550,7 @@ test("shortcut tab records, validates, saves and activates edited bindings witho
   if(document.body.dataset.page!=="editor")$("editorTab").click();
   document.querySelector(".content").focus();
   $("toast").classList.remove("show");
-  const row = document.activeElement.closest(".row");
-  row.querySelector(".remove").click();
+  key("Backspace", { ctrlKey: true, shiftKey: true });
   assert.equal($("toast").classList.contains("show"), false);
   $("undo").click();
 });
@@ -529,11 +567,12 @@ test("shortcut sections follow component positions, have one redo, and tooltips 
   const editor = sections.find(
     (section) => section.dataset.section === "editor",
   );
-  assert.match(editor.textContent, /排除本条目/);
+  assert.match(editor.textContent, /收藏/);
+  assert.equal(editor.querySelector('[data-action="exclude"]'), null);
   assert.match(editor.textContent, /删除本条目/);
   for (const [action, value, options] of [
     ["insert", "n", { ctrlKey: true, altKey: true }],
-    ["exclude", "q", { ctrlKey: true, shiftKey: true }],
+    ["favorite", "F10", { ctrlKey: true }],
     ["delete", "x", { ctrlKey: true, shiftKey: true }],
     ["theme", "j", { ctrlKey: true, altKey: true }],
   ]) {
@@ -543,18 +582,7 @@ test("shortcut sections follow component positions, have one redo, and tooltips 
   }
   await $("saveShortcuts").onclick();
   if(document.body.dataset.page!=="editor")$("editorTab").click();
-  assert.equal(
-    document.querySelector(".add-heading").title,
-    "添加（Ctrl+Alt+N）",
-  );
-  assert.equal(
-    document.querySelector(".row-action.eye").title,
-    "排除（Ctrl+Shift+Q）",
-  );
-  assert.equal(
-    document.querySelector(".row-action.remove").title,
-    "删除（Ctrl+Shift+X）",
-  );
+  assert.equal($("batchFavorite").title, "收藏（Ctrl+F10）");
   $("theme").dispatchEvent(
     new window.MouseEvent("mouseover", { bubbles: true }),
   );
@@ -606,9 +634,10 @@ test("two-key level shortcut edits the active entry with arrows and Enter", () =
   $("undo").click();
 });
 
-test("mouse-opened add menu accepts arrows and creates the selected level on Enter", () => {
+test("keyboard add menu accepts arrows and creates the selected level on Enter", () => {
   if(document.body.dataset.page!=="editor")$("editorTab").click();
-  document.querySelector(".add-heading").click();
+  document.querySelector(".content").focus();
+  key("q", { ctrlKey: true });
   key("ArrowDown");
   key("ArrowDown");
   assert.equal(

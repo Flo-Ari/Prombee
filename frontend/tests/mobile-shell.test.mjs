@@ -42,8 +42,7 @@ test('mobile keeps pages visible and formatting disclosure preserves the mounted
     ['en-US','en-US','American English'],['en-GB','en-GB','British English']]);
  const {mountButtonStyles}=awaitStyles;
  const stop=mountButtonStyles();
- assert.ok(document.getElementById('settingsTab').classList.contains('button-standard'));
- assert.ok(!document.getElementById('settingsTab').classList.contains('button-frameless'));
+ assert.ok(document.getElementById('settingsTab').classList.contains('button-frameless'));
  stop();
  flushSync(()=>root.unmount());
 });
@@ -54,7 +53,7 @@ test('the mobile marker changes the select model and keeps the entry focused',as
  const paper=document.getElementById('paper');const model=document.getElementById('headingLevel');let requested;
  model.onchange=()=>{requested=model.value};
  const entry={id:'phone-entry',kind:'item',level:1,html:'正在编辑'};
- const props={nodes:[entry],folded:new Set(),visibility:new Map([[entry.id,{excluded:false,inherited:false}]]),selected:new Set(),multi:false,common:false,emptyLabel:'',actions:{bindContent(n,field){field.innerHTML=n.html},bindRow(){},title:x=>x}};
+ const props={nodes:[entry],folded:new Set(),selected:new Set(),multi:false,common:false,emptyLabel:'',actions:{bindContent(n,field){field.innerHTML=n.html},bindRow(){},title:x=>x}};
  renderEntries(paper,props);
  const marker=paper.querySelector('.marker-level');assert.ok(marker.hasAttribute('data-native'));
  marker.value='2';marker.dispatchEvent(new window.Event('change',{bubbles:true}));

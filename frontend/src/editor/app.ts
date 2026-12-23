@@ -30,7 +30,7 @@ import { mountButtonStyles } from "./buttons";
 import { mountBars } from "./bars";
 import { mountOtherSettings } from "./other";
 import { mountUpdates } from "./updates";
-import { moveSubtree, bindHoldDrag } from "./reorder";
+import { moveSubtree, bindHoldDrag, siblingTargets } from "./reorder";
 import {
   mountShortcuts,
   DEFAULT_SHORTCUTS,
@@ -45,7 +45,7 @@ import {
   plain,
   toMarkdown,
   makeNode,
-  visibility,
+  favoriteEntries,
   scopeEnd,
   nextRoundName,
   hierarchyNodes,
@@ -302,7 +302,6 @@ function render() {
   renderEntries($("paper"), {
     nodes: doc().nodes,
     folded: foldedNodes(doc().nodes),
-    visibility: visibility(doc().nodes),
     selected,
     multi,
     common: page === "common",
@@ -327,12 +326,6 @@ function render() {
       },
       add(n, anchor) {
         openMenu(n.id, anchor);
-      },
-      exclude(n) {
-        remember();
-        n.excluded = !n.excluded;
-        render();
-        changed();
       },
       remove(n) {
         deleteNode(n.id);
@@ -433,8 +426,9 @@ function bindRow(n: Entry, row: HTMLElement, drag: HTMLButtonElement) {
   bindHoldDrag(
     row,
     {
+      mobile: isMobile,
       start: () => beginSort(n.id, false),
-      move: (x, y) => pointerSort(x, y),
+      move: (x, y) => isMobile ? touchSort(x, y) : pointerSort(y),
       end: (cancel) => finishSort(cancel),
     },
     drag,
@@ -828,7 +822,17 @@ $("menuAddItem").onclick = () => {
 for (const b of $("headingMenu").querySelectorAll<HTMLElement>("[data-level]"))
   b.onclick = () => addHeading(Number(b.dataset.level));
 function editKey(e, n, el) {
-  if (e.isComposing) return;
+  if (e.isComposing || e.defaultPrevented) return;
+  const combo = keyCombo(e);
+  const bindings = isMobile ? DEFAULT_SHORTCUTS : shortcutBindings;
+  if (combo && combo === bindings.lineBreak) {
+    // Keep the browser's editing and caret behavior for its native line-break key.
+    if (combo !== "Shift+Enter") {
+      e.preventDefault();
+      document.execCommand("insertLineBreak");
+    }
+    return;
+  }
   if (
     e.ctrlKey &&
     !e.altKey &&
@@ -840,8 +844,9 @@ function editKey(e, n, el) {
     saveSelection();
     return;
   }
-  if (e.key === "Enter" && !e.shiftKey) {
+  if (combo && combo === bindings.enterEntry) {
     e.preventDefault();
+    if (e.repeat) return;
     if (mergeMarkdown(n.id)) {
       const nodes = doc().nodes,
         index = nodes.findIndex((node) => node.id === n.id);
@@ -930,14 +935,15 @@ function updateBatch() {
   const label = !multi
     ? "选择"
     : selected.size && selected.size === doc().nodes.length
-      ? "取消全选"
+      ? "取消"
       : "全选";
   $("multiSelect").textContent = shortLabel(label);
   $("multiSelect").setAttribute("aria-label", t(label));
+  $("multiSelect").title = shortcutTitle(t(label), "multi", shortcutBindings);
   $("multiSelect").setAttribute("aria-pressed", String(multi));
   $("batchControls").hidden = !multi;
   $("selectedCount").textContent = t("已选 {0} 项", selected.size);
-  $("batchDelete").disabled = $("batchExclude").disabled = !selected.size;
+  $("batchDelete").disabled = $("batchFavorite").disabled = !selected.size;
 }
 $("multiSelect").onclick = () => {
   captureEditorView();
@@ -952,17 +958,65 @@ $("multiSelect").onclick = () => {
   render();
   restoreEditorView(view);
 };
-$("batchExclude").onclick = () => {
-  if (!selected.size) return;
-  remember();
-  const excluded = !doc()
-    .nodes.filter((node) => selected.has(node.id))
-    .every((node) => node.excluded);
-  for (const node of doc().nodes)
-    if (selected.has(node.id)) node.excluded = excluded;
-  render();
+function favorite(ids) {
+  if (!editing() || noSet) return;
+  const common = state.common;
+  const originals = JSON.stringify(common);
+  if (!favoriteEntries(doc(), common, ids)) return;
+  if (page === "common") {
+    if (history.at(-1) !== originals) history.push(originals);
+    if (history.length > 120) history.shift();
+    future = [];
+    captureEditorView();
+    render();
+    restoreEditorView(editorViews.get(viewKey()));
+  } else {
+    const saved = histories.get(common.id);
+    const history = [...(saved?.history ?? []), originals].slice(-120);
+    histories.set(common.id, { history, future: [] });
+  }
   changed();
-};
+  toast(t("已收藏到常用提示词"));
+}
+$("batchFavorite").onclick = () => favorite(selected);
+document.addEventListener("prombee-android-favorite", (event: CustomEvent) => {
+  const id = event.detail;
+  if (isMobile && id === active && contentFor(id))
+    favorite([id]);
+});
+let closeEntryMenu = () => {};
+$("paper").addEventListener("contextmenu", (event) => {
+  if (!isMobile || (window as any).PrombeeAndroid) return;
+  const field = (event.target as HTMLElement).closest<HTMLElement>(".content");
+  if (!field) return;
+  event.preventDefault();
+  closeEntryMenu();
+  const listeners = new window.AbortController();
+  const menu = element("div", "entry-context-actions");
+  const selectAll = element("button", "", t("全选"));
+  const saveFavorite = element("button", "", t("收藏"));
+  menu.append(selectAll, saveFavorite);
+  document.body.append(menu);
+  menu.style.left = Math.max(8, Math.min(event.clientX, window.innerWidth - menu.offsetWidth - 8)) + "px";
+  menu.style.top = Math.max(8, Math.min(event.clientY, window.innerHeight - menu.offsetHeight - 8)) + "px";
+  selectAll.onclick = () => {
+    field.focus();
+    window.getSelection().selectAllChildren(field);
+  };
+  saveFavorite.onclick = () => favorite([field.dataset.id]);
+  closeEntryMenu = () => {
+    listeners.abort();
+    menu.remove();
+  };
+  const { signal } = listeners;
+  document.addEventListener("click", closeEntryMenu, { signal });
+  document.addEventListener("scroll", closeEntryMenu, { capture: true, signal });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeEntryMenu();
+  }, { signal });
+  window.addEventListener("blur", closeEntryMenu, { signal });
+  selectAll.focus({ preventScroll: true });
+});
 $("batchDelete").onclick = () => {
   const ids = selectionScope(doc().nodes, selected);
   if (!ids.size) return;
@@ -1730,7 +1784,8 @@ function refreshShortcutHints() {
     ["theme", "theme", t("主题")],
     ["copy", "copy", t("复制提示词")],
     ["multiSelect", "multi", $("multiSelect").textContent],
-    ["deleteEmpty", "deleteEmpty", t("排除空项")],
+    ["batchFavorite", "favorite", t("收藏")],
+    ["deleteEmpty", "deleteEmpty", t("跳过空项")],
     ["undo", "undo", t("撤销")],
     ["redo", "redo", t("重做")],
     ["bold", "bold", t("粗体")],
@@ -1750,7 +1805,6 @@ function refreshShortcutHints() {
   }
   for (const [selector, action, name] of [
     [".add-heading", "insert", t("添加")],
-    [".eye", "exclude", t("排除")],
     [".remove", "delete", t("删除")],
     [".fold", "fold", null],
     [".drag-handle", "drag", t("拖动排序")],
@@ -1791,8 +1845,7 @@ function beginKeyboardInsert() {
   active = node?.id || null;
   openMenu(
     active,
-    contentFor(active)?.closest(".row").querySelector(".add-heading") ||
-      $("newDoc"),
+    contentFor(active) || $("newDoc"),
   );
   keyboardInsert = true;
   keyboardLevel = 0;
@@ -1820,11 +1873,11 @@ function confirmInsert() {
   level ? addHeading(level) : addItem();
 }
 function beginSort(id, keyboard) {
-  if (!id || !editing()) return;
+  if (sorting || !id || !editing()) return false;
   closeMenu();
   const nodes = doc().nodes,
     index = nodes.findIndex((n) => n.id === id);
-  if (index < 0) return;
+  if (index < 0) return false;
   sorting = {
     id,
     keyboard,
@@ -1839,6 +1892,8 @@ function beginSort(id, keyboard) {
   for (const node of nodes.slice(index, end))
     contentFor(node.id)?.closest(".row").classList.add("sorting");
   document.body.classList.add("sorting-active");
+  if (isMobile) sorting.targets = siblingTargets(nodes, id);
+  return true;
 }
 function reorderBefore(targetId, after) {
   if (!sorting) return;
@@ -1893,7 +1948,7 @@ function keyboardSort(step) {
     contentFor(sorting.id)?.scrollIntoView?.({ block: "nearest" });
   }
 }
-function pointerSort(x, y) {
+function pointerSort(y) {
   if (!sorting) return;
   const rows = [
     ...$("paper").querySelectorAll<HTMLElement>(
@@ -1913,8 +1968,44 @@ function pointerSort(x, y) {
   if (y < r.top + 45) main.scrollTop -= 18;
   else if (y > r.bottom - 45) main.scrollTop += 18;
 }
+function touchSort(x, y) {
+  if (!sorting) return;
+  sorting.point = { x, y };
+  if (sorting.frame) return;
+  const update = () => {
+    const { point, targets } = sorting;
+    const main = $("paper").closest("main");
+    const bounds = main.getBoundingClientRect();
+    if (point.y < bounds.top + 36) main.scrollTop -= 10;
+    else if (point.y > bounds.bottom - 36) main.scrollTop += 10;
+    const row = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>("#paper .row");
+    const target = row && targets.has(row.dataset.id) ? row : null;
+    const rect = target?.getBoundingClientRect();
+    const side = rect && point.y > (rect.top + rect.bottom) / 2 ? "after" : "before";
+    if (sorting.target?.row !== target || sorting.target?.side !== side) {
+      sorting.target?.row.removeAttribute("data-drop-side");
+      sorting.target = target ? { row: target, side } : null;
+      target?.setAttribute("data-drop-side", side);
+    }
+    sorting.frame = requestAnimationFrame(update);
+  };
+  sorting.frame = requestAnimationFrame(update);
+}
 function finishSort(cancel = false) {
   if (!sorting) return;
+  if (isMobile) {
+    cancelAnimationFrame(sorting.frame);
+    const target = sorting.target;
+    target?.row.removeAttribute("data-drop-side");
+    if (!cancel && target) {
+      const nodes = [...doc().nodes];
+      if (moveSubtree(nodes, sorting.id, target.row.dataset.id, target.side === "after")) {
+        remember();
+        doc().nodes = nodes;
+        sorting.changed = true;
+      }
+    }
+  }
   const {
     id,
     changed: moved,
@@ -1931,11 +2022,13 @@ function finishSort(cancel = false) {
   }
   if (moved) {
     render();
-    focus(id);
+    if (!isMobile) focus(id);
     if (!cancel || dirty) changed();
-  } else
+  } else {
     for (const row of $("paper").querySelectorAll<HTMLElement>(".sorting"))
       row.classList.remove("sorting");
+    if (!isMobile && dirty) saveTimer = setTimeout(save, 250);
+  }
 }
 function moveEntry(step) {
   const moved = moveAcrossEntries($("paper"), step);
@@ -1993,6 +2086,13 @@ function runShortcut(action) {
     return true;
   }
   if (!editing()) return true;
+  if (action === "favorite") {
+    const field = document.activeElement?.closest<HTMLElement>(".content");
+    if (multi && selected.size) favorite(selected);
+    else if (field) favorite([field.dataset.id]);
+    else return false;
+    return true;
+  }
   if (action === "level") {
     if (active && contentFor(active)) dropdowns.open($("headingLevel"));
   } else if (action === "drag") beginSort(active, true);
@@ -2007,8 +2107,6 @@ function runShortcut(action) {
   else {
     const row = contentFor(active)?.closest(".row");
     if (action === "delete" && active) deleteNode(active);
-    if (action === "exclude")
-      (row?.querySelector(".eye") as HTMLElement)?.click();
     if (action === "fold")
       (row?.querySelector(".fold") as HTMLElement)?.click();
   }
@@ -2060,7 +2158,7 @@ document.addEventListener(
     const action = Object.keys(shortcutBindings).find(
       (id) => shortcutBindings[id] === combo,
     );
-    if (!action) return;
+    if (!action || ["enterEntry", "lineBreak"].includes(action)) return;
     if (
       event.repeat &&
       !["previous", "next", "undo", "redo"].includes(action)
@@ -2324,6 +2422,9 @@ try {
   ) {
     const sharedCommon = state.common;
     state = draft.state;
+    // Browser drafts can predate the TXT decoder's migration.
+    for (const collection of [...state.documents, state.template, state.common])
+      for (const node of collection?.nodes ?? []) Reflect.deleteProperty(node, "excluded");
     if (draft.commonRevision !== commonRevision) {
       if (draft.commonRevision == null) mergeLegacyCommonDraft(sharedCommon, state.common);
       state.common = sharedCommon;

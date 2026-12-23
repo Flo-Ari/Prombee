@@ -90,12 +90,6 @@ body.dark {
   box-shadow: none;
   cursor: default;
 }
-.button-state.状态类样式.compact-state {
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
 .setting-switch.状态类样式 {
   display: inline-flex;
   align-items: center;

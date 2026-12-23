@@ -11,7 +11,6 @@ export interface EntryActions {
   select(node: Entry, checked: boolean, row: HTMLElement): void;
   fold(node: Entry): void;
   add(node: Entry, anchor: HTMLButtonElement): void;
-  exclude(node: Entry): void;
   remove(node: Entry): void;
   copy(node: Entry): void;
   start(): void;
@@ -20,7 +19,6 @@ export interface EntryActions {
 export interface EntriesProps {
   nodes: Entry[];
   folded: Set<string>;
-  visibility: Map<string, { excluded: boolean; inherited: boolean }>;
   selected: Set<string>;
   multi: boolean;
   common: boolean;
@@ -33,7 +31,6 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
   const handle = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const { actions, selected } = state;
-  const flags = state.visibility.get(node.id)!;
   useLayoutEffect(() => {
     // The controller owns the editable subtree so IME, native undo, selection and
     // rich paste retain their existing semantics. React never rewrites keystrokes.
@@ -47,7 +44,6 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
         "row",
         node.kind === "heading" ? `heading h${node.level}` : "item",
         selected.has(node.id) ? "batch-selected" : "",
-        flags.excluded ? "excluded" : "",
       ]
         .filter(Boolean)
         .join(" ")}
@@ -60,6 +56,7 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
           className="drag-handle"
           aria-label={t("拖动排序")}
           title={actions.title(t("拖动排序"), "drag")}
+          data-mobile-hold={isMobile ? "sort" : undefined}
         >
           ⠿
         </button>
@@ -117,7 +114,7 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
           node.kind === "heading" ? t("H{0} 条目", node.level) : t("正文条目")
         }
       />
-      <div className="row-controls">
+      {(isMobile || state.common) && <div className="row-controls">
         {state.common && (
           <button
             className="row-action copy-branch"
@@ -126,6 +123,7 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
             onClick={() => actions.copy(node)}
           >{t("\n            复制\n          ")}</button>
         )}
+        {isMobile && <>
         <button
           className="add-heading"
           title={actions.title(t("添加"), "insert")}
@@ -133,25 +131,6 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
           onClick={(event) => actions.add(node, event.currentTarget)}
         >
           ＋
-        </button>
-        <button
-          className="row-action eye"
-          aria-label={t("排除")}
-          aria-pressed={flags.excluded}
-          title={actions.title(t("排除"), "exclude")}
-          disabled={flags.inherited}
-          onClick={() => actions.exclude(node)}
-        >
-          {flags.excluded ? (
-            <svg viewBox="0 0 24 24">
-              <path d="M3 3l18 18M10 5c5-1 9 3 12 7-1 2-3 4-5 5M7 7c-3 1-5 3-7 5 3 4 7 7 12 7 2 0 3 0 4-1" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 24 24">
-              <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-          )}
         </button>
         <button
           className="row-action remove"
@@ -163,7 +142,8 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
             <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" />
           </svg>
         </button>
-      </div>
+        </>}
+      </div>}
     </section>
   );
 }

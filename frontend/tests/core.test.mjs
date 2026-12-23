@@ -6,26 +6,10 @@ import { JSDOM } from 'jsdom';
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://127.0.0.1/' });
 globalThis.window = dom.window;
 globalThis.document = dom.window.document;
-const { visibility, scopeEnd, nextRoundName, toMarkdown, cleanHTML } = await import('../src/editor/core.ts');
+const { favoriteEntries, scopeEnd, nextRoundName, toMarkdown, cleanHTML } = await import('../src/editor/core.ts');
 const { renderMarkdown, lineDiff } = await import('../src/editor/review.ts');
-const heading = (id, level, html, excluded = false) => ({ id, kind: 'heading', level, html, excluded });
-const item = (id, html, excluded = false) => ({ id, kind: 'item', level: 1, html, excluded, listType: 'ordered' });
-
-test('excluded heading suppresses descendants until an equal-level heading', () => {
-  const nodes = [heading('a', 1, 'Visible'), item('a1', 'Keep'), heading('b', 2, 'Secret', true),
-    item('b1', 'Hidden'), heading('c', 3, 'Nested'), item('c1', 'Also hidden'),
-    heading('d', 2, 'Resumed'), item('d1', 'Back'), heading('e', 1, 'Next')];
-  const flags = visibility(nodes);
-  assert.deepEqual(flags.get('b'), { excluded: true, inherited: false });
-  for (const id of ['b1', 'c', 'c1']) assert.equal(flags.get(id).inherited, true, id);
-  for (const id of ['a', 'a1', 'd', 'd1', 'e']) assert.equal(flags.get(id).excluded, false, id);
-  assert.equal(toMarkdown(nodes), '# Visible\n1. Keep\n\n## Resumed\n1. Back\n');
-});
-
-test('excluding one item leaves its neighbors visible and copy numbering contiguous', () => {
-  const nodes = [item('one', 'First'), item('hidden', 'Omit me', true), item('two', 'Second')];
-  assert.equal(toMarkdown(nodes), '1. First\n2. Second\n');
-});
+const heading = (id, level, html) => ({ id, kind: 'heading', level, html });
+const item = (id, html) => ({ id, kind: 'item', level: 1, html, listType: 'ordered' });
 
 test('heading delete scope includes all descendants and stops before a peer or ancestor', () => {
   const nodes = [heading('a', 1, 'Root'), item('a1', 'Root item'), heading('b', 2, 'Child'),
@@ -135,7 +119,7 @@ test('Markdown integration creates editable headings and retains code, conflicti
   assert.equal(contextLevel(result,'child'),3);
 });
 
-test('folded descendants and overlapping batch scopes do not remove or exclude content', () => {
+test('folded descendants and overlapping batch scopes retain content', () => {
   const nodes=[{...heading('a',1,'A'),collapsed:true},heading('b',2,'B'),item('c','C'),heading('d',1,'D')];
   assert.deepEqual([...foldedNodes(nodes)],['b','c']);
   assert.deepEqual([...selectionScope(nodes,new Set(['a','b']))],['a','b','c']);
@@ -157,7 +141,7 @@ test('contenteditable multiline paste preserves the first block boundary and Mar
   assert.equal(cleanHTML(cleaned),cleaned);
 });
 
-test("drag sorting retains excluded and collapsed children and rejects self drops", async () => {
+test("drag sorting retains collapsed children and rejects self drops", async () => {
   const { moveSubtree } = await import("../src/editor/reorder.ts");
   const nodes = [
     { id: "a", kind: "heading", level: 1 },
@@ -167,7 +151,6 @@ test("drag sorting retains excluded and collapsed children and rejects self drop
       kind: "heading",
       level: 2,
       collapsed: true,
-      excluded: true,
     },
     { id: "child", kind: "item", level: 1 },
     { id: "b", kind: "heading", level: 1 },
@@ -185,17 +168,20 @@ test("drag sorting retains excluded and collapsed children and rejects self drop
   assert.deepEqual(nodes, before);
 });
 
-test('copy prunes empty and excluded-only branches without changing stored headings or children',()=>{
- const nodes=[heading('a',1,'空标题'),heading('b',1,'父标题'),heading('c',2,'有正文'),item('body','保留'),heading('d',2,'空子级'),heading('e',1,'只有排除正文'),item('hidden','不复制',true)];
- const original=structuredClone(nodes);
- assert.equal(toMarkdown(nodes),'# 父标题\n\n## 有正文\n1. 保留\n');assert.deepEqual(nodes,original);
- assert.equal(toMarkdown([heading('inline',1,'# 标题<br>直接写在标题中的正文')]),'# 标题\n直接写在标题中的正文\n');
-});
-test('template hierarchy includes excluded ancestors and excluded descendants with fresh copy flags', async()=>{
- const {hierarchyNodes}=await import('../src/editor/core.ts');
- const source=[heading('root',1,'被排除的父级',true),heading('child',2,'子级',true),item('body','历史正文')];
- const copy=hierarchyNodes(source);
- assert.deepEqual(copy.filter(n=>n.kind==='heading').map(n=>n.html),['被排除的父级','子级']);assert.ok(copy.every(n=>!n.excluded));
+test("favorites preserve rich, folded descendants without duplicating a selected subtree", () => {
+  const nodes = [heading("parent", 2, "<b>Parent</b>"), item("body", "One<br>Two"),
+    {...heading("deep", 6, "Deep"), collapsed: true}, item("child", "Keep"),
+    heading("peer", 2, "Peer"), item("other", "Other")];
+  const source = { nodes };
+  const target = { nodes: [heading("old", 1, "Previous")] };
+  assert.equal(favoriteEntries(source, target, ["parent", "deep", "child", "peer"]), 6);
+  assert.deepEqual(target.nodes.slice(1).map(n => [n.level, n.html]),
+    [[1, "<b>Parent</b>"], [1, "One<br>Two"], [5, "Deep"], [1, "Keep"], [1, "Peer"], [1, "Other"]]);
+  assert.equal(target.nodes[3].collapsed, true);
+  assert.equal(new Set([...target.nodes, ...nodes].map(n => n.id)).size, 13);
+  assert.equal(scopeEnd(target.nodes, 1), 5);
+  assert.equal(favoriteEntries(source, target, ["child"]), 1);
+  assert.equal(target.nodes[0].html, "Keep");
 });
 
 test("copy filter disabled preserves empty headings, heading markers and empty ordered entries", () => {
@@ -205,7 +191,6 @@ test("copy filter disabled preserves empty headings, heading markers and empty o
     heading("b", 2, ""),
     item("body", "正文"),
     heading("leaf", 3, "空分支"),
-    item("hidden", "不复制", true),
   ];
   const text = toMarkdown(nodes, { removeEmpty: false });
   assert.equal(text, "# 只有标题\n1. \n\n## \n1. 正文\n\n### 空分支\n");
@@ -213,7 +198,7 @@ test("copy filter disabled preserves empty headings, heading markers and empty o
     toMarkdown(nodes, { removeEmpty: true }),
     "# 只有标题\n1. 正文\n",
   );
-  assert.equal(nodes.length, 6);
+  assert.equal(nodes.length, 5);
 });
 
 test("disabled Markdown recognition preserves authored markers as literal text and does not override structural levels", () => {

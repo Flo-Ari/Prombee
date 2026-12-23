@@ -157,7 +157,7 @@ body.dark[data-page="compare"] {
 .row-controls {
   align-self: center;
 }
-.row-controls :is(.add-heading, .eye, .remove).button-frameless {
+.row-controls :is(.add-heading, .remove).button-frameless {
   width: 28px;
   min-width: 28px;
   min-height: 28px;
@@ -169,10 +169,6 @@ body.dark[data-page="compare"] {
 }
 .row-controls .button-frameless::before {
   display: none;
-}
-.row-controls .button-frameless[aria-pressed="true"] {
-  color: var(--blue);
-  background: var(--hover);
 }
 html:not(.mobile) .window-header > button:not(#editorTab):not(#copy),
 html:not(.mobile) .window-header .dropdown-trigger {

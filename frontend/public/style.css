@@ -471,13 +471,6 @@ dialog form > div {
   color: #d75757;
   background: #fbefef;
 }
-.row.excluded .content,
-.row.excluded .marker {
-  opacity: 0.4;
-}
-.row.excluded .eye {
-  color: var(--muted);
-}
 .empty-document {
   font-size: 12px;
   color: var(--muted);

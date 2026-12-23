@@ -14,6 +14,7 @@ test('React shell preserves every existing control ID, type, label, option and n
     .map(element => element.id).sort(), added);
   const updatedAttributes = {
     installUpdate: { title: "安装已检查到的更新" },
+    libraryTab: { "aria-label": "文件", title: "文件" },
     listType: { "aria-label": "正文序号" },
     clear: { "aria-label": "清除格式", title: "清除格式" },
     collapseEmptyHeadings: { "aria-label": "收起空标题" },
@@ -23,7 +24,7 @@ test('React shell preserves every existing control ID, type, label, option and n
     copyJumpEnabled: { "aria-label": "应用跳转" },
     autoSort: { "aria-label": "改变条目顺序" },
     createTemporarySet: { "aria-label": "临时词集" },
-    deleteEmpty: { "aria-label": "排除空项", title: "复制时排除空标题和空正文；保留原始条目" },
+    deleteEmpty: { "aria-label": "跳过空项", title: "复制时跳过空标题和空正文；保留原始条目" },
     floatingButton: { "aria-label": "悬浮球", title: "悬浮球" },
     previewRendered: { "aria-label": "Markdown 预览", title: "Markdown 预览" },
     previewRaw: { "aria-label": "原始 Markdown", title: "原始 Markdown" },

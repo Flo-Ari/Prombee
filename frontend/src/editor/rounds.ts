@@ -20,8 +20,7 @@ export function nextRoundNodes(template, previous, autoSort = false, collapseEmp
   }
   const previousTree = tree(previous),
     empties = new Set(),
-    states = new Map(previous.map((n) => [n.id, { excluded: false }])),
-    populated = populatedHeadings(previous, states);
+    populated = populatedHeadings(previous);
   function collect(branch) {
     for (const child of branch.children) {
       if (!populated.has(child.node.id)) empties.add(child.key);

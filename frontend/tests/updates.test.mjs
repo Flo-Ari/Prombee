@@ -23,7 +23,8 @@ test("settings use the logo as editor, an icon gear and nested toolbar tabs", ()
   assert.equal($("shortcutsTab").parentElement, $("settingsToolbar"));
   assert.equal($("floatingButton").parentElement, $("settingsToolbar"));
   assert.equal($("updatesTab").parentElement, $("settingsToolbar"));
-  assert.equal($("libraryTab").textContent.trim(), "文件");
+  assert.equal($("libraryTab").getAttribute("aria-label"), "文件");
+  assert.ok($("libraryTab").querySelector("svg[aria-hidden=true]"));
   assert.equal($("newDoc").textContent, "＋");
   assert.equal($("deleteRound").textContent, "−");
 });

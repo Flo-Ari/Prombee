@@ -5,7 +5,6 @@ export interface Entry {
   kind: "heading" | "item";
   level: number;
   html: string;
-  excluded?: boolean;
   collapsed?: boolean;
   raw?: boolean;
   listType?: "ordered" | "unordered" | "none";

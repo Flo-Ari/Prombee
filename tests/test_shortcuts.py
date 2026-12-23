@@ -4,6 +4,21 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'backend'))
 from prombee.services.shortcuts import Shortcuts,IDS
 
 class ShortcutsTests(unittest.TestCase):
+    def test_v4_migration_keeps_custom_keys_and_saves_separate_enter_bindings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = Shortcuts(folder)
+            old = dict.fromkeys(IDS - {'enterEntry', 'lineBreak', 'favorite'}, '')
+            old.update(exclude='Ctrl+Shift+E', copy='Ctrl+F9', insert='Ctrl+K')
+            store.path.write_text(json.dumps(old))
+            store.schema.write_text('4')
+            value = store.load()['bindings']
+            self.assertNotIn('exclude', value)
+            self.assertEqual((value['enterEntry'], value['lineBreak'], value['favorite']), ('Enter', 'Shift+Enter', ''))
+            self.assertEqual((value['copy'], value['insert']), ('Ctrl+F9', 'Ctrl+K'))
+            value.update(enterEntry='Shift+Enter', lineBreak='Enter')
+            store.save({'bindings': value})
+            self.assertEqual(Shortcuts(folder).load()['bindings'], value)
+
     def test_settings_survive_restart_without_changing_prompt_documents(self):
         with tempfile.TemporaryDirectory() as folder:
             p=Path(folder)/'test.txt';p.write_text('用户提示词',encoding='utf-8')

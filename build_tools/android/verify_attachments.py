@@ -1,10 +1,11 @@
-"""Verify actual Android clipboard and share URI grants from a separate app."""
+"""Verify Android editor gestures and actual clipboard and share URI grants."""
 import argparse
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
@@ -99,6 +100,11 @@ def control(label, package=PROMBEE):
 
 def import_attachment(name, imported_name=None):
     tap(control("添加附件"))
+    pick_download(name)
+    control(imported_name or name)
+
+
+def pick_download(name):
     root_labels = {"Show roots", "Open navigation drawer", "打开导航抽屉"}
     node = wait_for(lambda: find_node({name, *root_labels}), "Android file picker")
     if name not in (node.get("text"), node.get("content-desc")):
@@ -106,7 +112,6 @@ def import_attachment(name, imported_name=None):
         tap(wait_for(lambda: find_node({"Downloads", "下载内容", "下载"}), "Downloads folder"))
         node = wait_for(lambda: find_node({name}), name)
     tap(node)
-    control(imported_name or name)
 
 
 def probe_log(kind):
@@ -126,6 +131,83 @@ def launch_probe(kind):
 def start_editor():
     adb("shell", "am", "start", "-W", "-n", f"{PROMBEE}/.MainActivity")
     control("添加附件")
+
+
+def bounds(node):
+    return tuple(map(int, re.findall(r"-?\d+", node.get("bounds"))))
+
+
+def editor_layout(labels, expected=None):
+    tree = ui()
+    if tree is None:
+        return None
+    nodes = list(tree.iter("node"))
+    rows = {node.get("text"): bounds(node) for node in nodes if node.get("text") in labels}
+    if rows.keys() != set(labels):
+        return None
+    order = sorted(rows, key=lambda label: rows[label][1])
+    if expected is not None and order != expected:
+        return None
+    handles = [bounds(node) for node in nodes if "拖动排序" in (node.get("text"), node.get("content-desc"))]
+    return (rows, handles) if handles else None
+
+
+def drag_before(labels, source, target, expected):
+    rows, handles = wait_for(lambda: editor_layout(labels), "editor rows and sort handles")
+    def center(box):
+        return (box[1] + box[3]) // 2
+    handle = min(handles, key=lambda box: abs(center(box) - center(rows[source])))
+    x = (handle[0] + handle[2]) // 2
+    y = rows[target][1] + (rows[target][3] - rows[target][1]) // 4
+    adb("shell", "input", "draganddrop", str(x), str(center(handle)), str(x), str(y), "700")
+    wait_for(lambda: editor_layout(labels, expected), f"{source} moved above {target}")
+
+
+def verify_entry_gestures(folder):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
+    from prombee.services.library import encode_workspace
+
+    fixture = folder / "prombee-editor-test.txt"
+    labels = ["AlphaRoot", "BravoChild", "DeltaDeep", "NestedText", "CharlieChild", "ZuluRoot"]
+    nodes = [
+        {"id": text, "html": text, "kind": "heading" if level else "item", "level": level or 1}
+        for text, level in zip(labels, [1, 4, 5, 0, 4, 1])
+    ]
+    state = {"current": "r", "documents": [{"id": "r", "name": "Editor test", "nodes": nodes}],
+             "dark": False, "font": "sans-serif", "size": 14}
+    fixture.write_text(encode_workspace(state, 0), encoding="utf-8")
+    adb("push", str(fixture), f"/sdcard/Download/{fixture.name}")
+    start_editor()
+    tap(control("文件"))
+    tap(control("打开文件"))
+    pick_download(fixture.name)
+    first = ["AlphaRoot", "CharlieChild", "BravoChild", "DeltaDeep", "NestedText", "ZuluRoot"]
+    drag_before(labels, "CharlieChild", "BravoChild", first)
+    final = ["ZuluRoot", *first[:-1]]
+    drag_before(labels, "ZuluRoot", "AlphaRoot", final)
+    print("PASS Android touch sorting: deep siblings and complete parent branches", flush=True)
+
+    left, top, right, bottom = bounds(control("AlphaRoot"))
+    x, y = str(min(right - 1, left + 20)), str((top + bottom) // 2)
+    adb("shell", "input", "swipe", x, y, x, y, "850")
+    overflow = {"More options", "More", "更多选项", "更多"}
+    action = wait_for(lambda: find_node({"收藏", *overflow}), "favorite in the native text menu")
+    if "收藏" not in (action.get("text"), action.get("content-desc")):
+        tap(action)
+        action = control("收藏", None)
+    tap(action)
+    # Mobile saves every ten seconds. Force-stop after that interval and check both collections.
+    time.sleep(12)
+    adb("shell", "am", "force-stop", PROMBEE)
+    start_editor()
+    wait_for(lambda: editor_layout(labels, final), "sorted rows restored after Android restart")
+    tap(control("常用"))
+    tap(control("全部复制"))
+    time.sleep(1)
+    clipboard = launch_probe("clipboard")
+    text = clipboard["items"][0]["text"]
+    assert "# AlphaRoot" in text and "#### BravoChild" in text and "##### DeltaDeep" in text and "NestedText" in text, text
+    print("PASS Android native favorite: complete hierarchy and sorted workspace survive restart", flush=True)
 
 
 def verify(apk):
@@ -174,6 +256,7 @@ def verify(apk):
         assert share["action"] == "android.intent.action.SEND_MULTIPLE", share
         assert share["files"] == [image, {"name": IMPORTED_DOCUMENT, **expected[DOCUMENT]}], share
         print("PASS Android Sharesheet: two original attachments, matching MIME types and bytes", flush=True)
+        verify_entry_gestures(Path(temp))
 
 
 def main():

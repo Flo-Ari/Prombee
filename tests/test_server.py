@@ -56,13 +56,8 @@ class WorkspaceTests(unittest.TestCase):
         self.assertFalse(valid(state))
         self.assertEqual(self.put(dict(state=state,baseRevision=0))[0],400)
 
-    def test_empty_round_is_persisted_and_exclusion_is_typed(self):
+    def test_empty_round_is_persisted(self):
         state=self.read()['state']
-        original=state['documents'][0]['nodes']
-        original[0]['excluded']='yes'
-        self.assertFalse(valid(state))
-        original[0]['excluded']=True
-        self.assertTrue(valid(state))
         state['documents'][0]['nodes']=[]
         self.assertEqual(self.put(dict(state=state,baseRevision=0))[0],200)
         self.assertEqual(self.read()['state']['documents'][0]['nodes'],[])
