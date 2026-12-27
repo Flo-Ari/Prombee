@@ -176,7 +176,8 @@ def verify_entry_gestures(folder):
     ]
     state = {"current": "r", "documents": [{"id": "r", "name": "Editor test", "nodes": nodes}],
              "dark": False, "font": "sans-serif", "size": 14}
-    fixture.write_text(encode_workspace(state, 0), encoding="utf-8")
+    legacy = encode_workspace(state, 0).replace('@node {', '@node {"excluded": true, ', 1)
+    fixture.write_text(legacy, encoding="utf-8")
     adb("push", str(fixture), f"/sdcard/Download/{fixture.name}")
     start_editor()
     tap(control("文件"))

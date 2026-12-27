@@ -12,7 +12,7 @@ window.requestAnimationFrame=fn=>setTimeout(fn,0);window.cancelAnimationFrame=cl
 window.HTMLElement.prototype.scrollIntoView=()=>{};
 const {AppShell}=await import('../src/components/AppShell.tsx');
 document.getElementById('root').innerHTML=renderToStaticMarkup(React.createElement(AppShell));
-const source={current:'round',documents:[{id:'round',name:'第1轮',nodes:[{id:'body',kind:'item',level:1,html:'移动端正文'}],
+const source={current:'round',documents:[{id:'round',name:'自定义轮次',nodes:[{id:'body',kind:'item',level:1,html:'移动端正文'}],
  attachments:[{id:'asset',name:'截图.png',type:'image/png',path:'/tmp/截图.png',size:5}]}],dark:false,font:'sans-serif',size:14};
 const copies=[], shares=[];
 window.pywebview={api:{

@@ -659,7 +659,7 @@ function latestRound() {
       Number(/^第\s*(\d+)/.exec(a?.name)?.[1] || 0)
         ? b
         : a,
-    null,
+    state.documents[0] ?? null,
   );
 }
 function syncLatestTemplate() {
