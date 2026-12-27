@@ -14,6 +14,7 @@ from ..adapters.filelock import exclusive_file_lock
 from ..adapters.storage import atomic_write
 
 MAGIC = 'Prombee TXT 1'
+WORKSPACE_CONFLICT = '磁盘上的词集版本已变化，当前编辑已保留，可另存为新文件'
 
 
 class ConflictError(Exception):
@@ -267,13 +268,19 @@ class Library:
                         if before_save: before_save()
                         return {'revision': old['revision'], 'fingerprint': old['fingerprint']}
                 if payload.get('baseRevision') != old['revision'] or (payload.get('baseFingerprint') and payload['baseFingerprint'] != old['fingerprint']):
-                    raise ConflictError('磁盘上的词集版本已变化，当前编辑已保留，可另存为新文件')
-                if before_save: before_save()
+                    raise ConflictError(WORKSPACE_CONFLICT)
                 incoming = self.saved_state(payload['state'], old['state'])
                 revision = old['revision'] + 1
                 text = encode_workspace(incoming, revision, write_id)
                 if len(text.encode('utf-8')) > 20 * 1024 * 1024: raise ValueError('词集超过 20 MB，请减少内容后重试')
-                atomic_write(entry['path'], text)
+                if before_save: before_save()
+                def verify_source():
+                    # Honor file-level write permissions even where replacing a read-only
+                    # directory entry is legal, and recheck after staging the new bytes.
+                    with Path(entry['path']).open('r+b') as current:
+                        if hashlib.file_digest(current, 'sha256').hexdigest() != old['fingerprint']:
+                            raise ConflictError(WORKSPACE_CONFLICT)
+                atomic_write(entry['path'], text, before_replace=verify_source)
                 return {'revision': revision, 'fingerprint': hashlib.sha256(text.encode('utf-8')).hexdigest()}
 
     @staticmethod

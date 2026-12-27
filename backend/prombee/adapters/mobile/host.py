@@ -54,7 +54,7 @@ class MobileHost:
         try:
             return str(self.native.pick(kind, initial)) or None
         except Exception as error:
-            raise OSError('无法选择文件：' + str(error)) from error
+            raise OSError('无法选择文件：' + str(error).split('\n', 1)[0]) from error
 
     def copy(self, text, identifiers):
         paths = self.services.attachments.paths(json.loads(identifiers))
@@ -65,7 +65,7 @@ class MobileHost:
         try:
             self.native.publishExport(str(path))
         except Exception as error:
-            raise OSError('无法写入所选文件：' + str(error)) from error
+            raise OSError('无法写入所选文件：' + str(error).split('\n', 1)[0]) from error
 
     def native_action(self, payload):
         if not self.native: raise ValueError('本机接口不可用')

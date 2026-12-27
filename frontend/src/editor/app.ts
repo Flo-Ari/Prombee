@@ -2237,6 +2237,7 @@ async function recoverWorkspace(reason: string, ask = true) {
   const wasInert = document.body.inert;
   document.body.inert = true;
   try {
+    await saveRunning;
     const picker = await fetch("/api/picker", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

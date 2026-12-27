@@ -314,13 +314,14 @@ class MainActivity : Activity() {
             }
         }
         fun publishExport(path: String) {
-            val uri = synchronized(exports) { exports.remove(path) }
+            val file = File(path).canonicalFile
+            val uri = synchronized(exports) { exports.remove(file.path) }
                 ?: throw IllegalStateException("保存位置已失效，请重新选择")
             val selected = requireNotNull(contentResolver.openInputStream(uri)) { "无法读取所选文件" }
             selected.use { require(it.read() == -1) { "所选文件已有内容，请使用新文件名" } }
             contentResolver.openOutputStream(uri,"wt").use { output ->
                 requireNotNull(output) { "无法写入所选文件" }
-                File(path).inputStream().use { it.copyTo(output) }
+                file.inputStream().use { it.copyTo(output) }
             }
         }
         private fun stageAttachments(paths: String): List<Uri> {
@@ -417,7 +418,7 @@ class MainActivity : Activity() {
                     if (pending.kind == "save" || pending.kind == "saveAttachment") {
                         val filename = File(name).name
                         val target = File(folder, if (pending.kind == "save" && !filename.endsWith(".txt", true)) "$filename.txt" else filename)
-                        synchronized(exports) { exports[target.path]=uri }
+                        synchronized(exports) { exports[target.canonicalPath]=uri }
                         pending.path = target.path
                     } else contentResolver.openInputStream(uri).use { input ->
                         val target = File(folder, File(name).name)
