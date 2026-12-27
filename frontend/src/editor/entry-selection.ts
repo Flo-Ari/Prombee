@@ -1,5 +1,5 @@
 import { t } from "./i18n";
-import { plain } from "./core";
+import { inlineMarkdown, plain } from "./core";
 function pointRange(x, y) {
   if (document.caretRangeFromPoint) return document.caretRangeFromPoint(x, y);
   const p = document.caretPositionFromPoint?.(x, y);
@@ -9,7 +9,7 @@ function pointRange(x, y) {
   range.collapse(true);
   return range;
 }
-export function selectedEntryText(paper, selection = window.getSelection()) {
+export function selectedEntryText(paper, selection = window.getSelection(), markdown = false) {
   if (!selection?.rangeCount || selection.isCollapsed) return null;
   const range = selection.getRangeAt(0),
     parts = [];
@@ -22,8 +22,20 @@ export function selectedEntryText(paper, selection = window.getSelection()) {
     if (range.compareBoundaryPoints(window.Range.END_TO_END, part) < 0)
       part.setEnd(range.endContainer, range.endOffset);
     const box = document.createElement("div");
-    box.append(part.cloneContents());
-    parts.push(plain(box.innerHTML, { preserveTrailingBreak: true }));
+    let contents: Node = part.cloneContents();
+    if (markdown) {
+      // cloneContents omits formatting ancestors when both bounds are inside one.
+      let parent = part.commonAncestorContainer;
+      if (parent.nodeType !== 1) parent = parent.parentNode;
+      while (parent && parent !== field) {
+        const wrapper = parent.cloneNode(false);
+        wrapper.appendChild(contents);
+        contents = wrapper;
+        parent = parent.parentNode;
+      }
+    }
+    box.append(contents);
+    parts.push(markdown ? inlineMarkdown(box.innerHTML) : plain(box.innerHTML, { preserveTrailingBreak: true }));
   }
   return parts.length ? parts.join("\n") : null;
 }
@@ -154,13 +166,13 @@ export function mountEntrySelection(paper) {
     true,
   );
   document.addEventListener("copy", (event) => {
-    const text = selectedEntryText(paper);
+    const text = selectedEntryText(paper, window.getSelection(), true);
     if (text === null || !event.clipboardData) return;
     event.clipboardData.setData("text/plain", text);
     event.preventDefault();
   });
   document.addEventListener("cut", (event) => {
-    const text = selectedEntryText(paper),
+    const text = selectedEntryText(paper, window.getSelection(), true),
       s = window.getSelection();
     if (text === null || !event.clipboardData) return;
     event.clipboardData.setData("text/plain", text);

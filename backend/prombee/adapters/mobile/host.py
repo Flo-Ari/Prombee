@@ -30,6 +30,7 @@ class MobileHost:
         self.data = Path(data).resolve()
         self.token = secrets.token_urlsafe(32)
         self.services = ApplicationServices(self.root, self.data, dev=True, picker=self.pick)
+        if self.native: self.services.publish_file = self.publish
         owner = self
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *args): pass
@@ -50,12 +51,21 @@ class MobileHost:
             folder.mkdir(exist_ok=True)
             return str(folder)
         if self.native is None: return None
-        return str(self.native.pick(kind, initial)) or None
+        try:
+            return str(self.native.pick(kind, initial)) or None
+        except Exception as error:
+            raise OSError('无法选择文件：' + str(error)) from error
 
     def copy(self, text, identifiers):
         paths = self.services.attachments.paths(json.loads(identifiers))
         if self.native: self.native.copy(text, json.dumps(paths))
         return True
+
+    def publish(self, path):
+        try:
+            self.native.publishExport(str(path))
+        except Exception as error:
+            raise OSError('无法写入所选文件：' + str(error)) from error
 
     def native_action(self, payload):
         if not self.native: raise ValueError('本机接口不可用')
@@ -120,7 +130,6 @@ class MobileHost:
                         payload = json.loads(request.rfile.read(size))
                         if resource not in WRITE: return self.reply(request, 404, {'error': 'Not found'})
                         value = self.native_action(payload) if resource == 'native' else self.services.write(resource, payload)
-                        if self.native: self.native.flushExports()
                 return self.reply(request, 200, value)
             if request.command != 'GET': return self.reply(request, 405, {'error': 'Method not allowed'})
             root = self.root / 'frontend/dist'

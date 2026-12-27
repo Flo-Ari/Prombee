@@ -21,6 +21,7 @@ import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
 import android.webkit.ConsoleMessage
 import android.util.Log
+import android.util.AtomicFile
 import android.widget.TextView
 import android.widget.FrameLayout
 import androidx.core.content.FileProvider
@@ -46,7 +47,8 @@ class MainActivity : Activity() {
     private val hooks = NativeHooks()
     @Volatile private var picker: PickRequest? = null
     private val exports = mutableMapOf<String, Uri>()
-    private data class PickRequest(val kind: String, val initial: String, val latch: CountDownLatch = CountDownLatch(1), var path: String = "")
+    private val draftFile by lazy { AtomicFile(File(filesDir, "editor-draft.json")) }
+    private data class PickRequest(val kind: String, val initial: String, val latch: CountDownLatch = CountDownLatch(1), var path: String = "", var error: String? = null)
     private var origin = ""
     private var speechRequest: String? = null
     private data class EntryAction(val id: String, val label: String)
@@ -178,6 +180,26 @@ class MainActivity : Activity() {
             entryAction = if (id.isBlank()) null else EntryAction(id, label)
         }
 
+        @JavascriptInterface
+        fun readDraft(): String = runCatching { draftFile.readFully().toString(Charsets.UTF_8) }.getOrDefault("")
+
+        @JavascriptInterface
+        fun writeDraft(draft: String) {
+            if (draft.isEmpty()) {
+                draftFile.delete()
+                return
+            }
+            runCatching {
+                val stream = draftFile.startWrite()
+                try {
+                    stream.write(draft.toByteArray(Charsets.UTF_8))
+                    draftFile.finishWrite(stream)
+                } catch (error: Exception) {
+                    draftFile.failWrite(stream)
+                    throw error
+                }
+            }.onFailure { Log.w("Prombee", "Could not preserve the editor draft", it) }
+        }
         @JavascriptInterface fun copy(text: String, ids: String, requestId: String) {
             worker.execute {
                 val error = runCatching { host!!.callAttr("copy",text,ids) }.exceptionOrNull()?.message
@@ -280,23 +302,25 @@ class MainActivity : Activity() {
                         .setType(if (kind == "attachment" || kind == "saveAttachment") "*/*" else "text/plain")
                     if (saving) intent.putExtra(Intent.EXTRA_TITLE, File(initial).name.ifBlank { "提示词.txt" })
                     try { startActivityForResult(intent, 501) }
-                    catch (_: Exception) { picker = null; pending.latch.countDown() }
+                    catch (error: Exception) {
+                        pending.error = error.message ?: "无法打开文件选择器"
+                        picker = null
+                        pending.latch.countDown()
+                    }
                 }
                 if (!pending.latch.await(5,TimeUnit.MINUTES)) { picker = null; return "" }
+                pending.error?.let { throw IllegalStateException(it) }
                 return pending.path
             }
         }
-        fun flushExports() {
-            synchronized(exports) {
-                for ((path, uri) in exports.toMap()) {
-                    val file = File(path)
-                    if (!file.isFile) continue
-                    contentResolver.openOutputStream(uri,"wt").use { output ->
-                        requireNotNull(output) { "无法写入所选文件" }
-                        file.inputStream().use { it.copyTo(output) }
-                    }
-                    exports.remove(path)
-                }
+        fun publishExport(path: String) {
+            val uri = synchronized(exports) { exports.remove(path) }
+                ?: throw IllegalStateException("保存位置已失效，请重新选择")
+            val selected = requireNotNull(contentResolver.openInputStream(uri)) { "无法读取所选文件" }
+            selected.use { require(it.read() == -1) { "所选文件已有内容，请使用新文件名" } }
+            contentResolver.openOutputStream(uri,"wt").use { output ->
+                requireNotNull(output) { "无法写入所选文件" }
+                File(path).inputStream().use { it.copyTo(output) }
             }
         }
         private fun stageAttachments(paths: String): List<Uri> {
@@ -390,20 +414,23 @@ class MainActivity : Activity() {
                     var name = "附件"
                     contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use { if(it.moveToFirst()) name=it.getString(0) }
                     val folder=File(filesDir,"data/imports/${UUID.randomUUID()}").apply { mkdirs() }
-                    val target=File(folder,File(name).name)
                     if (pending.kind == "save" || pending.kind == "saveAttachment") {
+                        val filename = File(name).name
+                        val target = File(folder, if (pending.kind == "save" && !filename.endsWith(".txt", true)) "$filename.txt" else filename)
                         synchronized(exports) { exports[target.path]=uri }
+                        pending.path = target.path
                     } else contentResolver.openInputStream(uri).use { input ->
+                        val target = File(folder, File(name).name)
                         requireNotNull(input)
                         target.outputStream().use { output ->
                             val buffer=ByteArray(65536);var total=0L
                             while(true) { val n=input.read(buffer);if(n<0)break;total+=n;require(total<=64L*1024*1024){"附件不可超过 64 MB"};output.write(buffer,0,n) }
                         }
+                        pending.path = target.path
                     }
-                    pending.path=target.path
                 }
             } catch (error: Exception) {
-                runOnUiThread { android.widget.Toast.makeText(this,error.message,android.widget.Toast.LENGTH_LONG).show() }
+                pending.error = error.message ?: "无法访问所选文件"
             } finally { picker=null;pending.latch.countDown() }
         }
     }

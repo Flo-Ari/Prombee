@@ -6,6 +6,7 @@ from contextlib import contextmanager, nullcontext
 import hashlib
 import json
 import os
+import re
 import tempfile
 import time
 import uuid
@@ -39,11 +40,43 @@ def text_of(html):
 def as_html(text):
     return escape(text, quote=False).replace('\n', '<br>')
 
+def markdown_body(html):
+    """Expose semantic emphasis in the readable TXT body."""
+    class Reader(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.parts = [[]]
+            self.markers = {'strong': '**', 'em': '*'}
 
-def encode_workspace(state, revision):
+        def handle_data(self, data):
+            self.parts[-1].append(data)
+
+        def handle_starttag(self, tag, attrs):
+            if tag == 'br': self.handle_data('\n')
+            elif tag in self.markers: self.parts.append([])
+
+        def handle_endtag(self, tag):
+            if tag in self.markers and len(self.parts) > 1:
+                marker = self.markers[tag]
+                value = ''.join(self.parts.pop())
+                self.handle_data(re.sub(r'^([^\S\n]*)(\S(?:.*\S)?)([^\S\n]*)$',
+                                        lambda m: m[1] + marker + m[2] + marker + m[3],
+                                        value, flags=re.MULTILINE))
+            elif tag in ('p', 'div') and self.parts[-1] and not self.parts[-1][-1].endswith('\n'):
+                self.handle_data('\n')
+
+    if '<strong' not in html and '<em' not in html: return text_of(html)
+    reader = Reader()
+    reader.feed(html)
+    return ''.join(part for parts in reader.parts for part in parts).removesuffix('\n')
+
+
+def encode_workspace(state, revision, write_id=None):
     """Readable node text follows metadata; no companion file is needed to reopen it."""
     settings = {key: value for key, value in state.items() if key not in ('documents', 'template', 'common')}
-    lines = [MAGIC, '@settings ' + json.dumps({'revision': revision, 'state': settings}, ensure_ascii=False)]
+    metadata = {'revision': revision, 'state': settings}
+    if write_id: metadata['writeId'] = write_id
+    lines = [MAGIC, '@settings ' + json.dumps(metadata, ensure_ascii=False)]
     collections = [('document', doc) for doc in state['documents']]
     collections += [(key, state[key]) for key in ('template', 'common') if key in state]
     for kind, collection in collections:
@@ -53,7 +86,7 @@ def encode_workspace(state, revision):
         for node in collection['nodes']:
             # Legacy workspace.json and older recovery requests can still carry this flag.
             meta = {k: v for k, v in node.items() if k not in ('html', 'excluded')}
-            body = text_of(node['html'])
+            body = markdown_body(node['html'])
             # Keep visual formatting, but external edits to the text always take precedence.
             if node['html'] != as_html(body): meta['richHTML'] = node['html']
             lines.append('@node ' + json.dumps(meta, ensure_ascii=False))
@@ -70,6 +103,7 @@ def decode_workspace(text, seed):
         state['current'] = state['documents'][0]['id']
         return {'revision': 0, 'state': state}
     state, revision, collection, node, body = {'documents': []}, 0, None, None, []
+    write_id = None
     def finish():
         nonlocal node, body
         if node is None: return
@@ -77,7 +111,7 @@ def decode_workspace(text, seed):
         rich = node.pop('richHTML', None)
         # TXT 1 files may mark nodes as excluded. Keep every node and its hierarchy.
         node.pop('excluded', None)
-        node['html'] = rich if isinstance(rich, str) and text_of(rich) == content else as_html(content)
+        node['html'] = rich if isinstance(rich, str) and content in (text_of(rich), markdown_body(rich)) else as_html(content)
         collection['nodes'].append(node)
         node, body = None, []
     for line in text.split('\n')[1:]:
@@ -97,6 +131,7 @@ def decode_workspace(text, seed):
             finish()
             if kind == 'settings':
                 state.update(value['state']); revision = value['revision']
+                write_id = value.get('writeId')
             elif kind in ('document', 'template', 'common'):
                 collection = {**value, 'nodes': []}
                 if kind == 'document': state['documents'].append(collection)
@@ -104,7 +139,9 @@ def decode_workspace(text, seed):
             else: raise ValueError('未知词集标记')
     finish()
     if not isinstance(revision, int) or revision < 0: raise ValueError('词集版本无效')
-    return {'revision': revision, 'state': state}
+    result = {'revision': revision, 'state': state}
+    if isinstance(write_id, str): result['writeId'] = write_id
+    return result
 
 
 def safe_name(name):
@@ -214,21 +251,41 @@ class Library:
 
     def save(self, payload, before_save=None):
         if not self.validate(payload.get('state')): raise ValueError('词集内容格式无效，未修改文件')
+        write_id = payload.get('writeId')
+        if write_id is not None and (not isinstance(write_id, str) or len(write_id) > 80):
+            raise ValueError('保存请求编号无效')
         with self.transaction():
             registry = self.read_registry()
             entry = self.find(registry, payload.get('setId'))
             with self.file_lock(entry['path']):
                 old = self.read_entry(entry)
+                if write_id and write_id == old.get('writeId'):
+                    # Only acknowledge the exact file bytes produced by this write.
+                    # An external editor may retain the identifier while changing the text.
+                    expected = encode_workspace(self.saved_state(payload['state'], old['state']), old['revision'], write_id)
+                    if hashlib.sha256(expected.encode('utf-8')).hexdigest() == old['fingerprint']:
+                        if before_save: before_save()
+                        return {'revision': old['revision'], 'fingerprint': old['fingerprint']}
                 if payload.get('baseRevision') != old['revision'] or (payload.get('baseFingerprint') and payload['baseFingerprint'] != old['fingerprint']):
-                    raise ConflictError('词集已被另一窗口或外部程序修改，请先复制内容后重新打开')
+                    raise ConflictError('磁盘上的词集版本已变化，当前编辑已保留，可另存为新文件')
                 if before_save: before_save()
-                previous={d['id']:d for d in old['state']['documents']}
-                incoming={**payload['state'],'documents':[{**d,**({'copied':True,'copiedAt':d.get('copiedAt') or previous[d['id']].get('copiedAt')} if previous.get(d['id'],{}).get('copied') else {})} for d in payload['state']['documents']]}
+                incoming = self.saved_state(payload['state'], old['state'])
                 revision = old['revision'] + 1
-                text = encode_workspace(incoming, revision)
+                text = encode_workspace(incoming, revision, write_id)
                 if len(text.encode('utf-8')) > 20 * 1024 * 1024: raise ValueError('词集超过 20 MB，请减少内容后重试')
                 atomic_write(entry['path'], text)
                 return {'revision': revision, 'fingerprint': hashlib.sha256(text.encode('utf-8')).hexdigest()}
+
+    @staticmethod
+    def saved_state(incoming, previous):
+        copied = {doc['id']: doc for doc in previous['documents'] if doc.get('copied')}
+        documents = []
+        for doc in incoming['documents']:
+            receipt = copied.get(doc['id'])
+            if receipt:
+                doc = {**doc, 'copied': True, 'copiedAt': doc.get('copiedAt') or receipt.get('copiedAt')}
+            documents.append(doc)
+        return {**incoming, 'documents': documents}
 
     def recovery(self, payload):
         """Keep an independent recovery TXT; never overwrite the active/external file."""
@@ -245,7 +302,7 @@ class Library:
     def snapshot(self):
         with self.transaction(): return {**self.read_registry(), 'temporaryDirectory': str(self.temporary_dir)}
 
-    def action(self, request):
+    def action(self, request, publish=None):
         action = request.get('action')
         with self.transaction():
             registry = self.read_registry()
@@ -337,7 +394,7 @@ class Library:
                 target=Path(request.get('path','')).expanduser()
                 if not request.get('path') or not target.parent.is_dir():raise ValueError('请选择保存位置')
                 if target.suffix.lower()!='.txt':target=target.with_name(target.name+'.txt')
-                with target.open('x',encoding='utf-8',newline='\n') as output:output.write(encode_workspace(package['state'],package['revision']))
+                self.create_copy(target, encode_workspace(package['state'], package['revision']), publish)
                 registry['sets'].append(self.entry(target,source.get('groupId','ungrouped')))
             elif action == 'recoverSet':
                 # Save the editor snapshot, not the stale/unwritable source file.
@@ -349,15 +406,7 @@ class Library:
                 if not target.parent.is_dir(): raise ValueError('保存文件夹不存在，请重新选择')
                 text = encode_workspace(state, 0)
                 if len(text.encode('utf-8')) > 20 * 1024 * 1024: raise ValueError('词集超过 20 MB，请减少内容后重试')
-                with self.file_lock(target):
-                    created = False
-                    try:
-                        with target.open('x', encoding='utf-8', newline='\n') as output:
-                            created = True
-                            output.write(text); output.flush(); os.fsync(output.fileno())
-                    except OSError:
-                        if created: target.unlink(missing_ok=True)
-                        raise
+                self.create_copy(target, text, publish)
                 source = next((s for s in registry['sets'] if s['id'] == request.get('id')), {})
                 entry = self.entry(target, source.get('groupId', 'ungrouped'))
                 registry['sets'].append(entry); registry['active'] = entry['id']
@@ -372,3 +421,17 @@ class Library:
             else: raise ValueError('未知操作')
             self.write_registry(registry)
             return registry
+
+    def create_copy(self, target, text, publish):
+        with self.file_lock(target):
+            created = False
+            try:
+                with target.open('x', encoding='utf-8', newline='\n') as output:
+                    created = True
+                    output.write(text)
+                    output.flush()
+                    os.fsync(output.fileno())
+                if publish: publish(target)
+            except OSError:
+                if created: target.unlink(missing_ok=True)
+                raise

@@ -140,7 +140,7 @@ test("tabs, historical template import, new round, raw preview and undo work tog
   assert.equal(source.documents[0].nodes[1].html, "新正文");
 });
 
-test("common prompts have independent editing, scoped copy, full copy and matching preview", async () => {
+test("common prompts have independent editing, plain-text entry copy, Markdown full copy and matching preview", async () => {
   const copied = [];
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
@@ -148,7 +148,7 @@ test("common prompts have independent editing, scoped copy, full copy and matchi
   });
   $("commonTab").click();
   assert.equal($("copyAll").hidden, false);
-  assert.equal($("paper").getAttribute("aria-label"), "常用提示词编辑区");
+  assert.equal($("paper").getAttribute("aria-label"), "收藏编辑区");
   const title = document.querySelector(".content");
   title.textContent = "## 常用约束";
   title.dispatchEvent(new window.Event("input"));
@@ -157,7 +157,7 @@ test("common prompts have independent editing, scoped copy, full copy and matchi
   body.dispatchEvent(new window.Event("input"));
   document.querySelector(".copy-branch").click();
   await Promise.resolve();
-  assert.equal(copied.at(-1), "## 常用约束\n\n- 保留全部内容\n");
+  assert.equal(copied.at(-1), "常用约束");
   $("copyAll").click();
   await Promise.resolve();
   assert.equal(copied.at(-1), "## 常用约束\n\n- 保留全部内容\n");
@@ -232,7 +232,7 @@ test("favorite shortcut copies the current branch and Enter and line break can b
   const first = () => document.querySelector("#paper .content");
   first().focus();
   assert.equal(key("End", { altKey: true }).defaultPrevented, true);
-  assert.equal($("toast").textContent, "已收藏到常用提示词");
+  assert.equal($("toast").textContent, "已加入收藏");
   const count = () => document.querySelectorAll("#paper .row").length;
   const before = count();
   assert.equal(key("Enter", { shiftKey: true }).defaultPrevented, false);
@@ -582,7 +582,7 @@ test("shortcut sections follow component positions, have one redo, and tooltips 
   }
   await $("saveShortcuts").onclick();
   if(document.body.dataset.page!=="editor")$("editorTab").click();
-  assert.equal($("batchFavorite").title, "收藏（Ctrl+F10）");
+  assert.equal($("batchFavorite").title, "加入收藏（Ctrl+F10）");
   $("theme").dispatchEvent(
     new window.MouseEvent("mouseover", { bubbles: true }),
   );
@@ -664,23 +664,45 @@ test("keyboard sorting moves a heading and children as one block and supports ca
     heading.textContent = text;
     heading.dispatchEvent(new window.Event("input", { bubbles: true }));
     ids.push(heading.dataset.id);
+    key("Enter");
+    document.activeElement.textContent = text + " 的子条目";
+    document.activeElement.dispatchEvent(new window.Event("input", { bubbles: true }));
   }
   const order = () =>
     [...document.querySelectorAll("#paper .row")].map((row) => row.dataset.id);
   const original = order();
+  const first = () => document.querySelector(`#paper .row[data-id="${ids[0]}"]`);
   document.querySelector(`.content[data-id="${ids[0]}"]`).focus();
   key("g", { ctrlKey: true, shiftKey: true });
+  assert.equal(first().nextElementSibling.hidden, true);
   key("ArrowDown");
   assert.ok(order().indexOf(ids[0]) > order().indexOf(ids[1]));
   key("Escape");
   assert.deepEqual(order(), original);
+  assert.equal(first().nextElementSibling.hidden, false);
   document.querySelector(`.content[data-id="${ids[0]}"]`).focus();
   key("g", { ctrlKey: true, shiftKey: true });
   key("ArrowDown");
   key("Enter");
   assert.ok(order().indexOf(ids[0]) > order().indexOf(ids[1]));
+  assert.equal(first().querySelector(".fold").getAttribute("aria-expanded"), "false");
   $("undo").click();
   assert.deepEqual(order(), original);
+  assert.equal(first().nextElementSibling.hidden, false);
+});
+
+test("desktop title marker changes level through the toolbar operation and supports undo", () => {
+  if (document.body.dataset.page !== "editor") $("editorTab").click();
+  const marker = document.querySelector(".heading .marker-level");
+  const id = marker.closest(".row").dataset.id;
+  const row = () => document.querySelector(`.row[data-id="${id}"]`);
+  const prior = marker.value;
+  const level = prior === "5" ? "3" : "5";
+  marker.value = level;
+  marker.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(row().querySelector(".marker").textContent, "H" + level);
+  $("undo").click();
+  assert.equal(row().querySelector(".marker").textContent, "H" + prior);
 });
 
 test("editing tabs restore independent caret, scroll and multi-selection state", () => {

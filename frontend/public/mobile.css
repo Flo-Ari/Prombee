@@ -36,9 +36,9 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile #editorTab .brand-lockup { width:26px; height:26px; object-fit:contain; }
 .mobile .window-chrome #copy { width:32px !important; height:30px; border-radius:8px; order:1; }
 .mobile .window-chrome [data-select-id="recentSets"] { order:4; }
-.mobile .window-chrome #deleteRound { order:5; width:26px !important; height:30px; min-height:30px; display:flex; }
-.mobile .window-chrome [data-select-id="documents"] { order:6; }
-.mobile .window-chrome #newDoc { order:7; width:26px !important; height:30px; min-height:30px; }
+.mobile .window-chrome .round-controls { order:5; display:flex; align-items:center; gap:4px; min-width:0; }
+.mobile .window-chrome :is(#deleteRound,#newDoc) { width:26px !important; height:30px; min-height:30px; }
+.mobile .window-chrome #deleteRound { display:flex; }
 .mobile .window-chrome .window-page-tabs {
   display: flex;
   flex: 0 0 100%;

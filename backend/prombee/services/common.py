@@ -68,7 +68,7 @@ class CommonPrompts:
                 common['attachments'] = [a for a in common['attachments'] if not a.get('temporary')]
             if common == package['state']['common']: return package['revision']
             if revision != package['revision']:
-                raise ConflictError('常用提示词已被另一窗口修改，请重新打开后重试')
+                raise ConflictError('收藏已被另一窗口修改，可另存当前编辑内容')
             package['state']['common'] = common
             updated = package['revision'] + 1
             atomic_write(self.path, encode_workspace(package['state'], updated))

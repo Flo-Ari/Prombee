@@ -85,7 +85,7 @@ PyInstaller 显式收集对应平台宿主，资源通过 `paths.py` 定位。�
 
 `backend/prombee/adapters/android` 包含 Kotlin 宿主与本机 HTTP 适配器；`build_tools/android` 只负责 Gradle 配置、资源打包和 APK 构建。前端继续由 `frontend` 管理，通过 `platform.ts` 和 `mobile.css` 适配手机；业务逻辑仍在 Python services 中。详见 [Android 构建与数据说明](android.md)。
 
-常用提示词由 `services/common.py` 独立保存到实际 `data/提示峰常用词集.txt`，通过单独的版本号阻止跨窗口覆盖。旧词集内容迁移一次；临时附件仍只在进程生命周期内保留。
+收藏由 `services/common.py` 独立保存到实际 `data/提示峰常用词集.txt`，通过单独的版本号阻止跨窗口覆盖。旧词集内容迁移一次；临时附件仍只在进程生命周期内保留。
 
 
 平台适配：`adapters/mobile/` 为 Android 提供标准库 HTTP 传输；`adapters/android/` 组装 Android 原生能力，`adapters/macos/` 提供 Cocoa 桌面宿主。对应构建入口位于 `build_tools/android/` 和 `build_tools/macos/`，生成目录只使用 `.cache/prombee/`、`dist/`，不会把设备数据装进分发包。

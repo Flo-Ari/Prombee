@@ -77,18 +77,40 @@ export function inlineMarkdown(html, { literal = false } = {}) {
             .replace(/(^|\n)(\s*)([-+]|\d+[.)])(?=\s)/g, "$1$2\\$3")
         : n.textContent;
     if (n.tagName === "BR") return "\n";
+    const wrap = (text, marker) => text.split("\n").map((line) =>
+      line.replace(/^(\s*)(\S(?:.*\S)?)(\s*)$/, (_, before, body, after) =>
+        before + marker + body + marker + after),
+    ).join("\n");
     let text = [...n.childNodes].map(convert).join("");
     if (["I", "EM"].includes(n.tagName) || n.style?.fontStyle === "italic")
-      text = "*" + text + "*";
+      text = wrap(text, "*");
     if (
       ["B", "STRONG"].includes(n.tagName) ||
       Number(n.style?.fontWeight) >= 600 ||
       n.style?.fontWeight === "bold"
     )
-      text = "**" + text + "**";
+      text = wrap(text, "**");
     return text;
   };
   return [...t.childNodes].map(convert).join("");
+}
+export function markdownPlainText(html: string): string {
+  const template = document.createElement("template");
+  template.innerHTML = marked.parse(plain(html, { preserveTrailingBreak: true }), { breaks: true }) as string;
+  const blocks = new Set(["BLOCKQUOTE", "P", "DIV", "LI", "PRE", "TR", "H1", "H2", "H3", "H4", "H5", "H6"]);
+  const read = (node: Node): string => {
+    if (node.nodeType === 3) {
+      return node.textContent === "\n" && node.parentElement?.tagName !== "CODE" ? "" : node.textContent;
+    }
+    if (node.nodeType !== 1) return "";
+    const element = node as Element;
+    if (["SCRIPT", "STYLE", "IFRAME", "OBJECT"].includes(element.tagName)) return "";
+    if (element.tagName === "BR") return "\n";
+    if (element.tagName === "IMG") return element.getAttribute("alt") || "";
+    const text = [...node.childNodes].map(read).join("");
+    return text + (blocks.has(element.tagName) && !text.endsWith("\n") ? "\n" : /^(TD|TH)$/.test(element.tagName) ? "\t" : "");
+  };
+  return [...template.content.childNodes].map(read).join("").replace(/\t\n/g, "\n").trim();
 }
 export function scopeEnd(nodes, index) {
   const node = nodes[index];
@@ -161,7 +183,7 @@ export function containsMarkdown(text) {
   );
 }
 // Empty headings are omitted from copy, while stored hierarchy remains untouched.
-export function populatedHeadings(nodes) {
+export function populatedHeadings(nodes, recognizeMarkdown = true) {
   const populated = new Set(),
     stack = [];
   const mark = () => {
@@ -172,13 +194,15 @@ export function populatedHeadings(nodes) {
       while (stack.length && stack.at(-1).level >= n.level) stack.pop();
       stack.push(n);
     }
-    const text = plain(n.html);
+    const source = plain(n.html);
+    const text = recognizeMarkdown && (n.raw || hasBlockMarkdown(source))
+      ? withoutBlankMarkdownEntries(source) : source;
     if (!text.trim()) continue;
     if (n.kind !== "heading") {
       mark();
       continue;
     }
-    if (markdownHeadings(text).length) {
+    if (recognizeMarkdown && markdownHeadings(text).length) {
       const lines = text.split("\n");
       if (
         lines.some(
@@ -190,7 +214,7 @@ export function populatedHeadings(nodes) {
         )
       )
         mark();
-    } else if (n.raw) mark();
+    } else if (recognizeMarkdown && n.raw) mark();
   }
   return populated;
 }
@@ -206,7 +230,7 @@ export function toMarkdown(
   let count = 0;
   const lines = [],
     stack = [];
-  const populated = populatedHeadings(nodes);
+  const populated = removeEmpty ? populatedHeadings(nodes, recognizeMarkdown) : null;
   const blank = () => {
     if (lines.length && lines.at(-1) !== "") lines.push("");
   };
@@ -218,9 +242,10 @@ export function toMarkdown(
     }
     const source = plain(n.html);
     const authored = recognizeMarkdown && containsMarkdown(source);
-    const text = authored
-      ? source
-      : inlineMarkdown(n.html, { literal: !recognizeMarkdown });
+    let text = inlineMarkdown(n.html, { literal: !recognizeMarkdown }).replace(/\n$/, "");
+    if (authored && markdownHeadings(source).length) {
+      text = text.replace(/^(\*{1,3})(#{1,6} )/gm, "$2$1");
+    }
     const headings = recognizeMarkdown ? markdownHeadings(source) : [];
     const inheritedDelta = stack.at(-1)?.delta || 0;
     const level = Math.max(1, Math.min(6, n.level + inheritedDelta));
@@ -234,9 +259,13 @@ export function toMarkdown(
     if (
       index < start ||
       (removeEmpty && !source.trim()) ||
-      (removeEmpty && n.kind === "heading" && !populated.has(n.id))
+      (populated && n.kind === "heading" && !populated.has(n.id))
     )
       continue;
+    if (removeEmpty && recognizeMarkdown && (n.raw || hasBlockMarkdown(source))) {
+      text = withoutBlankMarkdownEntries(text);
+      if (!text.trim()) continue;
+    }
     if (
       (recognizeMarkdown && n.raw && source.trim()) ||
       (authored &&
@@ -362,6 +391,30 @@ export function hasBlockMarkdown(text) {
     .lexer(text)
     .some((token) => !["paragraph", "space", "text"].includes(token.type));
 }
+
+function withoutBlankMarkdownEntries(text: string): string {
+  return marked.lexer(text).map((token) => {
+    if (token.type !== "list") return token.raw;
+    const original = token.items.map((item) => item.raw).join("");
+    const filtered = token.items.map((item) => {
+      const first = /^( {0,3})(?:[-+*]|\d+[.)])([ \t]*)(.*)(\n|$)/.exec(item.raw);
+      if (!first) return item.raw;
+      const indent = first[0].length - first[3].length - first[4].length;
+      const tail = item.raw.slice(first[0].length);
+      if (!tail) return item.text.trim() ? item.raw : "";
+      const nested = tail.split("\n").map((line) =>
+        line.startsWith(" ".repeat(indent)) ? line.slice(indent) : line,
+      ).join("\n");
+      const kept = withoutBlankMarkdownEntries(nested);
+      if (first[3].trim() && kept === nested) return item.raw;
+      if (!first[3].trim()) return kept;
+      return first[0] + kept.split("\n").map((line) =>
+        line ? " ".repeat(indent) + line : line,
+      ).join("\n");
+    }).join("");
+    return filtered ? filtered + token.raw.slice(original.length) : "";
+  }).join("");
+}
 const htmlText = (text) =>
   text
     .replace(/&/g, "&amp;")
@@ -369,11 +422,12 @@ const htmlText = (text) =>
     .replace(/>/g, "&gt;")
     .replace(/\n/g, "<br>");
 // Convert authored blocks to actual editor rows. Never deduplicate conflicting titles.
-export function integrateMarkdown(nodes, id) {
+export function integrateMarkdown(nodes, id, { allowRaw = false } = {}) {
   const index = nodes.findIndex((n) => n.id === id),
     source = nodes[index];
-  if (!source || source.raw) return null;
+  if (!source) return null;
   const text = plain(source.html);
+  if (source.raw && (!allowRaw || !markdownHeadings(text).length)) return null;
   if (!hasBlockMarkdown(text)) return null;
   const tokens = marked.lexer(text),
     replacements = [];

@@ -43,6 +43,7 @@ class ApplicationServices:
             from ..adapters.picker import choose_path
             picker = choose_path
         self.pick_path = picker
+        self.publish_file = None
         self.floating_changed: Callable[[], object] | None = None
         self.closed = False
 
@@ -99,7 +100,7 @@ class ApplicationServices:
             self.attachments.remember_session(payload['state'], payload.get('setId') or self.library.snapshot().get('active'))
             return result
         if resource == 'library':
-            result = self.library.action(payload)
+            result = self.library.action(payload, publish=self.publish_file)
             if payload.get('action') == 'recoverSet':
                 self.attachments.remember_session(payload['state'], result['active'])
             return result
@@ -157,7 +158,15 @@ class ApplicationServices:
         if action == 'saveAs':
             entry = attachments.get(payload.get('id'))
             destination = self.pick_path('saveAttachment', entry['name'])
-            return {'path': attachments.save_as(entry['id'], destination) if destination else None}
+            if not destination: return {'path': None}
+            result = attachments.save_as(entry['id'], destination)
+            if self.publish_file:
+                try:
+                    self.publish_file(Path(result))
+                except OSError:
+                    Path(result).unlink(missing_ok=True)
+                    raise
+            return {'path': result}
         if action in ('lookup', 'attach'):
             ids = payload.get('ids', [])
             if not isinstance(ids, list) or len(ids) > 100 or any(not isinstance(i, str) for i in ids):
