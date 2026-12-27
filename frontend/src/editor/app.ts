@@ -49,7 +49,9 @@ import {
   scopeEnd,
   nextRoundName,
   hierarchyNodes,
+  inlineMarkdown,
   markdownPlainText,
+  subtreeMarkdown,
   hasBlockMarkdown,
   selectionScope,
   foldedNodes,
@@ -335,7 +337,11 @@ function render() {
         deleteNode(n.id);
       },
       copy(n) {
-        copyText(markdownPlainText(n.html), { jump: false });
+        const markdown = subtreeMarkdown(doc().nodes, n.id, {
+          ...copyOptions(),
+          recognizeMarkdown: true,
+        });
+        copyText(markdownPlainText(markdown || inlineMarkdown(n.html)), { jump: false });
       },
       start() {
         if (!state.documents.length && page === "editor") $("newDoc").click();

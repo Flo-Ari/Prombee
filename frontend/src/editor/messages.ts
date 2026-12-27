@@ -99,7 +99,7 @@ export const messages: Record<string, readonly [string, string, string?]> = {
   "复制文件名": ["Copy file name", "複製檔案名"],
   "复制时跳过空标题和空正文；保留原始条目": ["Leave empty headings and body entries out of copied text", "複製時略過空白標題及正文；保留原有項目"],
   "复制此条目及其子层级": ["Copy this entry and its children", "複製此項目及其子層級"],
-  "复制此收藏的纯文本": ["Copy this favorite as plain text", "複製此收藏的純文字", "Copy this favourite as plain text"],
+  "复制收藏及子条目的纯文本": ["Copy this favorite and its children as plain text", "複製收藏及子項目的純文字", "Copy this favourite and its children as plain text"],
   "复制此附件的文件名": ["Copy this attachment’s file name", "複製此附件的檔案名"],
   "复制超时": ["Copy timed out", "複製逾時"],
   "复制附件": ["Copy attachments", "複製附件"],

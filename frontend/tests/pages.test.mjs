@@ -157,7 +157,7 @@ test("common prompts have independent editing, plain-text entry copy, Markdown f
   body.dispatchEvent(new window.Event("input"));
   document.querySelector(".copy-branch").click();
   await Promise.resolve();
-  assert.equal(copied.at(-1), "常用约束");
+  assert.equal(copied.at(-1), "常用约束\n保留全部内容");
   $("copyAll").click();
   await Promise.resolve();
   assert.equal(copied.at(-1), "## 常用约束\n\n- 保留全部内容\n");

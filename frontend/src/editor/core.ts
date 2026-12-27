@@ -94,9 +94,9 @@ export function inlineMarkdown(html, { literal = false } = {}) {
   };
   return [...t.childNodes].map(convert).join("");
 }
-export function markdownPlainText(html: string): string {
+export function markdownPlainText(markdown: string): string {
   const template = document.createElement("template");
-  template.innerHTML = marked.parse(plain(html, { preserveTrailingBreak: true }), { breaks: true }) as string;
+  template.innerHTML = marked.parse(markdown, { breaks: true }) as string;
   const blocks = new Set(["BLOCKQUOTE", "P", "DIV", "LI", "PRE", "TR", "H1", "H2", "H3", "H4", "H5", "H6"]);
   const read = (node: Node): string => {
     if (node.nodeType === 3) {

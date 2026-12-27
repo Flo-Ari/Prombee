@@ -12,8 +12,8 @@ const heading = (id, level, html) => ({ id, kind: 'heading', level, html });
 const item = (id, html) => ({ id, kind: 'item', level: 1, html, listType: 'ordered' });
 
 test('favorite copy keeps visible Markdown text and line breaks without syntax or link URLs', () => {
-  const html = '# Heading<br>**Bold and *italic***<br>- [Visible](https://example.org)<br>- `inline code`';
-  assert.equal(markdownPlainText(html), 'Heading\nBold and italic\nVisible\ninline code');
+  const markdown = '# Heading\n**Bold and *italic***\n- [Visible](https://example.org)\n- `inline code`';
+  assert.equal(markdownPlainText(markdown), 'Heading\nBold and italic\nVisible\ninline code');
 });
 
 test('empty entries are removed from authored and structured lists while nested content stays ordered', () => {

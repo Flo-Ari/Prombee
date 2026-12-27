@@ -118,8 +118,8 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
         {state.common && (
           <button
             className="row-action copy-branch"
-            title={t("复制此收藏的纯文本")}
-            aria-label={t("复制此收藏的纯文本")}
+            title={t("复制收藏及子条目的纯文本")}
+            aria-label={t("复制收藏及子条目的纯文本")}
             onPointerDown={(event) => event.stopPropagation()}
             onMouseDown={(event) => { event.preventDefault(); event.stopPropagation(); }}
             onClick={(event) => { event.stopPropagation(); actions.copy(node); }}
