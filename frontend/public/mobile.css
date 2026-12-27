@@ -39,6 +39,13 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile .window-chrome .round-controls { order:5; display:flex; align-items:center; gap:4px; min-width:0; }
 .mobile .window-chrome :is(#deleteRound,#newDoc) { width:26px !important; height:30px; min-height:30px; }
 .mobile .window-chrome #deleteRound { display:flex; }
+@media (max-width: 330px) {
+  .mobile header.window-chrome {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+  }
+  .mobile .window-chrome .window-page-tabs { grid-column: 1 / -1; }
+}
 .mobile .window-chrome .window-page-tabs {
   display: flex;
   flex: 0 0 100%;
