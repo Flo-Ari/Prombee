@@ -160,8 +160,12 @@ def drag_entry(labels, source, target, expected, *, after=False):
     x = (handle[0] + handle[2]) // 2
     top, bottom = rows[target][1], rows[target][3]
     y = top + (bottom - top) * (3 if after else 1) // 4
-    adb("shell", "input", "draganddrop", str(x), str(center(handle)), str(x), str(y), "700")
-    wait_for(lambda: editor_layout(labels, expected), f"{source} sorted relative to {target}")
+    adb("shell", "input", "draganddrop", str(x), str(center(handle)), str(x), str(y), "1600")
+    try:
+        wait_for(lambda: editor_layout(labels, expected), f"{source} sorted relative to {target}")
+    except AssertionError:
+        print(f"Drag coordinates {(x, center(handle))} → {(x, y)}; current layout: {editor_layout(labels)}", flush=True)
+        raise
 
 
 def verify_entry_gestures(folder):
@@ -184,9 +188,19 @@ def verify_entry_gestures(folder):
     tap(control("打开文件"))
     pick_download(fixture.name)
     first = ["AlphaRoot", "CharlieChild", "BravoChild", "DeltaDeep", "NestedText", "ZuluRoot"]
-    drag_entry(labels, "CharlieChild", "BravoChild", first)
     final = ["ZuluRoot", *first[:-1]]
-    drag_entry(labels, "AlphaRoot", "ZuluRoot", final, after=True)
+    # Android's input command uses the system hold time, which can be shorter
+    # than the WebView's sort gesture or leave too little time for the move.
+    old_timeout = adb("shell", "settings", "get", "secure", "long_press_timeout").decode().strip()
+    adb("shell", "settings", "put", "secure", "long_press_timeout", "850")
+    try:
+        drag_entry(labels, "CharlieChild", "BravoChild", first)
+        drag_entry(labels, "AlphaRoot", "ZuluRoot", final, after=True)
+    finally:
+        if old_timeout == "null":
+            adb("shell", "settings", "delete", "secure", "long_press_timeout")
+        else:
+            adb("shell", "settings", "put", "secure", "long_press_timeout", old_timeout)
     print("PASS Android touch sorting: deep siblings and complete parent branches", flush=True)
 
     left, top, right, bottom = bounds(control("AlphaRoot"))
