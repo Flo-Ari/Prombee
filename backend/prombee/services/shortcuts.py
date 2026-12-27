@@ -6,7 +6,7 @@ from ..adapters.storage import atomic_write
 from ..adapters.filelock import exclusive_file_lock
 
 ENTRY_KEYS = {'enterEntry': 'Enter', 'lineBreak': 'Shift+Enter'}
-NEW_DEFAULTS = {**ENTRY_KEYS, 'favorite': 'Ctrl+F9'}
+NEW_DEFAULTS = {**ENTRY_KEYS, 'favorite': 'Alt+End'}
 IDS={'level','cutEntry','drag','library','deleteRound','collapse','copyAll','insert','newRound','previous','next','save','copy','undo','redo','bold','italic','multi','delete','deleteEmpty','fold','preview','compare','editor','template','common','settings','theme','voice'} | NEW_DEFAULTS.keys()
 PATTERN=re.compile(r'^(Ctrl\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|F([1-9]|1[0-2])|Arrow(Up|Down)|Backspace|Delete|Enter|Space|Home|End|PageUp|PageDown|Escape)$')
 

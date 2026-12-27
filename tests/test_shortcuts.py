@@ -8,13 +8,13 @@ class ShortcutsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             store = Shortcuts(folder)
             old = dict.fromkeys(IDS - {'enterEntry', 'lineBreak', 'favorite'}, '')
-            old.update(exclude='Ctrl+Shift+E', copy='Ctrl+F9', insert='Ctrl+K')
+            old.update(exclude='Ctrl+Shift+E', copy='Alt+End', insert='Ctrl+K')
             store.path.write_text(json.dumps(old))
             store.schema.write_text('4')
             value = store.load()['bindings']
             self.assertNotIn('exclude', value)
             self.assertEqual((value['enterEntry'], value['lineBreak'], value['favorite']), ('Enter', 'Shift+Enter', ''))
-            self.assertEqual((value['copy'], value['insert']), ('Ctrl+F9', 'Ctrl+K'))
+            self.assertEqual((value['copy'], value['insert']), ('Alt+End', 'Ctrl+K'))
             value.update(enterEntry='Shift+Enter', lineBreak='Enter')
             store.save({'bindings': value})
             self.assertEqual(Shortcuts(folder).load()['bindings'], value)

@@ -73,7 +73,7 @@ test("initial editor uses all-unordered, excludes empty entries, and has the new
   assert.equal($("deleteEmpty").getAttribute("aria-pressed"), "true");
   assert.equal(document.querySelector("#paper .row-controls"), null);
   assert.equal($("libraryTab").getAttribute("aria-label"), "文件");
-  assert.match($("batchFavorite").title, /Ctrl\+F9/);
+  assert.match($("batchFavorite").title, /Alt\+End/);
   for (const [id, combo] of [["newDoc","Ctrl+N"],["editorTab","Ctrl+D"],["copy","Ctrl+P"]])
     assert.ok($(id).title.includes(combo), `${id}: ${$(id).title}`);
 });
@@ -231,7 +231,7 @@ test("favorite shortcut copies the current branch and Enter and line break can b
   if(document.body.dataset.page!=="editor")$("editorTab").click();
   const first = () => document.querySelector("#paper .content");
   first().focus();
-  assert.equal(key("F9", { ctrlKey: true }).defaultPrevented, true);
+  assert.equal(key("End", { altKey: true }).defaultPrevented, true);
   assert.equal($("toast").textContent, "已收藏到常用提示词");
   const count = () => document.querySelectorAll("#paper .row").length;
   const before = count();

@@ -46,7 +46,7 @@ export const SHORTCUT_GROUPS = [
       ["insert", t("添加"), "Ctrl+Q"],
       ["enterEntry", t("新建或进入条目"), "Enter"],
       ["lineBreak", t("条目内换行"), "Shift+Enter"],
-      ["favorite", t("收藏"), "Ctrl+F9"],
+      ["favorite", t("收藏"), "Alt+End"],
       ["level", t("更改条目等级"), "Ctrl+G"],
       ["drag", t("拖动排序"), "Ctrl+Shift+G"],
       ["delete", t("删除本条目"), "Ctrl+Shift+Backspace"],
