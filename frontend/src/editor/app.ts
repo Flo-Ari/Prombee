@@ -1970,7 +1970,16 @@ function pointerSort(y) {
 }
 function markTouchTarget() {
   const { point, targets } = sorting;
-  const row = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>("#paper .row");
+  const hit = document.elementFromPoint(point.x, point.y);
+  let row = hit?.closest<HTMLElement>("#paper .row");
+  if (!row && hit?.closest("#paper")) {
+    // Keep gaps between rows and the paper margin usable while edge scrolling.
+    row = [...$("paper").querySelectorAll<HTMLElement>(".row:not([hidden]):not(.sorting)")].find(candidate => {
+      if (!targets.has(candidate.dataset.id)) return false;
+      const { top, bottom } = candidate.getBoundingClientRect();
+      return point.y >= top - 12 && point.y <= bottom + 12;
+    });
+  }
   const target = row && targets.has(row.dataset.id) ? row : null;
   const rect = target?.getBoundingClientRect();
   const side = rect && point.y > (rect.top + rect.bottom) / 2 ? "after" : "before";

@@ -152,14 +152,14 @@ def editor_layout(labels, expected=None):
     return (rows, handles) if handles else None
 
 
-def drag_entry(labels, source, target, expected, *, after=False):
+def drag_entry(labels, source, target, expected):
     rows, handles = wait_for(lambda: editor_layout(labels), "editor rows and sort handles")
     def center(box):
         return (box[1] + box[3]) // 2
     handle = min(handles, key=lambda box: abs(center(box) - center(rows[source])))
     x = (handle[0] + handle[2]) // 2
     top, bottom = rows[target][1], rows[target][3]
-    y = top + (bottom - top) * (3 if after else 1) // 4
+    y = top + (bottom - top) // 4
     adb("shell", "input", "draganddrop", str(x), str(center(handle)), str(x), str(y), "1600")
     try:
         wait_for(lambda: editor_layout(labels, expected), f"{source} sorted relative to {target}")
@@ -173,29 +173,30 @@ def verify_entry_gestures(folder):
     from prombee.services.library import encode_workspace
 
     fixture = folder / "prombee-editor-test.txt"
-    labels = ["AlphaRoot", "BravoChild", "DeltaDeep", "NestedText", "CharlieChild", "ZuluRoot"]
+    labels = ["ZuluRoot", "AlphaRoot", "BravoChild", "DeltaDeep", "NestedText", "CharlieChild"]
     nodes = [
         {"id": text, "html": text, "kind": "heading" if level else "item", "level": level or 1}
-        for text, level in zip(labels, [1, 4, 5, 0, 4, 1])
+        for text, level in zip(labels, [1, 1, 4, 5, 0, 4])
     ]
     state = {"current": "r", "documents": [{"id": "r", "name": "Editor test", "nodes": nodes}],
              "dark": False, "font": "sans-serif", "size": 14}
-    legacy = encode_workspace(state, 0).replace('@node {', '@node {"excluded": true, ', 1)
+    legacy = encode_workspace(state, 0).replace(
+        '@node {"id": "AlphaRoot"', '@node {"excluded": true, "id": "AlphaRoot"', 1)
     fixture.write_text(legacy, encoding="utf-8")
     adb("push", str(fixture), f"/sdcard/Download/{fixture.name}")
     start_editor()
     tap(control("文件"))
     tap(control("打开文件"))
     pick_download(fixture.name)
-    first = ["AlphaRoot", "CharlieChild", "BravoChild", "DeltaDeep", "NestedText", "ZuluRoot"]
-    final = ["ZuluRoot", *first[:-1]]
+    first = ["ZuluRoot", "AlphaRoot", "CharlieChild", "BravoChild", "DeltaDeep", "NestedText"]
+    final = [*first[1:], "ZuluRoot"]
     # Android's input command uses the system hold time, which can be shorter
     # than the WebView's sort gesture or leave too little time for the move.
     old_timeout = adb("shell", "settings", "get", "secure", "long_press_timeout").decode().strip()
     adb("shell", "settings", "put", "secure", "long_press_timeout", "850")
     try:
         drag_entry(labels, "CharlieChild", "BravoChild", first)
-        drag_entry(labels, "AlphaRoot", "ZuluRoot", final, after=True)
+        drag_entry(labels, "AlphaRoot", "ZuluRoot", final)
     finally:
         if old_timeout == "null":
             adb("shell", "settings", "delete", "secure", "long_press_timeout")
