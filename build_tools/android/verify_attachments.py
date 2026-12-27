@@ -48,7 +48,7 @@ def build_probe(folder):
     classes, dex = folder / "classes", folder / "dex"
     classes.mkdir()
     dex.mkdir()
-    run("javac", "--release", "8", "-classpath", android, "-d", classes, fixture / "ProbeActivity.java")
+    run("javac", "--release", "8", "-classpath", android, "-d", classes, *sorted(fixture.glob("*.java")))
     run(tools / "d8", "--min-api", "26", "--lib", android, "--output", dex,
         *classes.rglob("*.class"))
     unsigned, aligned = folder / "unsigned.apk", folder / "probe.apk"
@@ -96,6 +96,14 @@ def tap(node):
 
 def control(label, package=PROMBEE):
     return wait_for(lambda: find_node({label}, package), label)
+
+
+def native_menu_item(*labels):
+    result = adb("shell", "am", "instrument", "-w", "-e", "labels",
+                 "'" + "|".join(labels) + "'", f"{PROBE}/.WindowProbe").decode()
+    match = re.search(r"^INSTRUMENTATION_RESULT: match=(.+)$", result, re.MULTILINE)
+    assert match, f"Expected native toolbar item: {labels}\n{result}"
+    return match[1].strip().split("\t")
 
 
 def import_attachment(name, imported_name=None):
@@ -207,12 +215,11 @@ def verify_entry_gestures(folder):
     left, top, right, bottom = bounds(control("AlphaRoot"))
     x, y = str(min(right - 1, left + 20)), str((top + bottom) // 2)
     adb("shell", "input", "swipe", x, y, x, y, "850")
-    overflow = {"More options", "More", "更多选项", "更多"}
-    action = wait_for(lambda: find_node({"收藏", *overflow}), "favorite in the native text menu")
-    if "收藏" not in (action.get("text"), action.get("content-desc")):
-        tap(action)
-        action = control("收藏", None)
-    tap(action)
+    label, *position = native_menu_item("收藏", "More options", "More", "更多选项", "更多")
+    adb("shell", "input", "tap", *position)
+    if label != "收藏":
+        _, *position = native_menu_item("收藏")
+        adb("shell", "input", "tap", *position)
     # Mobile saves every ten seconds. Force-stop after that interval and check both collections.
     time.sleep(12)
     adb("shell", "am", "force-stop", PROMBEE)

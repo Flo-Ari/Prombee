@@ -9,4 +9,5 @@
             </intent-filter>
         </activity>
     </application>
+    <instrumentation android:name=".WindowProbe" android:targetPackage="io.prombee.attachmentprobe" />
 </manifest>
