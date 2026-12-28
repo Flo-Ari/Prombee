@@ -26,6 +26,12 @@ npm --prefix frontend run build
 .venv/bin/python -m unittest discover -s tests -p 'test_*.py'
 ```
 
+## 启用设置反馈
+
+项目维护者在 `backend/prombee/resources/feedback.json` 填写 `Flo-Ari/Prombee` 中开放评论的公开反馈 Issue 编号（`issue`）和专用 GitHub OAuth App 的公开 Client ID（`clientId`）。OAuth App 需启用设备授权。应用仅申请 `public_repo`，由反馈者本人在 GitHub 授权，授权后再点击“公开发送”。GitHub 写入令牌只在本机服务的会话内存中使用。见 [GitHub 设备授权文档](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow)。
+
+运行 `python -m unittest discover -s tests -p 'test_feedback.py'` 可验证桌面和 Android 回环接口，测试使用替代的 GitHub 响应。
+
 ## 打包
 
 - Red Hat 系 RPM：先构建前端，再执行 `python3 build_tools/linux/build_rpm.py`

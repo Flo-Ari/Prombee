@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "./helpers/read-fixture.mjs";
+import { waitFor } from "./helpers/wait-for.mjs";
 import { JSDOM } from "jsdom";
 
 // Exercise real app handlers against an isolated workspace, never the user's data.
@@ -46,7 +47,9 @@ const source = {
 let saved;
 let savedShortcuts = {};
 globalThis.fetch = async (url, options) =>
-  url === "/api/shortcuts"
+  url === "/api/feedback" && !options
+    ? { ok: true, json: async () => ({ repository: "Flo-Ari/Prombee", issue: null, available: false }) }
+    : url === "/api/shortcuts"
     ? {
         ok: true,
         json: async () => {
@@ -747,6 +750,23 @@ test("header follows editor and floating entry order; successful copy fills its 
   $("copy").classList.remove("copied");
   await $("copy").onclick();
   assert.equal($("copy").classList.contains("copied"), true);
+});
+
+test("desktop feedback opens directly and keeps its draft when revisiting settings", async () => {
+  $("feedbackTab").click();
+  assert.equal($("feedbackPanel").hidden, false);
+  assert.equal($("feedbackTab").getAttribute("aria-selected"), "true");
+  const draft = $("feedbackDraft");
+  assert.equal(draft.placeholder, "请编辑您使用本应用的意见和建议，我会尽快更新");
+  assert.equal(draft.readOnly, false);
+  draft.value = "  桌面反馈草稿\n";
+  $("settingsTab").click();
+  $("settingsTab").click();
+  assert.equal($("feedbackPanel").hidden, false);
+  assert.equal(draft.value, "  桌面反馈草稿\n");
+  await waitFor(() => $("feedbackStatus").textContent === "反馈暂不可发送");
+  assert.equal($("sendFeedback").disabled, true);
+  $("editorTab").click();
 });
 
 test("empty-entry filtering is a persistent copy option and never deletes editor rows", async () => {

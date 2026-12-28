@@ -25,6 +25,7 @@ export function SettingsToolbar() {
       <button id="otherTab" role="tab" aria-controls="otherPanel">
         {t("其他")}
       </button>
+      <button id="feedbackTab" role="tab" aria-controls="feedbackPanel">{t("反馈")}</button>
     </div>
   );
 }

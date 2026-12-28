@@ -53,6 +53,11 @@ interface Elements {
   updatesTab: HTMLButtonElement;
   otherTab: HTMLButtonElement;
   otherPanel: HTMLElement;
+  feedbackTab: HTMLButtonElement;
+  feedbackPanel: HTMLElement;
+  feedbackDraft: HTMLTextAreaElement;
+  authorizeFeedback: HTMLButtonElement;
+  sendFeedback: HTMLButtonElement;
   rolesTab: HTMLButtonElement;
   rolesPanel: HTMLElement;
   roleForm: HTMLFormElement;

@@ -19,8 +19,8 @@ from ...services.library import ConflictError
 
 MAX_BODY = 20 * 1024 * 1024
 MAX_UPLOAD = 64 * 1024 * 1024
-READ = {'state', 'library', 'display', 'other', 'skills', 'dev'}
-WRITE = {'state', 'library', 'display', 'other', 'picker', 'attachments', 'reset', 'recovery', 'update', 'native'}
+READ = {'state', 'library', 'display', 'feedback', 'other', 'skills', 'dev'}
+WRITE = {'state', 'library', 'display', 'feedback', 'other', 'picker', 'attachments', 'reset', 'recovery', 'update', 'native'}
 
 
 class MobileHost:
@@ -116,11 +116,15 @@ class MobileHost:
                             scope = self.services.attachments.validate_scope(query.get('scope', '').split(',') if query.get('scope') else [])
                             value = self.services.attachments.add(query.get('name', '附件'), stream, size, temporary=query.get('temporary') == '1', scope=scope)
                     else:
+                        if resource not in WRITE: return self.reply(request, 404, {'error': 'Not found'})
+                        if resource == 'feedback':
+                            if request.command != 'POST': return self.reply(request, 404, {'error': 'Not found'})
+                            if request.headers.get_content_type() != 'application/json':
+                                return self.reply(request, 415, {'error': 'JSON required'})
                         if not 0 < size <= MAX_BODY: raise ValueError('请求大小无效')
                         payload = json.loads(request.rfile.read(size))
-                        if resource not in WRITE: return self.reply(request, 404, {'error': 'Not found'})
                         value = self.native_action(payload) if resource == 'native' else self.services.write(resource, payload)
-                        if self.native: self.native.flushExports()
+                        if self.native and resource != 'feedback': self.native.flushExports()
                 return self.reply(request, 200, value)
             if request.command != 'GET': return self.reply(request, 405, {'error': 'Method not allowed'})
             root = self.root / 'frontend/dist'

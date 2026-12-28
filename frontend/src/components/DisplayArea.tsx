@@ -8,11 +8,13 @@ import { LibrarySurface } from "./LibrarySurface";
 import { EditorSurface } from "./EditorSurface";
 import { PreviewSurface } from "./PreviewSurface";
 import { HistorySurface } from "./HistorySurface";
+import { FeedbackSurface } from "./FeedbackSurface";
 export function DisplayArea({ children = null }) {
   return (
     <main>
       {children}
       <OtherSurface />
+      <FeedbackSurface />
       <LanguageSurface />
       <RolesSurface />
       <FloatingSurface />

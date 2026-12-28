@@ -39,7 +39,7 @@ datas += [(str(installer), 'runtime'), (str(installer.with_suffix('.sha256')), '
 
 a = Analysis([str(root / 'backend/prombee/__main__.py')], pathex=[str(root / 'backend')],
     binaries=binaries,
-    datas=datas + [(str(root / 'frontend/dist'), 'frontend/dist'), (str(root / 'backend/prombee/resources/seed.json'), 'backend/prombee/resources'), (str(root / 'LICENSE'), '.'), (str(root / 'NOTICE'), '.')],
+    datas=datas + [(str(root / 'frontend/dist'), 'frontend/dist'), (str(root / 'backend/prombee/resources'), 'backend/prombee/resources'), (str(root / 'LICENSE'), '.'), (str(root / 'NOTICE'), '.')],
     hiddenimports=hiddenimports + ['prombee.adapters.windows.host'],
     excludes=['tkinter', 'matplotlib', 'numpy', 'gi', 'PyQt5', 'PyQt6', 'PySide6', 'cefpython3'],
     noarchive=False)

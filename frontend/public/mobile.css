@@ -237,6 +237,7 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile .markdown-preview table { table-layout:fixed; width:100%; }
 .mobile #previewToolbar > button, .mobile #settingsToolbar > button { flex:0 1 auto; width:auto; }
 .mobile .settings-card h2 { font-size:20px; }
+.mobile #feedbackDraft { font-size:16px; }
 .mobile .other-section { display:flex; flex-wrap:wrap; gap:10px; }
 .mobile .other-section h3 { flex-basis:100%; margin:0 0 4px; }
 .mobile .copy-jump-target { display:grid; grid-template-columns:minmax(0,1fr) max-content; width:100%; gap:4px; }

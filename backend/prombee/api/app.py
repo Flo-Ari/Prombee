@@ -14,8 +14,8 @@ from ..services.application import ApplicationServices
 from ..services.attachments import MAX_SIZE
 from ..services.library import ConflictError
 
-READ_RESOURCES = {'state', 'library', 'display', 'floating', 'other', 'shortcuts', 'speech', 'update', 'skills', 'dev'}
-WRITE_RESOURCES = {'state', 'library', 'display', 'floating', 'other', 'shortcuts', 'speech', 'update', 'picker', 'attachments', 'reset', 'recovery'}
+READ_RESOURCES = {'state', 'library', 'display', 'feedback', 'floating', 'other', 'shortcuts', 'speech', 'update', 'skills', 'dev'}
+WRITE_RESOURCES = {'state', 'library', 'display', 'feedback', 'floating', 'other', 'shortcuts', 'speech', 'update', 'picker', 'attachments', 'reset', 'recovery'}
 MAX_JSON = 20 * 1024 * 1024
 
 
@@ -125,6 +125,10 @@ def create_app(root: Path, data_dir: Path, *, dev=False, native_bridge=False,
     @router.api_route('/{resource}', methods=['POST', 'PUT'])
     async def write(resource: str, request: Request, service: ApplicationServices = Depends(get_services)):
         if resource not in WRITE_RESOURCES: return JSONResponse({'error': 'Not found'}, status_code=404)
+        if resource == 'feedback':
+            if request.method != 'POST': return JSONResponse({'error': 'Not found'}, status_code=404)
+            if request.headers.get('content-type', '').split(';')[0] != 'application/json':
+                return JSONResponse({'error': 'JSON required'}, status_code=415)
         try: length = int(request.headers.get('content-length', 0))
         except ValueError: length = 0
         if not 0 < length <= MAX_JSON: return JSONResponse({'error': 'Workspace too large'}, status_code=413)

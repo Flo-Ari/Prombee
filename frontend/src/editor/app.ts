@@ -29,6 +29,7 @@ import {
 import { mountButtonStyles } from "./buttons";
 import { mountBars } from "./bars";
 import { mountOtherSettings } from "./other";
+import { mountFeedback } from "./feedback";
 import { mountUpdates } from "./updates";
 import { moveSubtree, bindHoldDrag, siblingTargets } from "./reorder";
 import {
@@ -89,10 +90,11 @@ let multi = false,
   selected = new Set<string>();
 let page = "editor",
   previewSource = null;
-const settingsPages = ["shortcuts", "floating", "updates", "other", "roles", "language"];
+const sharedSettingsPages = ["other", "roles", "language", "feedback"];
+const settingsPages = isMobile ? sharedSettingsPages : ["shortcuts", "floating", "updates", ...sharedSettingsPages];
 let lastSettingsPage = isMobile ? "other" : "shortcuts";
 let previousPage = "editor";
-const pageGroup = (p) => (settingsPages.includes(p) && (!isMobile || p === "other" || p === "roles" || p === "language") ? "settings" : p);
+const pageGroup = (p) => settingsPages.includes(p) ? "settings" : p;
 function activateTab(target) {
   switchPage(pageGroup(page) === pageGroup(target) ? previousPage : target);
 }
@@ -1300,6 +1302,7 @@ function switchPage(next: string, roundId?: string) {
   selection = null;
   closeMenu();
   render();
+  if (page === "feedback") void feedbackUI.show();
   if (editing()) restoreEditorView(view);
   else document.querySelector("main").scrollTop = 0;
 }
@@ -1340,6 +1343,7 @@ function updatePages() {
   $("floatingPanel").hidden = page !== "floating";
   $("updatesPanel").hidden = page !== "updates";
   $("otherPanel").hidden = page !== "other";
+  $("feedbackPanel").hidden = page !== "feedback";
   $("rolesPanel").hidden = page !== "roles";
   $("languagePanel").hidden = page !== "language";
   $("settingsToolbar").hidden = pageGroup(page) !== "settings";
@@ -1352,6 +1356,7 @@ function updatePages() {
     ["floatingButton", "floating"],
     ["updatesTab", "updates"],
     ["otherTab", "other"],
+    ["feedbackTab", "feedback"],
     ["rolesTab", "roles"],
     ["languageTab", "language"],
   ]) {
@@ -1736,6 +1741,11 @@ $("otherTab").onclick = () => {
   lastSettingsPage = "other";
   switchPage("other");
   otherUI.show();
+};
+const feedbackUI = mountFeedback();
+$("feedbackTab").onclick = () => {
+  lastSettingsPage = "feedback";
+  switchPage("feedback");
 };
 $("updatesTab").onclick = () => {
   lastSettingsPage = "updates";
@@ -2132,7 +2142,7 @@ document.addEventListener(
     if (
       !window.prombeeReady ||
       event.isComposing ||
-      (event.target as HTMLElement).closest?.(".shortcut-key")
+      (event.target as HTMLElement).closest?.(".shortcut-key, #feedbackDraft")
     )
       return;
     if (sorting?.keyboard) {

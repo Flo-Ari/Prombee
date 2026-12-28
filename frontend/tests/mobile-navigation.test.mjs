@@ -15,6 +15,8 @@ document.getElementById('root').innerHTML=renderToStaticMarkup(React.createEleme
 const source={current:'round',documents:[{id:'round',name:'自定义轮次',nodes:[{id:'body',kind:'item',level:1,html:'移动端正文'}],
  attachments:[{id:'asset',name:'截图.png',type:'image/png',path:'/tmp/截图.png',size:5}]}],dark:false,font:'sans-serif',size:14};
 const copies=[], shares=[];
+const feedbackActions = [];
+let resolveSend;
 window.pywebview={api:{
  clipboard:async (text,files)=>copies.push({text,files}),
  shareAttachments:async files=>shares.push(files),
@@ -22,6 +24,15 @@ window.pywebview={api:{
 globalThis.fetch=async(url,options)=>({ok:true,json:async()=>{
  if(url.startsWith('/api/other')) return {enabled:false,recognizeMarkdown:true,pairDelimiters:true,theme:'system'};
  if(url==='/api/update') return {current:'0.9.28',status:'current',canInstall:true,mode:'android'};
+ if (url === '/api/feedback') {
+   if (!options) return { repository: 'Flo-Ari/Prombee', issue: 123, available: true };
+   const payload = JSON.parse(options.body);
+   feedbackActions.push(payload);
+   if (payload.action === 'authorize') return { status: 'pending', session: 'mock-session', code: 'ABCD-WXYZ', interval: 0.01 };
+   if (payload.action === 'poll') return { status: 'authorized' };
+   if (payload.action === 'send') return new Promise(resolve => { resolveSend = resolve; });
+   throw new Error('Unexpected feedback action');
+ }
  return options?{revision:1}:{state:structuredClone(source),revision:0};
 }});
 await import('../src/editor/app.ts');
@@ -67,4 +78,49 @@ test('mobile prompts copy as text and attachments share separately with a filena
  copyFile.click();
  await waitFor(()=>copies.length===3);
  assert.deepEqual(copies[2],{text:'',files:['asset']});
+});
+
+test('mobile posts only on explicit public send and keeps a rejected draft', async () => {
+ $('settingsTab').click();
+ $('feedbackTab').click();
+ assert.equal(document.body.dataset.page, 'feedback');
+ assert.equal($('settingsTab').getAttribute('aria-selected'), 'true');
+ assert.equal($('feedbackPanel').hidden, false);
+ const draft = $('feedbackDraft');
+ const send = $('sendFeedback');
+ assert.equal(draft.placeholder, '请编辑您使用本应用的意见和建议，我会尽快更新');
+ const original = '  安卓意见 🐝\n\n**正文**  \n';
+ draft.value = original;
+ draft.dispatchEvent(new window.Event('input'));
+ await waitFor(() => !$('authorizeFeedback').hidden);
+ assert.equal($('feedbackTarget').textContent, 'GitHub · Flo-Ari/Prombee #123');
+ assert.equal(send.textContent, '公开发送');
+ assert.equal(send.disabled, true);
+ assert.deepEqual(feedbackActions, []);
+ $('authorizeFeedback').click();
+ await waitFor(() => !send.disabled);
+ assert.deepEqual(feedbackActions.map(({action}) => action), ['authorize', 'poll']);
+
+ send.click();
+ send.click();
+ assert.equal(send.disabled, true);
+ assert.equal($('feedbackStatus').textContent, '发送中…');
+ await waitFor(() => !!resolveSend);
+ assert.equal(feedbackActions.length, 3);
+ const payload = feedbackActions[2];
+ assert.deepEqual(payload, {action: 'send', issue: 123, session: 'mock-session', id: payload.id, body: original});
+ resolveSend({status: 'failed'});
+ await waitFor(() => !send.disabled);
+ assert.equal($('feedbackStatus').textContent, '发送失败');
+ $('languageTab').click();
+ $('feedbackTab').click();
+ assert.equal(draft.value, original);
+ resolveSend = undefined;
+ send.click();
+ await waitFor(() => !!resolveSend);
+ assert.deepEqual(feedbackActions[3], payload);
+ resolveSend({status: 'sent'});
+ await waitFor(() => draft.value === '');
+ assert.equal($('feedbackStatus').textContent, '已公开发送');
+ assert.equal(send.disabled, true);
 });

@@ -1259,6 +1259,37 @@ html:not(.mobile) #settingsTab {
 .settings-card h2 {
   margin-top: 0;
 }
+#feedbackDraft {
+  display: block;
+  width: 100%;
+  min-height: 8em;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+#feedbackDraft:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+#feedbackTarget {
+  margin-inline-end: auto;
+  overflow-wrap: anywhere;
+}
+#feedbackStatus:not(:empty) {
+  margin-top: 8px;
+}
 .update-actions {
   display: flex;
   gap: 10px;

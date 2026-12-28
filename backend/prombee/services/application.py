@@ -5,6 +5,7 @@ from typing import Callable, Protocol
 from .common import CommonPrompts
 from .attachments import Attachments
 from .display import DisplayPreferences
+from .feedback import Feedback
 from .floating import FloatingPreferences
 from .library import Library
 from .other import OtherSettings
@@ -33,6 +34,7 @@ class ApplicationServices:
         self.common.migrate(legacy)
         self.attachments = Attachments(self.data_dir)
         self.display = DisplayPreferences(self.data_dir)
+        self.feedback = Feedback.load(self.root)
         self.floating = FloatingPreferences(self.data_dir)
         self.other = OtherSettings(self.data_dir)
         self.shortcuts = Shortcuts(self.data_dir)
@@ -62,6 +64,7 @@ class ApplicationServices:
             return self.attachments.restore_session(package)
         if resource == 'library': return self.library.snapshot()
         if resource == 'display': return self.display.load()
+        if resource == 'feedback': return self.feedback.target()
         if resource == 'floating': return self.floating.reload()
         if resource == 'other':
             return self.other.load() if query.get('preferences') == '1' else self.other.snapshot()
@@ -104,6 +107,8 @@ class ApplicationServices:
                 self.attachments.remember_session(payload['state'], result['active'])
             return result
         if resource == 'display': return self.display.save(payload)
+        if resource == 'feedback':
+            return self.feedback.action(payload, lambda url: self.other.targets.activate({'kind': 'url', 'url': url}))
         if resource == 'shortcuts': return self.shortcuts.save(payload)
         if resource == 'update': return self.updater.action(payload.get('action'))
         if resource == 'picker':
