@@ -484,3 +484,8 @@ html:not(.mobile) #otherPanel #clearUserData {
   width: min(100%, 16rem);
   touch-action: manipulation;
 }
+#speechSettings[hidden] { display: none; }
+.speech-model progress { width: min(120px, 100%); }
+.speech-model [role="status"] { overflow-wrap: anywhere; }
+[aria-controls="speechSettings"][aria-selected="true"],
+[aria-controls="otherGeneral"][aria-selected="true"] { color:var(--blue); background:var(--hover); }

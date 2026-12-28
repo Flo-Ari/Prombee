@@ -182,6 +182,8 @@ export function containsMarkdown(text) {
     /^.*\|.*\n[ \t]*\|?[ \t]*:?-{3,}/m.test(text)
   );
 }
+const hasVisibleText = (text: string) => /[^\s\u200B\uFEFF]/u.test(text);
+const emptyInlineMarkdown = /^(?:\s*(?:\*{2,}|_{2,}|~{2,}|`{2,}|\[\s*\])\s*)+$/u;
 // Empty headings are omitted from copy, while stored hierarchy remains untouched.
 export function populatedHeadings(nodes, recognizeMarkdown = true) {
   const populated = new Set(),
@@ -195,9 +197,9 @@ export function populatedHeadings(nodes, recognizeMarkdown = true) {
       stack.push(n);
     }
     const source = plain(n.html);
-    const text = recognizeMarkdown && (n.raw || hasBlockMarkdown(source))
+    const text = recognizeMarkdown && (n.raw || hasBlockMarkdown(source) || emptyInlineMarkdown.test(source))
       ? withoutBlankMarkdownEntries(source) : source;
-    if (!text.trim()) continue;
+    if (!hasVisibleText(text)) continue;
     if (n.kind !== "heading") {
       mark();
       continue;
@@ -258,13 +260,13 @@ export function toMarkdown(
     }
     if (
       index < start ||
-      (removeEmpty && !source.trim()) ||
+      (removeEmpty && !hasVisibleText(source)) ||
       (populated && n.kind === "heading" && !populated.has(n.id))
     )
       continue;
-    if (removeEmpty && recognizeMarkdown && (n.raw || hasBlockMarkdown(source))) {
+    if (removeEmpty && recognizeMarkdown && (n.raw || hasBlockMarkdown(source) || emptyInlineMarkdown.test(source))) {
       text = withoutBlankMarkdownEntries(text);
-      if (!text.trim()) continue;
+      if (!hasVisibleText(text)) continue;
     }
     if (
       (recognizeMarkdown && n.raw && source.trim()) ||
@@ -393,7 +395,20 @@ export function hasBlockMarkdown(text) {
 }
 
 function withoutBlankMarkdownEntries(text: string): string {
+  if (emptyInlineMarkdown.test(text.trim())) return "";
   return marked.lexer(text).map((token) => {
+    if (token.type === "heading" || token.type === "code") {
+      return hasVisibleText(token.text) ? token.raw : "";
+    }
+    if (token.type === "paragraph" || token.type === "text") {
+      return emptyInlineMarkdown.test(token.text.trim()) ? "" : token.raw;
+    }
+    if (token.type === "blockquote") {
+      const kept = withoutBlankMarkdownEntries(token.text);
+      if (!hasVisibleText(kept)) return "";
+      if (kept === token.text) return token.raw;
+      return kept.split("\n").map(line => `> ${line}`).join("\n") + "\n";
+    }
     if (token.type !== "list") return token.raw;
     const original = token.items.map((item) => item.raw).join("");
     const filtered = token.items.map((item) => {
@@ -401,13 +416,15 @@ function withoutBlankMarkdownEntries(text: string): string {
       if (!first) return item.raw;
       const indent = first[0].length - first[3].length - first[4].length;
       const tail = item.raw.slice(first[0].length);
-      if (!tail) return item.text.trim() ? item.raw : "";
+      const firstLine = first[3].replace(/^\[[ xX]\](?:\s+|$)/, "");
+      const hasBody = hasVisibleText(withoutBlankMarkdownEntries(firstLine));
+      if (!tail) return hasBody ? item.raw : "";
       const nested = tail.split("\n").map((line) =>
         line.startsWith(" ".repeat(indent)) ? line.slice(indent) : line,
       ).join("\n");
       const kept = withoutBlankMarkdownEntries(nested);
-      if (first[3].trim() && kept === nested) return item.raw;
-      if (!first[3].trim()) return kept;
+      if (hasBody && kept === nested) return item.raw;
+      if (!hasBody) return kept;
       return first[0] + kept.split("\n").map((line) =>
         line ? " ".repeat(indent) + line : line,
       ).join("\n");

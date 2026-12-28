@@ -26,7 +26,7 @@ export function mountMobileBridge() {
     start() {
       this.id = crypto.randomUUID();
       window.addEventListener("prombee-android-speech", this.listener as EventListener);
-      native.speech(this.id);
+      native.speech(this.id, this.lang);
     }
     stop() { native.stopSpeech(); }
     abort() {

@@ -20,7 +20,7 @@ DATA_FILES = (
     'floating.lock', 'other.lock', 'floating.tmp', 'other.tmp', 'display.tmp',
     '提示峰常用词集.lock', 'speech-session.cookie', 'startup.log',
 )
-DATA_DIRECTORIES = ('attachments', 'updates', 'recovery', 'webview')
+DATA_DIRECTORIES = ('attachments', 'updates', 'recovery', 'webview', 'speech-models')
 
 
 def user_folder():

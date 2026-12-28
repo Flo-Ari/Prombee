@@ -171,7 +171,8 @@ export function createLibraryUI({
     const temporary = el("option", t("新建词集"));
     temporary.value = "__temporary__";
     temporary.dataset.action = "createTemporarySet";
-    $("recentSets").append(temporary);
+    if (isMobile) $("recentSets").prepend(temporary);
+    else $("recentSets").append(temporary);
     $("recentSets").value = selected || "";
     $("recentSets").disabled = false;
     onLocation(recent.find((s) => s.id === selected));

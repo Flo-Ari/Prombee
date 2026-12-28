@@ -19,8 +19,8 @@ from ...services.library import ConflictError
 
 MAX_BODY = 20 * 1024 * 1024
 MAX_UPLOAD = 64 * 1024 * 1024
-READ = {'state', 'library', 'display', 'other', 'skills', 'dev'}
-WRITE = {'state', 'library', 'display', 'other', 'picker', 'attachments', 'reset', 'recovery', 'update', 'native'}
+READ = {'state', 'library', 'display', 'other', 'skills', 'dev', 'speech'}
+WRITE = {'state', 'library', 'display', 'other', 'picker', 'attachments', 'reset', 'recovery', 'update', 'native', 'speech'}
 
 
 class MobileHost:
@@ -103,6 +103,10 @@ class MobileHost:
             if parsed.path.startswith('/api/'):
                 resource = parsed.path.removeprefix('/api/')
                 if request.command == 'GET':
+                    if resource.startswith('speech/model/'):
+                        path = self.services.speech_models.archive(resource.removeprefix('speech/model/'))
+                        if not path.is_file(): return self.reply(request, 404, {'error': '语音模型尚未下载'})
+                        return self.file(request, path, 'application/gzip')
                     if resource.startswith('attachments/'):
                         entry = self.services.attachments.get(resource.split('/')[1])
                         return self.file(request, Path(entry['path']), entry['type'])

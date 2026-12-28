@@ -42,24 +42,32 @@ export function mountDropdowns(root = document) {
       p = opened.popup,
       id = opened.select.id;
     const baseWidth = Math.max(r.width, isMobile ? 108 : 180);
+    const natural = isMobile && ["recentSets", "documents"].includes(id);
     const menuWidth = id === "copyJumpTarget" ? r.width
       : id === "recentSets" || id === "font" ? Math.max(baseWidth, 160)
       : id === "documents" || id === "listType" ? Math.max(baseWidth, 120)
       : id === "headingLevel" ? baseWidth * .6 : baseWidth;
-    const width = Math.min(menuWidth, window.innerWidth - 16);
-    p.style.width = width + "px";
     if (["recentSets", "documents"].includes(id))
       p.style.setProperty("--dropdown-option-size", window.getComputedStyle(opened.trigger).fontSize);
+    const viewport = window.visualViewport;
+    const viewWidth = viewport?.width ?? window.innerWidth;
+    const viewLeft = viewport?.offsetLeft ?? 0;
+    const viewTop = viewport?.offsetTop ?? 0;
+    const viewHeight = viewport?.height ?? window.innerHeight;
+    const availableWidth = Math.max(0, viewWidth - 16);
+    p.style.maxWidth = availableWidth + "px";
+    p.style.minWidth = natural ? Math.min(r.width, availableWidth) + "px" : "";
+    p.style.width = natural ? "max-content" : Math.min(menuWidth, availableWidth) + "px";
+    const width = p.getBoundingClientRect().width;
     p.style.left =
-      Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) + "px";
-    const below = (window.visualViewport?.height ?? window.innerHeight) - r.bottom - 12,
-      above = r.top - 12;
+      Math.max(viewLeft + 8, Math.min(r.left, viewLeft + viewWidth - width - 8)) + "px";
+    const below = Math.max(0, viewTop + viewHeight - r.bottom - 14),
+      above = Math.max(0, r.top - viewTop - 14);
+    const down = below >= Math.min(180, above);
     p.style.maxHeight =
-      Math.max(80, Math.min(300, Math.max(below, above))) + "px";
+      Math.min(300, down ? below : above) + "px";
     p.style.top =
-      (below >= Math.min(180, above)
-        ? r.bottom + 6
-        : Math.max(8, r.top - Math.min(300, p.scrollHeight, above) - 6)) + "px";
+      (down ? r.bottom + 6 : Math.max(viewTop + 8, r.top - p.getBoundingClientRect().height - 6)) + "px";
   }
   function highlightOption(index) {
     if (!opened) return;

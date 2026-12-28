@@ -1,10 +1,12 @@
 package io.prombee.android
 
 import android.app.Activity
+import android.Manifest
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
@@ -20,6 +22,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
 import android.webkit.ConsoleMessage
+import android.webkit.PermissionRequest
 import android.util.Log
 import android.util.AtomicFile
 import android.widget.TextView
@@ -51,6 +54,7 @@ class MainActivity : Activity() {
     private data class PickRequest(val kind: String, val initial: String, val latch: CountDownLatch = CountDownLatch(1), var path: String = "", var error: String? = null)
     private var origin = ""
     private var speechRequest: String? = null
+    private var microphoneRequest: PermissionRequest? = null
     private data class EntryAction(val id: String, val label: String)
     @Volatile private var entryAction: EntryAction? = null
 
@@ -71,10 +75,26 @@ class MainActivity : Activity() {
         view.settings.setSupportZoom(false)
         view.addJavascriptInterface(Bridge(), "PrombeeAndroid")
         val debugging = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-        if (debugging) view.webChromeClient = object : WebChromeClient() {
+        view.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                if (!debugging) return super.onConsoleMessage(message)
                 Log.i("PrombeeWeb", "${message.sourceId()}:${message.lineNumber()} ${message.message()}")
                 return true
+            }
+            override fun onPermissionRequest(request: PermissionRequest) {
+                if (request.origin.toString().trimEnd('/') != origin ||
+                    !request.resources.contentEquals(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) ||
+                    microphoneRequest != null) {
+                    request.deny()
+                } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(request.resources)
+                } else {
+                    microphoneRequest = request
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 503)
+                }
+            }
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                if (microphoneRequest === request) microphoneRequest = null
             }
         }
         view.webViewClient = object : WebViewClient() {
@@ -207,13 +227,13 @@ class MainActivity : Activity() {
                 runOnUiThread { view.evaluateJavascript("window.dispatchEvent(new CustomEvent('prombee-android-copy',{detail:$detail}))",null) }
             }
         }
-        @JavascriptInterface fun speech(requestId: String) { runOnUiThread {
+        @JavascriptInterface fun speech(requestId: String, language: String) { runOnUiThread {
             if (speechRequest != null) { speechResult(requestId,"","service-not-allowed"); return@runOnUiThread }
             speechRequest = requestId
             try {
                 startActivityForResult(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag()), 502)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.ifBlank { Locale.getDefault().toLanguageTag() }), 502)
             } catch (_: Exception) { speechRequest = null; speechResult(requestId,"","service-not-allowed") }
         } }
         @JavascriptInterface fun stopSpeech() { runOnUiThread {
@@ -396,6 +416,15 @@ class MainActivity : Activity() {
         view.evaluateJavascript("window.dispatchEvent(new CustomEvent('prombee-android-speech',{detail:$detail}))",null)
     }
 
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        if (code != 503) return
+        val request = microphoneRequest ?: return
+        microphoneRequest = null
+        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) request.grant(request.resources)
+        else request.deny()
+    }
+
     @Deprecated("Android activity result compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
@@ -403,7 +432,14 @@ class MainActivity : Activity() {
             val id=speechRequest ?: return
             speechRequest=null
             val text=data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: ""
-            speechResult(id,text,if (resultCode == RESULT_OK && text.isNotEmpty()) "" else "aborted")
+            val error = when {
+                resultCode == RESULT_OK && text.isNotEmpty() -> ""
+                resultCode == RESULT_OK || resultCode == RecognizerIntent.RESULT_NO_MATCH -> "no-speech"
+                resultCode == RecognizerIntent.RESULT_NETWORK_ERROR -> "network"
+                resultCode == Activity.RESULT_CANCELED -> "aborted"
+                else -> "service-not-allowed"
+            }
+            speechResult(id, text, error)
             return
         }
         if (requestCode != 501) return

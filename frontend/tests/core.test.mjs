@@ -29,6 +29,21 @@ test('empty entries are removed from authored and structured lists while nested 
   assert.equal(nodes[3].html, '- First<br>  + <br>  + Child<br>- <br>- Last');
 });
 
+test('skip blanks omits invisible whitespace and empty Markdown shells but retains nested prose', () => {
+  const nodes = [
+    heading('parent', 1, 'Parent'),
+    item('white', '&nbsp;<br>\u200b'),
+    ...['&gt;  ', '```text<br><br>```', '- [ ]', '** **'].map((html, index) =>
+      ({ ...item('shell' + index, html), raw: true })),
+    heading('child', 2, 'Child'),
+    item('keep', 'Visible child text'),
+    heading('empty', 1, 'Empty sibling'),
+    item('blank', '  '),
+  ];
+  assert.equal(toMarkdown(nodes), '# Parent\n\n## Child\n1. Visible child text\n');
+  assert.match(toMarkdown(nodes, { removeEmpty: false }), />  [\s\S]+```text[\s\S]+- \[ \][\s\S]+\*\* \*\*[\s\S]+# Empty sibling/);
+});
+
 test('heading delete scope includes all descendants and stops before a peer or ancestor', () => {
   const nodes = [heading('a', 1, 'Root'), item('a1', 'Root item'), heading('b', 2, 'Child'),
     item('b1', 'Child item'), heading('c', 3, 'Grandchild'), item('c1', 'Deep item'),

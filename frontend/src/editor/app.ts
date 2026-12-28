@@ -60,6 +60,7 @@ import {
 } from "./core";
 import { renderMarkdown, renderComparison } from "./review";
 import { bindSpeech } from "./speech";
+import { configuredRecognizer, mountSpeechSettings } from "./offline-speech";
 import { createLibraryUI } from "./library";
 
 const bars = mountBars();
@@ -130,11 +131,14 @@ function toast(text) {
 }
 const speech = bindSpeech({
   button: $("voiceInput"),
-
   notify: toast,
+  offline: configuredRecognizer,
+  systemFallback: !isMobile,
   capture: () => {
-    if (!editing()) return null;
-    const node = doc().nodes.find((node) => node.id === active);
+    if (!editing() || noSet) return null;
+    const field = $("paper").querySelector<HTMLElement>(".row:not([hidden]).item .content") ||
+      $("paper").querySelector<HTMLElement>(".row:not([hidden]) .content");
+    const node = doc().nodes.find((node) => node.id === (active || field?.dataset.id));
     return node
       ? { collection: doc(), node, focus: () => focus(node.id, true) }
       : null;
@@ -155,7 +159,8 @@ const speech = bindSpeech({
     // Preserve edits made while dictating and never insert recognition as HTML.
     if (doc() === collection) remember();
     const span = document.createElement("span");
-    span.textContent = text;
+    const addSpace = /[a-z0-9]$/i.test(plain(node.html)) && /^[a-z0-9]/i.test(text);
+    span.textContent = (addSpace ? " " : "") + text;
     node.html = cleanHTML(node.html + span.outerHTML);
     if (doc() === collection) {
       render();
@@ -164,6 +169,7 @@ const speech = bindSpeech({
     changed();
   },
 });
+mountSpeechSettings();
 function remember() {
   if (!state) return;
   const copy = JSON.stringify(doc());
@@ -442,7 +448,20 @@ function bindRow(n: Entry, row: HTMLElement, drag: HTMLButtonElement) {
     row,
     {
       mobile: isMobile,
-      start: () => beginSort(n.id, false),
+      start: (x, y) => {
+        if (!beginSort(n.id, false)) return false;
+        if (isMobile) {
+          const bounds = row.getBoundingClientRect();
+          const preview = element("div", "sort-preview");
+          preview.setAttribute("aria-hidden", "true");
+          preview.textContent = plain(n.html).trim() || row.querySelector(".marker")?.textContent || t("正文条目");
+          preview.style.width = bounds.width + "px";
+          document.body.append(preview);
+          sorting.preview = { element: preview, dx: x - bounds.left, dy: y - bounds.top };
+          touchSort(x, y);
+        }
+        return true;
+      },
       move: (x, y) => isMobile ? touchSort(x, y) : pointerSort(y),
       end: (cancel) => finishSort(cancel),
     },
@@ -1996,6 +2015,14 @@ function markTouchTarget() {
   const { point, targets } = sorting;
   const hit = document.elementFromPoint(point.x, point.y);
   let row = hit?.closest<HTMLElement>("#paper .row");
+  const hovered = row;
+  if (row && !targets.has(row.dataset.id)) {
+    const nodes = doc().nodes;
+    const index = nodes.findIndex(node => node.id === row.dataset.id);
+    const parent = nodes.slice(0, index).findLast((node, position) =>
+      targets.has(node.id) && scopeEnd(nodes, position) > index);
+    if (parent) row = contentFor(parent.id)?.closest(".row");
+  }
   if (!row && hit?.closest("#paper")) {
     // Keep gaps between rows and the paper margin usable while edge scrolling.
     row = [...$("paper").querySelectorAll<HTMLElement>(".row:not([hidden]):not(.sorting)")].find(candidate => {
@@ -2006,7 +2033,8 @@ function markTouchTarget() {
   }
   const target = row && targets.has(row.dataset.id) ? row : null;
   const rect = target?.getBoundingClientRect();
-  const side = rect && point.y > (rect.top + rect.bottom) / 2 ? "after" : "before";
+  const side = rect && ((hovered && hovered !== target) || point.y > (rect.top + rect.bottom) / 2)
+    ? "after" : "before";
   if (sorting.target?.row === target && sorting.target?.side === side) return;
   sorting.target?.row.removeAttribute("data-drop-side");
   sorting.target = target ? { row: target, side } : null;
@@ -2015,6 +2043,9 @@ function markTouchTarget() {
 function touchSort(x, y) {
   if (!sorting) return;
   sorting.point = { x, y };
+  const preview = sorting.preview;
+  if (preview)
+    preview.element.style.transform = `translate(${x - preview.dx}px, ${y - preview.dy}px)`;
   markTouchTarget();
   if (sorting.frame) return;
   const main = $("paper").closest("main");
@@ -2032,6 +2063,7 @@ function touchSort(x, y) {
 function finishSort(cancel = false) {
   if (!sorting) return;
   if (isMobile) {
+    sorting.preview?.element.remove();
     cancelAnimationFrame(sorting.frame);
     const target = sorting.target;
     target?.row.removeAttribute("data-drop-side");

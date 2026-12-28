@@ -11,6 +11,7 @@ from .other import OtherSettings
 from .shortcuts import Shortcuts
 from .skills import SkillCatalog
 from .speech import Speech
+from .speech_models import SpeechModels
 from .updater import Updater
 from .validation import valid
 
@@ -38,6 +39,7 @@ class ApplicationServices:
         self.shortcuts = Shortcuts(self.data_dir)
         self.skills = SkillCatalog()
         self.speech = Speech(self.data_dir)
+        self.speech_models = SpeechModels(self.data_dir)
         self.updater = Updater(self.root, self.data_dir, dev=dev)
         if picker is None:
             from ..adapters.picker import choose_path
@@ -67,7 +69,7 @@ class ApplicationServices:
         if resource == 'other':
             return self.other.load() if query.get('preferences') == '1' else self.other.snapshot()
         if resource == 'shortcuts': return self.shortcuts.load()
-        if resource == 'speech': return self.speech.status()
+        if resource == 'speech': return {**self.speech.status(), **self.speech_models.status()}
         if resource == 'update': return self.updater.snapshot()
         if resource == 'skills':
             prefs = self.other.load()
@@ -119,6 +121,8 @@ class ApplicationServices:
             return result
         if resource == 'speech':
             action = payload.get('action')
+            if action == 'downloadModel': return self.speech_models.download(payload.get('model'))
+            if action == 'selectLanguage': return self.speech_models.select(payload.get('language'))
             if action not in ('start', 'stop'): raise ValueError('Invalid speech action')
             return self.speech.start() if action == 'start' else self.speech.stop()
         if resource == 'other': return self.other_action(payload)
