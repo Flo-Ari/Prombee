@@ -29,7 +29,7 @@ const bindings = {
 };
 
 async function fixture(t, { post = () => new Response(null, { status: 201 }),
-  origin = productionFixture, configurationOrigin = origin } = {}) {
+  origin = productionFixture, configurationOrigin = origin, configured = true } = {}) {
   const callback = `${origin}/v1/auth/github`;
   const persistence = await mkdtemp(join(tmpdir(), 'prombee-feedback-test-'));
   const upstreamErrors = [];
@@ -42,7 +42,7 @@ async function fixture(t, { post = () => new Response(null, { status: 201 }),
       durableObjects: { FEEDBACK: { className: 'FeedbackLedger', useSQLite: true } },
       resourcePersistencePath: persistence,
       ratelimits: { FEEDBACK_REQUESTS: { namespace_id: String(repositoryId), simple: { limit: 12, period: 60 } } },
-      bindings: { ...bindings, FEEDBACK_ORIGIN: configurationOrigin },
+      bindings: { ...(configured ? bindings : {}), FEEDBACK_ORIGIN: configurationOrigin },
       outboundService: async request => {
         const authorization = request.headers.get('Authorization');
         calls.push(request.url);
@@ -283,6 +283,16 @@ test('the health endpoint accepts only the configured Prombee workers.dev host a
   const wrong = await fixture(t, { origin: shared });
   assert.equal((await wrong.fetch('/healthz')).status, 503);
   assert.deepEqual(wrong.calls, []);
+});
+
+test('a staged deployment reports its HTTPS host with authorization and feedback disabled', async t => {
+  const f = await fixture(t, { configured: false });
+  const health = await f.fetch('/healthz');
+  assert.equal(health.status, 503);
+  assert.deepEqual(await health.json(), { status: 'unconfigured' });
+  assert.equal((await f.fetch(appPath('prombee', 'auth/start'), { method: 'POST' })).status, 503);
+  assert.equal((await f.send('a'.repeat(64))).status, 503);
+  assert.deepEqual(f.calls, []);
 });
 
 test('a second deployment cannot reuse the first deployment’s login or receipt', async t => {

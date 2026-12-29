@@ -85,10 +85,11 @@ export default {
     const callback = action === 'callback';
     if (!action) return json(404);
     if (request.method !== (health || callback ? 'GET' : 'POST')) return json(405);
-    if (!productionOrigin.test(env.FEEDBACK_ORIGIN ?? '') || !/^[A-Za-z0-9._-]+$/.test(env.GITHUB_APP_CLIENT_ID ?? '') ||
-        !env.GITHUB_APP_CLIENT_SECRET || !env.GITHUB_APP_PRIVATE_KEY ||
-        !/^[1-9]\d*$/.test(env.GITHUB_INSTALLATION_ID ?? '')) return json(503);
+    if (!productionOrigin.test(env.FEEDBACK_ORIGIN ?? '')) return json(503);
     if (url.protocol !== 'https:' || url.origin !== env.FEEDBACK_ORIGIN) return json(404);
+    const configured = /^[A-Za-z0-9._-]+$/.test(env.GITHUB_APP_CLIENT_ID ?? '') &&
+      env.GITHUB_APP_CLIENT_SECRET && env.GITHUB_APP_PRIVATE_KEY && /^[1-9]\d*$/.test(env.GITHUB_INSTALLATION_ID ?? '');
+    if (!configured) return json(503, health ? { status: 'unconfigured' } : {});
     if (health) return json(200, { status: 'ok' });
     if (callback && !prombeeOAuthState(url)) return browserResult(false);
     try {
