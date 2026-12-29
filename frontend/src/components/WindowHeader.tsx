@@ -33,6 +33,9 @@ export function WindowHeader() {
       </svg>
     </button>
   );
+  const addRound = <button id="newDoc" aria-label={t("新建")} title={t("新建")}>＋</button>;
+  const rounds = <select id="documents" aria-label={t("切换文档")}></select>;
+  const removeRound = <button id="deleteRound" aria-label={t("删除")} title={t("删除")}>−</button>;
   const pageTabs = (
     <>
       <button id="compare" role="tab" aria-controls="comparePanel"
@@ -44,8 +47,8 @@ export function WindowHeader() {
         {isMobile ? shortLabel("预览") : t("预览")}
       </button>
       <button id="commonTab" role="tab" aria-controls="editorPanel"
-        aria-label={isMobile ? t("常用") : undefined} title={isMobile ? t("常用") : undefined}>
-        {isMobile ? <span aria-hidden="true">★</span> : t("常用")}
+        aria-label={isMobile ? t("收藏") : undefined} title={isMobile ? t("收藏") : undefined}>
+        {isMobile ? <span aria-hidden="true">★</span> : t("收藏")}
       </button>
     </>
   );
@@ -87,13 +90,9 @@ export function WindowHeader() {
           </svg>
         </button>
         {!isMobile && templateTab}
-        <button id="newDoc" aria-label={t("新建")} title={t("新建")}>
-          {"＋"}
-        </button>
-        <select id="documents" aria-label={t("切换文档")}></select>
-        <button id="deleteRound" aria-label={t("删除")} title={t("删除")}>
-          {"−"}
-        </button>
+        {isMobile
+          ? <div className="round-controls">{removeRound}{rounds}{addRound}</div>
+          : <>{addRound}{rounds}{removeRound}</>}
         <span className="separator header-separator" aria-hidden="true"></span>
         {!isMobile && libraryTab}
         <select id="recentSets" aria-label={t("最近使用的提示词集")}></select>

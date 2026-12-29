@@ -50,6 +50,8 @@ import {
   scopeEnd,
   nextRoundName,
   hierarchyNodes,
+  inlineMarkdown,
+  markdownPlainText,
   subtreeMarkdown,
   hasBlockMarkdown,
   selectionScope,
@@ -59,6 +61,7 @@ import {
 } from "./core";
 import { renderMarkdown, renderComparison } from "./review";
 import { bindSpeech } from "./speech";
+import { configuredRecognizer, mountSpeechSettings } from "./offline-speech";
 import { createLibraryUI } from "./library";
 
 const bars = mountBars();
@@ -73,7 +76,7 @@ let state: Workspace,
   active = null,
   selection = null,
   saveTimer,
-  saveRunning = false,
+  saveRunning: Promise<void> | null = null,
   dirty = false,
   conflict = false,
   menuAnchor = null,
@@ -85,6 +88,10 @@ let setId = null,
   noSet = false,
   libraryUI;
 let lastSaveError = "";
+let pendingSave: string | null = null;
+let recoveryRunning = false;
+const saveActions = document.getElementById("saveActions");
+const nativeDrafts = (window as any).PrombeeAndroid;
 let commonRevision = 0;
 let multi = false,
   selected = new Set<string>();
@@ -126,11 +133,14 @@ function toast(text) {
 }
 const speech = bindSpeech({
   button: $("voiceInput"),
-
   notify: toast,
+  offline: configuredRecognizer,
+  systemFallback: !isMobile,
   capture: () => {
-    if (!editing()) return null;
-    const node = doc().nodes.find((node) => node.id === active);
+    if (!editing() || noSet) return null;
+    const field = $("paper").querySelector<HTMLElement>(".row:not([hidden]).item .content") ||
+      $("paper").querySelector<HTMLElement>(".row:not([hidden]) .content");
+    const node = doc().nodes.find((node) => node.id === (active || field?.dataset.id));
     return node
       ? { collection: doc(), node, focus: () => focus(node.id, true) }
       : null;
@@ -151,7 +161,8 @@ const speech = bindSpeech({
     // Preserve edits made while dictating and never insert recognition as HTML.
     if (doc() === collection) remember();
     const span = document.createElement("span");
-    span.textContent = text;
+    const addSpace = /[a-z0-9]$/i.test(plain(node.html)) && /^[a-z0-9]/i.test(text);
+    span.textContent = (addSpace ? " " : "") + text;
     node.html = cleanHTML(node.html + span.outerHTML);
     if (doc() === collection) {
       render();
@@ -160,6 +171,7 @@ const speech = bindSpeech({
     changed();
   },
 });
+mountSpeechSettings();
 function remember() {
   if (!state) return;
   const copy = JSON.stringify(doc());
@@ -333,7 +345,11 @@ function render() {
         deleteNode(n.id);
       },
       copy(n) {
-        copyText(subtreeMarkdown(doc().nodes, n.id, copyOptions()));
+        const markdown = subtreeMarkdown(doc().nodes, n.id, {
+          ...copyOptions(),
+          recognizeMarkdown: true,
+        });
+        copyText(markdownPlainText(markdown || inlineMarkdown(n.html)), { jump: false });
       },
       start() {
         if (!state.documents.length && page === "editor") $("newDoc").click();
@@ -365,7 +381,12 @@ function bindContent(n: Entry, content: HTMLDivElement) {
     active = n.id;
     syncToolbar(content);
   };
-  content.addEventListener("beforeinput", () => remember());
+  content.addEventListener("beforeinput", (event) => {
+    if (event.cancelable && !event.isComposing && event.inputType === "insertParagraph" && mergeMarkdown(n.id)) {
+      event.preventDefault();
+      focus(n.id, true);
+    } else remember();
+  });
   content.addEventListener("input", () => {
     for (const empty of content.querySelectorAll<HTMLElement>("span,font"))
       if (!empty.textContent && !empty.querySelector("br")) empty.remove();
@@ -429,7 +450,20 @@ function bindRow(n: Entry, row: HTMLElement, drag: HTMLButtonElement) {
     row,
     {
       mobile: isMobile,
-      start: () => beginSort(n.id, false),
+      start: (x, y) => {
+        if (!beginSort(n.id, false)) return false;
+        if (isMobile) {
+          const bounds = row.getBoundingClientRect();
+          const preview = element("div", "sort-preview");
+          preview.setAttribute("aria-hidden", "true");
+          preview.textContent = plain(n.html).trim() || row.querySelector(".marker")?.textContent || t("正文条目");
+          preview.style.width = bounds.width + "px";
+          document.body.append(preview);
+          sorting.preview = { element: preview, dx: x - bounds.left, dy: y - bounds.top };
+          touchSort(x, y);
+        }
+        return true;
+      },
       move: (x, y) => isMobile ? touchSort(x, y) : pointerSort(y),
       end: (cancel) => finishSort(cancel),
     },
@@ -617,10 +651,15 @@ function spanStyle(property, value) {
     return true;
   }
   remember();
-  const range = s.getRangeAt(0),
-    span = element("span");
-  if (property) span.style[property] = value;
-  const allText = range.toString() === el.textContent;
+  const range = s.getRangeAt(0);
+  const tag = property === "fontWeight" && value === "700" ? "strong"
+    : property === "fontStyle" && value === "italic" ? "em" : "span";
+  const span = element(tag);
+  if (property && tag === "span") span.style[property] = value;
+  const allText = target.whole || (
+    range.startContainer === el && range.startOffset === 0 &&
+    range.endContainer === el && range.endOffset === el.childNodes.length
+  );
   let fragment;
   if (allText) {
     fragment = document.createDocumentFragment();
@@ -677,7 +716,17 @@ function syncLatestTemplate() {
   state.template.nodes = hierarchyNodes(latest.nodes);
 }
 function refreshSaveIndicator() {
-  dropdowns.setRecentSetUnsaved(!noSet && (dirty || saveRunning) ? setId : null);
+  dropdowns.setRecentSetUnsaved(!noSet && (dirty || pendingSave || saveRunning) ? setId : null);
+  if (saveActions) saveActions.hidden = !lastSaveError || noSet;
+}
+function storeDraft() {
+  const draft = JSON.stringify({ state, revision, commonRevision, setId, fingerprint });
+  try { localStorage.setItem("prombee-draft", draft); } catch {}
+  nativeDrafts?.writeDraft?.(draft);
+}
+function clearDraft() {
+  try { localStorage.removeItem("prombee-draft"); } catch {}
+  nativeDrafts?.writeDraft?.("");
 }
 function changed() {
   outline.show(editing(), doc().nodes);
@@ -685,60 +734,59 @@ function changed() {
   dirty = true;
   refreshSaveIndicator();
   saveStatus.dismiss();
-  try {
-    localStorage.setItem(
-      "prombee-draft",
-      JSON.stringify({ state, revision, commonRevision, setId, fingerprint }),
-    );
-  } catch {}
+  storeDraft();
   clearTimeout(saveTimer);
-  if (!isMobile) saveTimer = setTimeout(save, 250);
+  if (!conflict) saveTimer = setTimeout(save, isMobile ? 500 : 250);
 }
-async function save() {
-  if (!noSet) {
+function save(retry = false) {
+  if (saveRunning) return saveRunning;
+  if (!state || noSet || recoveryRunning || (conflict && !retry)) return;
+  if (editing()) {
     const before = JSON.stringify(state.editorSession);
     captureEditorView();
     state.editorSession = editorSession(state.editorSession, page, editorViews);
     if (JSON.stringify(state.editorSession) !== before) dirty = true;
   }
-  if (!dirty || saveRunning || conflict || noSet) return;
-  saveRunning = true;
-  dirty = false;
+  if (!dirty && !pendingSave) return;
+  if (!pendingSave) {
+    pendingSave = JSON.stringify({
+      state, baseRevision: revision, commonRevision, setId,
+      baseFingerprint: fingerprint, writeId: uid(),
+    });
+    dirty = false;
+  }
+  saveRunning = writeWorkspace(pendingSave);
   refreshSaveIndicator();
-  const payload = JSON.stringify({
-    state,
-    baseRevision: revision,
-    commonRevision,
-    setId,
-    baseFingerprint: fingerprint,
-  });
+  return saveRunning;
+}
+async function writeWorkspace(payload: string) {
   try {
     const result = await saveWorkspace(payload);
+    pendingSave = null;
+    conflict = false;
     commonRevision = result.commonRevision ?? commonRevision;
     lastSaveError = "";
     revision = result.revision;
     fingerprint = result.fingerprint || fingerprint;
     if ($("status").textContent.startsWith(t("保存失败")))
       $("status").textContent = "";
-    try {
-      if (!dirty) localStorage.removeItem("prombee-draft");
-      else
-        localStorage.setItem(
-          "prombee-draft",
-          JSON.stringify({ state, revision, commonRevision, setId, fingerprint }),
-        );
-    } catch {}
+    if (dirty) storeDraft();
+    else clearDraft();
   } catch (error) {
-    dirty = true;
     lastSaveError = error.message || t("未知错误");
     conflict = error instanceof SaveError && error.status === 409;
-    $("status").textContent = t("保存失败 · ") + lastSaveError;
+    if (error instanceof SaveError && [400, 409, 413].includes(error.status)) {
+      // An explicit rejection can be retried using the current, possibly corrected edits.
+      pendingSave = null;
+      dirty = true;
+    }
+    $("status").textContent = t("保存失败 · ") + t(lastSaveError);
   } finally {
-    saveRunning = false;
+    saveRunning = null;
     refreshSaveIndicator();
-    if (dirty && !conflict) {
+    if (dirty && !lastSaveError) {
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(save, 1200);
+      saveTimer = setTimeout(save, 0);
     }
   }
 }
@@ -825,6 +873,11 @@ for (const b of $("headingMenu").querySelectorAll<HTMLElement>("[data-level]"))
   b.onclick = () => addHeading(Number(b.dataset.level));
 function editKey(e, n, el) {
   if (e.isComposing || e.defaultPrevented) return;
+  if (isMobile && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && /^(b|i)$/i.test(e.key)) {
+    e.preventDefault();
+    $(e.key.toLowerCase() === "b" ? "bold" : "italic").click();
+    return;
+  }
   const combo = keyCombo(e);
   const bindings = isMobile ? DEFAULT_SHORTCUTS : shortcutBindings;
   if (combo && combo === bindings.lineBreak) {
@@ -923,7 +976,7 @@ function integrateCurrent() {
   if (!editing() || noSet || !otherUI.recognizeMarkdown()) return false;
   let modified = false;
   for (const id of doc().nodes.map((node) => node.id)) {
-    const result = integrateMarkdown(doc().nodes, id);
+    const result = integrateMarkdown(doc().nodes, id, { allowRaw: true });
     if (result) {
       remember();
       doc().nodes = result;
@@ -978,7 +1031,7 @@ function favorite(ids) {
     histories.set(common.id, { history, future: [] });
   }
   changed();
-  toast(t("已收藏到常用提示词"));
+  toast(t("已加入收藏"));
 }
 $("batchFavorite").onclick = () => favorite(selected);
 document.addEventListener("prombee-android-favorite", (event: CustomEvent) => {
@@ -996,7 +1049,7 @@ $("paper").addEventListener("contextmenu", (event) => {
   const listeners = new window.AbortController();
   const menu = element("div", "entry-context-actions");
   const selectAll = element("button", "", t("全选"));
-  const saveFavorite = element("button", "", t("收藏"));
+  const saveFavorite = element("button", "", t("加入收藏"));
   menu.append(selectAll, saveFavorite);
   document.body.append(menu);
   menu.style.left = Math.max(8, Math.min(event.clientX, window.innerWidth - menu.offsetWidth - 8)) + "px";
@@ -1301,6 +1354,7 @@ function switchPage(next: string, roundId?: string) {
   active = null;
   selection = null;
   closeMenu();
+  integrateCurrent();
   render();
   if (page === "feedback") void feedbackUI.show();
   if (editing()) restoreEditorView(view);
@@ -1392,7 +1446,7 @@ function updatePages() {
     page === "template"
       ? t("模板编辑区")
       : page === "common"
-        ? t("常用提示词编辑区")
+        ? t("收藏编辑区")
         : t("提示词编辑区"),
   );
   fillRounds($("hierarchyRound"), currentDoc().id);
@@ -1789,12 +1843,12 @@ function refreshShortcutHints() {
     ["editorTab", "editor", t("编写")],
     ["compare", "compare", t("历史")],
     ["preview", "preview", t("预览")],
-    ["commonTab", "common", t("常用")],
+    ["commonTab", "common", t("收藏")],
     ["settingsTab", "settings", t("设置")],
     ["theme", "theme", t("主题")],
     ["copy", "copy", t("复制提示词")],
     ["multiSelect", "multi", $("multiSelect").textContent],
-    ["batchFavorite", "favorite", t("收藏")],
+    ["batchFavorite", "favorite", t("加入收藏")],
     ["deleteEmpty", "deleteEmpty", t("跳过空项")],
     ["undo", "undo", t("撤销")],
     ["redo", "redo", t("重做")],
@@ -1892,6 +1946,8 @@ function beginSort(id, keyboard) {
     id,
     keyboard,
     original: [...nodes],
+    originallyCollapsed: nodes[index].collapsed,
+    targets: siblingTargets(nodes, id),
     changed: false,
     historyLength: history.length,
     previousFuture: [...future],
@@ -1899,14 +1955,16 @@ function beginSort(id, keyboard) {
   clearTimeout(saveTimer);
   active = id;
   const end = scopeEnd(nodes, index);
-  for (const node of nodes.slice(index, end))
-    contentFor(node.id)?.closest(".row").classList.add("sorting");
+  for (const [offset, node] of nodes.slice(index, end).entries()) {
+    const row = contentFor(node.id)?.closest<HTMLElement>(".row");
+    row?.classList.add("sorting");
+    if (row && offset && !isMobile) row.hidden = true;
+  }
   document.body.classList.add("sorting-active");
-  if (isMobile) sorting.targets = siblingTargets(nodes, id);
   return true;
 }
 function reorderBefore(targetId, after) {
-  if (!sorting) return;
+  if (!sorting?.targets.has(targetId)) return;
   const nodes = doc().nodes;
   // Capture the original state once; the whole gesture is one undo operation.
   if (!sorting.changed) {
@@ -1915,6 +1973,8 @@ function reorderBefore(targetId, after) {
     remember();
   }
   if (!moveSubtree(nodes, sorting.id, targetId, after)) return;
+  const moved = nodes.find((node) => node.id === sorting.id);
+  if (moved.kind === "heading") moved.collapsed = true;
   sorting.changed = true;
   const rows = new Map(
     [...$("paper").children].map((row) => [
@@ -1933,26 +1993,9 @@ function reorderBefore(targetId, after) {
   renumber();
 }
 function keyboardSort(step) {
-  const nodes = doc().nodes,
-    start = nodes.findIndex((n) => n.id === sorting.id),
-    end = scopeEnd(nodes, start);
-  const level = nodes[start].kind === "heading" ? nodes[start].level : 7;
-  let target;
-  if (step > 0) target = nodes[end];
-  else {
-    // Move past the preceding sibling's complete subtree, keeping its children attached.
-    let i = start - 1;
-    while (i > 0 && nodes[i].kind === "heading" && nodes[i].level > level) i--;
-    if (nodes[start].kind === "heading") {
-      i = start - 1;
-      while (
-        i >= 0 &&
-        !(nodes[i].kind === "heading" && nodes[i].level <= level)
-      )
-        i--;
-    }
-    target = nodes[i];
-  }
+  const siblings = doc().nodes.filter((node) => node.id === sorting.id || sorting.targets.has(node.id));
+  const index = siblings.findIndex((node) => node.id === sorting.id);
+  const target = siblings[index + step];
   if (target) {
     reorderBefore(target.id, step > 0);
     contentFor(sorting.id)?.scrollIntoView?.({ block: "nearest" });
@@ -1982,6 +2025,14 @@ function markTouchTarget() {
   const { point, targets } = sorting;
   const hit = document.elementFromPoint(point.x, point.y);
   let row = hit?.closest<HTMLElement>("#paper .row");
+  const hovered = row;
+  if (row && !targets.has(row.dataset.id)) {
+    const nodes = doc().nodes;
+    const index = nodes.findIndex(node => node.id === row.dataset.id);
+    const parent = nodes.slice(0, index).findLast((node, position) =>
+      targets.has(node.id) && scopeEnd(nodes, position) > index);
+    if (parent) row = contentFor(parent.id)?.closest(".row");
+  }
   if (!row && hit?.closest("#paper")) {
     // Keep gaps between rows and the paper margin usable while edge scrolling.
     row = [...$("paper").querySelectorAll<HTMLElement>(".row:not([hidden]):not(.sorting)")].find(candidate => {
@@ -1992,7 +2043,8 @@ function markTouchTarget() {
   }
   const target = row && targets.has(row.dataset.id) ? row : null;
   const rect = target?.getBoundingClientRect();
-  const side = rect && point.y > (rect.top + rect.bottom) / 2 ? "after" : "before";
+  const side = rect && ((hovered && hovered !== target) || point.y > (rect.top + rect.bottom) / 2)
+    ? "after" : "before";
   if (sorting.target?.row === target && sorting.target?.side === side) return;
   sorting.target?.row.removeAttribute("data-drop-side");
   sorting.target = target ? { row: target, side } : null;
@@ -2001,6 +2053,9 @@ function markTouchTarget() {
 function touchSort(x, y) {
   if (!sorting) return;
   sorting.point = { x, y };
+  const preview = sorting.preview;
+  if (preview)
+    preview.element.style.transform = `translate(${x - preview.dx}px, ${y - preview.dy}px)`;
   markTouchTarget();
   if (sorting.frame) return;
   const main = $("paper").closest("main");
@@ -2018,6 +2073,7 @@ function touchSort(x, y) {
 function finishSort(cancel = false) {
   if (!sorting) return;
   if (isMobile) {
+    sorting.preview?.element.remove();
     cancelAnimationFrame(sorting.frame);
     const target = sorting.target;
     target?.row.removeAttribute("data-drop-side");
@@ -2034,6 +2090,7 @@ function finishSort(cancel = false) {
     id,
     changed: moved,
     original,
+    originallyCollapsed,
     historyLength,
     previousFuture,
   } = sorting;
@@ -2041,6 +2098,8 @@ function finishSort(cancel = false) {
   document.body.classList.remove("sorting-active");
   if (cancel && moved) {
     doc().nodes = original;
+    const source = original.find((node) => node.id === id);
+    if (source.kind === "heading") source.collapsed = originallyCollapsed;
     history.length = historyLength;
     future = previousFuture;
   }
@@ -2049,9 +2108,12 @@ function finishSort(cancel = false) {
     if (!isMobile) focus(id);
     if (!cancel || dirty) changed();
   } else {
-    for (const row of $("paper").querySelectorAll<HTMLElement>(".sorting"))
+    const hidden = foldedNodes(doc().nodes);
+    for (const row of $("paper").querySelectorAll<HTMLElement>(".sorting")) {
+      row.hidden = hidden.has(row.dataset.id);
       row.classList.remove("sorting");
-    if (!isMobile && dirty) saveTimer = setTimeout(save, 250);
+    }
+    if (dirty) saveTimer = setTimeout(save, isMobile ? 500 : 250);
   }
 }
 function moveEntry(step) {
@@ -2198,19 +2260,6 @@ document.addEventListener(
   true,
 );
 document.addEventListener("compositionstart", closeMenu);
-window.addEventListener("pagehide", () => {
-  if (dirty && !conflict)
-    navigator.sendBeacon(
-      "/api/state",
-      JSON.stringify({
-        state,
-        baseRevision: revision,
-        commonRevision,
-        setId,
-        baseFingerprint: fingerprint,
-      }),
-    );
-});
 async function manualSave() {
   if (noSet) {
     $("status").textContent = t("请新建或打开词集");
@@ -2223,16 +2272,20 @@ async function manualSave() {
     $("status").textContent = error.message;
   }
 }
-async function recoverWorkspace(reason: string) {
+async function recoverWorkspace(reason: string, ask = true) {
+  if (recoveryRunning) return false;
   if (
-    !window.confirm(
+    ask && !window.confirm(
       t("保存失败：{0}\n\n是否把当前完整词集另存为恢复副本？请选择一个新文件名。原文件不会被覆盖，保存成功后可继续切换。", reason),
     )
   )
     return false;
+  recoveryRunning = true;
+  clearTimeout(saveTimer);
   const wasInert = document.body.inert;
   document.body.inert = true;
   try {
+    await saveRunning;
     const picker = await fetch("/api/picker", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -2263,29 +2316,39 @@ async function recoverWorkspace(reason: string) {
       );
     clearTimeout(saveTimer);
     acceptWorkspace(envelope);
-    try {
-      localStorage.removeItem("prombee-draft");
-    } catch {}
+    if (!dirty) clearDraft();
     await libraryUI?.refresh();
     return true;
   } finally {
+    recoveryRunning = false;
     document.body.inert = wasInert;
   }
 }
 async function flushWorkspace(allowRecovery = false) {
   clearTimeout(saveTimer);
-  if (!saveRunning) await save();
-  let attempts = 0;
-  while (saveRunning && attempts++ < 300)
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  if (dirty && !conflict && !saveRunning) await save();
-  if (dirty || conflict || saveRunning) {
-    const reason = lastSaveError || t("保存仍在进行，请稍后重试");
-    if (allowRecovery && !saveRunning && (await recoverWorkspace(reason)))
+  await save(true);
+  while (dirty && !lastSaveError && !recoveryRunning && !noSet) {
+    clearTimeout(saveTimer);
+    await save();
+  }
+  if (pendingSave || recoveryRunning || (dirty && !noSet)) {
+    const reason = t(lastSaveError || "保存仍在进行，请稍后重试");
+    if (allowRecovery && !recoveryRunning && (await recoverWorkspace(reason)))
       return;
     throw new Error(t("当前内容尚未保存：") + reason);
   }
 }
+document.getElementById("retrySave")?.addEventListener("click", async () => {
+  try {
+    await flushWorkspace();
+    saveStatus.success(t("已保存到本机"));
+  } catch (error) { $("status").textContent = error.message; }
+});
+document.getElementById("recoverSave")?.addEventListener("click", async () => {
+  try {
+    if (await recoverWorkspace(t(lastSaveError), false)) saveStatus.success(t("已保存到本机"));
+  } catch (error) { $("status").textContent = t("保存失败 · ") + t(error.message); }
+});
 function acceptWorkspace(data) {
   speech.stop();
   state = data.state;
@@ -2296,6 +2359,7 @@ function acceptWorkspace(data) {
   fingerprint = data.fingerprint || null;
   noSet = false;
   dirty = false;
+  pendingSave = null;
   conflict = false;
   lastSaveError = "";
   active = null;
@@ -2318,8 +2382,8 @@ function acceptWorkspace(data) {
   if (!state.common) {
     state.common = {
       id: "common",
-      name: t("常用"),
-      nodes: [makeNode("heading", 1, t("常用")), makeNode()],
+      name: t("收藏"),
+      nodes: [makeNode("heading", 1, t("收藏")), makeNode()],
     };
   }
   if (installCommonPresets(state.common)) dirty = true;
@@ -2405,7 +2469,7 @@ $("clearUserData").onclick = async () => {
       body: JSON.stringify({ confirm: true }),
     });
     if (!r.ok) throw Error((await r.json()).error);
-    localStorage.removeItem("prombee-draft");
+    clearDraft();
     location.reload();
   } catch (e) {
     toast(e.message);
@@ -2415,7 +2479,7 @@ try {
   await otherUI.ready;
   let draft;
   try {
-    draft = JSON.parse(localStorage.getItem("prombee-draft"));
+    draft = JSON.parse(nativeDrafts?.readDraft?.() || localStorage.getItem("prombee-draft"));
   } catch {}
   const r = await fetch("/api/state");
   const data = await r.json();
@@ -2437,20 +2501,20 @@ try {
     render();
     $("status").textContent = t("请选择或新建词集");
   } else acceptWorkspace(data);
-  if (
-    !noSet &&
-    draft?.state &&
-    draft.revision === revision &&
-    draft.setId === setId &&
-    (!draft.fingerprint || draft.fingerprint === fingerprint)
-  ) {
+  if (draft?.state && draft.setId && (draft.setId === setId || noSet)) {
+    const sameVersion = !noSet && draft.revision === revision && (!draft.fingerprint || draft.fingerprint === fingerprint);
     const sharedCommon = state.common;
     state = draft.state;
     // Browser drafts can predate the TXT decoder's migration.
     for (const collection of [...state.documents, state.template, state.common])
       for (const node of collection?.nodes ?? []) Reflect.deleteProperty(node, "excluded");
-    if (draft.commonRevision !== commonRevision) {
-      if (draft.commonRevision == null) mergeLegacyCommonDraft(sharedCommon, state.common);
+    if (noSet) {
+      noSet = false;
+      setId = draft.setId;
+      page = "editor";
+    }
+    if (draft.commonRevision == null) {
+      mergeLegacyCommonDraft(sharedCommon, state.common);
       state.common = sharedCommon;
     } else {
       state.common ??= sharedCommon;
@@ -2462,9 +2526,9 @@ try {
       state.common,
     ].filter(Boolean)) {
       const saved = [
-        ...data.state.documents,
-        data.state.template,
-        data.state.common,
+        ...(data.state?.documents || []),
+        data.state?.template,
+        data.state?.common,
       ]
         .filter(Boolean)
         .find((c) => c.id === collection.id);
@@ -2474,6 +2538,16 @@ try {
       ];
     }
     dirty = true;
+    if (!sameVersion || (draft.commonRevision != null && draft.commonRevision !== commonRevision)) {
+      conflict = true;
+      lastSaveError = !r.ok ? data.error
+        : sameVersion ? "收藏已被另一窗口修改，可另存当前编辑内容"
+        : "磁盘上的词集版本已变化，当前编辑已保留，可另存为新文件";
+      revision = draft.revision;
+      fingerprint = draft.fingerprint;
+      commonRevision = draft.commonRevision;
+      $("status").textContent = t("保存失败 · ") + t(lastSaveError);
+    }
     render();
     changed();
     toast(t("已恢复上次未完成保存的编辑"));
@@ -2523,7 +2597,7 @@ try {
 
 if (isMobile) {
   setInterval(() => { if (state && !closingWorkspace) void save(); }, 10000);
-  window.addEventListener("prombee-background", () => { if (state) void flushWorkspace().catch(error => toast(error.message)); });
+  window.addEventListener("prombee-background", () => { if (state && !recoveryRunning) void save(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden && state) void save(); });
   window.addEventListener("prombee-autosave", () => { if (state) void save(); });
 }
@@ -2536,7 +2610,7 @@ const devPoll = setInterval(async () => {
       clearInterval(devPoll);
       return;
     }
-    if (devStamp && devStamp !== value.stamp && !dirty && !saveRunning)
+    if (devStamp && devStamp !== value.stamp && !dirty && !saveRunning && !pendingSave)
       location.reload();
     else if (!devStamp) devStamp = value.stamp;
   } catch {}
@@ -2550,12 +2624,7 @@ window.addEventListener("prombee-close", async () => {
   updaterUI.stop();
   void speech.stop().catch(() => {});
   clearTimeout(saveTimer);
-  try {
-    localStorage.setItem(
-      "prombee-draft",
-      JSON.stringify({ state, revision, commonRevision, setId, fingerprint }),
-    );
-  } catch {}
+  if (dirty || pendingSave) storeDraft();
   await finishClose({
     save: () => flushWorkspace(),
     preserve: async (reason) => {

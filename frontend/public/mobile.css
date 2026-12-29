@@ -36,9 +36,31 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile #editorTab .brand-lockup { width:26px; height:26px; object-fit:contain; }
 .mobile .window-chrome #copy { width:32px !important; height:30px; border-radius:8px; order:1; }
 .mobile .window-chrome [data-select-id="recentSets"] { order:4; }
-.mobile .window-chrome #deleteRound { order:5; width:26px !important; height:30px; min-height:30px; display:flex; }
-.mobile .window-chrome [data-select-id="documents"] { order:6; }
-.mobile .window-chrome #newDoc { order:7; width:26px !important; height:30px; min-height:30px; }
+.mobile .window-chrome .round-controls { order:5; display:flex; align-items:center; gap:4px; min-width:0; }
+.mobile .window-chrome :is(#deleteRound,#newDoc) { width:26px !important; height:30px; min-height:30px; }
+.mobile .window-chrome #deleteRound { display:flex; }
+.mobile .sort-preview {
+  position:fixed;
+  inset:0 auto auto 0;
+  z-index:1700;
+  pointer-events:none;
+  padding:8px 12px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  background:var(--paper);
+  color:var(--text);
+  border:1px solid var(--blue);
+  border-radius:8px;
+  box-shadow:0 6px 18px #0003;
+}
+@media (max-width: 350px) {
+  .mobile header.window-chrome {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+  }
+  .mobile .window-chrome .window-page-tabs { grid-column: 1 / -1; }
+}
 .mobile .window-chrome .window-page-tabs {
   display: flex;
   flex: 0 0 100%;
@@ -301,8 +323,9 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile .search-select .dropdown-trigger { min-height:0; }
 .mobile .search-select .dropdown-trigger::after { position:static; }
 .mobile #updatesPanel .update-actions { justify-content:center; }
-.mobile .window-chrome [data-select-id="recentSets"] { width:96px !important; max-width:96px; }
-.mobile .window-chrome [data-select-id="documents"] { width:70px !important; max-width:70px; }
+.mobile .window-chrome [data-select-id="recentSets"] { width:98px !important; max-width:100%; }
+.mobile .window-chrome [data-select-id="documents"] { width:94px !important; max-width:94px; }
+.mobile .window-chrome :is([data-select-id="recentSets"],[data-select-id="documents"]) .dropdown-label { text-align:center; }
 
 .mobile .button-state.状态类样式 { min-height:28px; font-size:var(--toolbar-control-font, 14px); }
 .mobile .button-state.状态类样式:hover { box-shadow:none; }
@@ -324,5 +347,6 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile #listType-popup :is(.dropdown-option,.dropdown-group) { padding-inline:2px; font-size:12px; }
 
 .mobile :is(#recentSets-popup, #documents-popup) .dropdown-option { font-size:var(--dropdown-option-size, 13px); }
+.mobile :is(#recentSets-popup, #documents-popup) .dropdown-option { overflow-wrap:anywhere; }
 
 .mobile #updatesPanel .update-actions { justify-content:space-evenly; }

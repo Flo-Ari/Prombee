@@ -6,10 +6,43 @@ import { JSDOM } from 'jsdom';
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://127.0.0.1/' });
 globalThis.window = dom.window;
 globalThis.document = dom.window.document;
-const { favoriteEntries, scopeEnd, nextRoundName, toMarkdown, cleanHTML } = await import('../src/editor/core.ts');
+const { favoriteEntries, scopeEnd, nextRoundName, toMarkdown, cleanHTML, markdownPlainText } = await import('../src/editor/core.ts');
 const { renderMarkdown, lineDiff } = await import('../src/editor/review.ts');
 const heading = (id, level, html) => ({ id, kind: 'heading', level, html });
 const item = (id, html) => ({ id, kind: 'item', level: 1, html, listType: 'ordered' });
+
+test('favorite copy keeps visible Markdown text and line breaks without syntax or link URLs', () => {
+  const markdown = '# Heading\n**Bold and *italic***\n- [Visible](https://example.org)\n- `inline code`';
+  assert.equal(markdownPlainText(markdown), 'Heading\nBold and italic\nVisible\ninline code');
+});
+
+test('empty entries are removed from authored and structured lists while nested content stays ordered', () => {
+  const nodes = [
+    heading('root', 1, 'Root'),
+    item('white', ' &nbsp;<br>\t'),
+    heading('nested', 2, 'Nested'),
+    { ...item('raw', '- First<br>  + <br>  + Child<br>- <br>- Last'), raw: true },
+    heading('empty', 2, 'Empty'),
+    { ...item('marker-only', '- '), raw: true },
+  ];
+  assert.equal(toMarkdown(nodes), '# Root\n\n## Nested\n\n- First\n  + Child\n- Last\n');
+  assert.equal(nodes[3].html, '- First<br>  + <br>  + Child<br>- <br>- Last');
+});
+
+test('skip blanks omits invisible whitespace and empty Markdown shells but retains nested prose', () => {
+  const nodes = [
+    heading('parent', 1, 'Parent'),
+    item('white', '&nbsp;<br>\u200b'),
+    ...['&gt;  ', '```text<br><br>```', '- [ ]', '** **'].map((html, index) =>
+      ({ ...item('shell' + index, html), raw: true })),
+    heading('child', 2, 'Child'),
+    item('keep', 'Visible child text'),
+    heading('empty', 1, 'Empty sibling'),
+    item('blank', '  '),
+  ];
+  assert.equal(toMarkdown(nodes), '# Parent\n\n## Child\n1. Visible child text\n');
+  assert.match(toMarkdown(nodes, { removeEmpty: false }), />  [\s\S]+```text[\s\S]+- \[ \][\s\S]+\*\* \*\*[\s\S]+# Empty sibling/);
+});
 
 test('heading delete scope includes all descendants and stops before a peer or ancestor', () => {
   const nodes = [heading('a', 1, 'Root'), item('a1', 'Root item'), heading('b', 2, 'Child'),
@@ -101,9 +134,9 @@ test('Markdown in a body item does not change later structural headings', () => 
   assert.match(text,/\n## 同级\n1. 同级正文\n$/);
 });
 
-test('authored heading Markdown wins over display emphasis and setext levels stay local', () => {
+test('authored heading Markdown preserves display emphasis and setext levels stay local', () => {
   const nodes=[heading('a',3,'<b># 原始标题</b>'),heading('b',4,'子级'),item('body1','甲'),heading('c',3,'另一个标题<br>==='),heading('d',4,'其子级'),item('body2','乙'),heading('e',3,'恢复'),item('body3','丙')];
-  assert.equal(toMarkdown(nodes),'# 原始标题\n\n## 子级\n1. 甲\n\n另一个标题\n===\n\n## 其子级\n1. 乙\n\n### 恢复\n1. 丙\n');
+  assert.equal(toMarkdown(nodes),'# **原始标题**\n\n## 子级\n1. 甲\n\n另一个标题\n===\n\n## 其子级\n1. 乙\n\n### 恢复\n1. 丙\n');
 });
 
 const { integrateMarkdown, foldedNodes, selectionScope, contextLevel } = await import('../src/editor/core.ts');

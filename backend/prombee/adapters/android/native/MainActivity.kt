@@ -1,10 +1,12 @@
 package io.prombee.android
 
 import android.app.Activity
+import android.Manifest
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
@@ -20,7 +22,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
 import android.webkit.ConsoleMessage
+import android.webkit.PermissionRequest
 import android.util.Log
+import android.util.AtomicFile
 import android.widget.TextView
 import android.widget.FrameLayout
 import androidx.core.content.FileProvider
@@ -46,9 +50,11 @@ class MainActivity : Activity() {
     private val hooks = NativeHooks()
     @Volatile private var picker: PickRequest? = null
     private val exports = mutableMapOf<String, Uri>()
-    private data class PickRequest(val kind: String, val initial: String, val latch: CountDownLatch = CountDownLatch(1), var path: String = "")
+    private val draftFile by lazy { AtomicFile(File(filesDir, "editor-draft.json")) }
+    private data class PickRequest(val kind: String, val initial: String, val latch: CountDownLatch = CountDownLatch(1), var path: String = "", var error: String? = null)
     private var origin = ""
     private var speechRequest: String? = null
+    private var microphoneRequest: PermissionRequest? = null
     private data class EntryAction(val id: String, val label: String)
     @Volatile private var entryAction: EntryAction? = null
 
@@ -69,10 +75,26 @@ class MainActivity : Activity() {
         view.settings.setSupportZoom(false)
         view.addJavascriptInterface(Bridge(), "PrombeeAndroid")
         val debugging = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-        if (debugging) view.webChromeClient = object : WebChromeClient() {
+        view.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                if (!debugging) return super.onConsoleMessage(message)
                 Log.i("PrombeeWeb", "${message.sourceId()}:${message.lineNumber()} ${message.message()}")
                 return true
+            }
+            override fun onPermissionRequest(request: PermissionRequest) {
+                if (request.origin.toString().trimEnd('/') != origin ||
+                    !request.resources.contentEquals(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) ||
+                    microphoneRequest != null) {
+                    request.deny()
+                } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(request.resources)
+                } else {
+                    microphoneRequest = request
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 503)
+                }
+            }
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                if (microphoneRequest === request) microphoneRequest = null
             }
         }
         view.webViewClient = object : WebViewClient() {
@@ -178,6 +200,26 @@ class MainActivity : Activity() {
             entryAction = if (id.isBlank()) null else EntryAction(id, label)
         }
 
+        @JavascriptInterface
+        fun readDraft(): String = runCatching { draftFile.readFully().toString(Charsets.UTF_8) }.getOrDefault("")
+
+        @JavascriptInterface
+        fun writeDraft(draft: String) {
+            if (draft.isEmpty()) {
+                draftFile.delete()
+                return
+            }
+            runCatching {
+                val stream = draftFile.startWrite()
+                try {
+                    stream.write(draft.toByteArray(Charsets.UTF_8))
+                    draftFile.finishWrite(stream)
+                } catch (error: Exception) {
+                    draftFile.failWrite(stream)
+                    throw error
+                }
+            }.onFailure { Log.w("Prombee", "Could not preserve the editor draft", it) }
+        }
         @JavascriptInterface fun copy(text: String, ids: String, requestId: String) {
             worker.execute {
                 val error = runCatching { host!!.callAttr("copy",text,ids) }.exceptionOrNull()?.message
@@ -185,13 +227,13 @@ class MainActivity : Activity() {
                 runOnUiThread { view.evaluateJavascript("window.dispatchEvent(new CustomEvent('prombee-android-copy',{detail:$detail}))",null) }
             }
         }
-        @JavascriptInterface fun speech(requestId: String) { runOnUiThread {
+        @JavascriptInterface fun speech(requestId: String, language: String) { runOnUiThread {
             if (speechRequest != null) { speechResult(requestId,"","service-not-allowed"); return@runOnUiThread }
             speechRequest = requestId
             try {
                 startActivityForResult(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag()), 502)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.ifBlank { Locale.getDefault().toLanguageTag() }), 502)
             } catch (_: Exception) { speechRequest = null; speechResult(requestId,"","service-not-allowed") }
         } }
         @JavascriptInterface fun stopSpeech() { runOnUiThread {
@@ -285,23 +327,26 @@ class MainActivity : Activity() {
                         .setType(if (kind == "attachment" || kind == "saveAttachment") "*/*" else "text/plain")
                     if (saving) intent.putExtra(Intent.EXTRA_TITLE, File(initial).name.ifBlank { "提示词.txt" })
                     try { startActivityForResult(intent, 501) }
-                    catch (_: Exception) { picker = null; pending.latch.countDown() }
+                    catch (error: Exception) {
+                        pending.error = error.message ?: "无法打开文件选择器"
+                        picker = null
+                        pending.latch.countDown()
+                    }
                 }
                 if (!pending.latch.await(5,TimeUnit.MINUTES)) { picker = null; return "" }
+                pending.error?.let { throw IllegalStateException(it) }
                 return pending.path
             }
         }
-        fun flushExports() {
-            synchronized(exports) {
-                for ((path, uri) in exports.toMap()) {
-                    val file = File(path)
-                    if (!file.isFile) continue
-                    contentResolver.openOutputStream(uri,"wt").use { output ->
-                        requireNotNull(output) { "无法写入所选文件" }
-                        file.inputStream().use { it.copyTo(output) }
-                    }
-                    exports.remove(path)
-                }
+        fun publishExport(path: String) {
+            val file = File(path).canonicalFile
+            val uri = synchronized(exports) { exports.remove(file.path) }
+                ?: throw IllegalStateException("保存位置已失效，请重新选择")
+            val selected = requireNotNull(contentResolver.openInputStream(uri)) { "无法读取所选文件" }
+            selected.use { require(it.read() == -1) { "所选文件已有内容，请使用新文件名" } }
+            contentResolver.openOutputStream(uri,"wt").use { output ->
+                requireNotNull(output) { "无法写入所选文件" }
+                file.inputStream().use { it.copyTo(output) }
             }
         }
         private fun stageAttachments(paths: String): List<Uri> {
@@ -376,6 +421,15 @@ class MainActivity : Activity() {
         view.evaluateJavascript("window.dispatchEvent(new CustomEvent('prombee-android-speech',{detail:$detail}))",null)
     }
 
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        if (code != 503) return
+        val request = microphoneRequest ?: return
+        microphoneRequest = null
+        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) request.grant(request.resources)
+        else request.deny()
+    }
+
     @Deprecated("Android activity result compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
@@ -383,7 +437,14 @@ class MainActivity : Activity() {
             val id=speechRequest ?: return
             speechRequest=null
             val text=data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: ""
-            speechResult(id,text,if (resultCode == RESULT_OK && text.isNotEmpty()) "" else "aborted")
+            val error = when {
+                resultCode == RESULT_OK && text.isNotEmpty() -> ""
+                resultCode == RESULT_OK || resultCode == RecognizerIntent.RESULT_NO_MATCH -> "no-speech"
+                resultCode == RecognizerIntent.RESULT_NETWORK_ERROR -> "network"
+                resultCode == Activity.RESULT_CANCELED -> "aborted"
+                else -> "service-not-allowed"
+            }
+            speechResult(id, text, error)
             return
         }
         if (requestCode != 501) return
@@ -395,20 +456,23 @@ class MainActivity : Activity() {
                     var name = "附件"
                     contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use { if(it.moveToFirst()) name=it.getString(0) }
                     val folder=File(filesDir,"data/imports/${UUID.randomUUID()}").apply { mkdirs() }
-                    val target=File(folder,File(name).name)
                     if (pending.kind == "save" || pending.kind == "saveAttachment") {
-                        synchronized(exports) { exports[target.path]=uri }
+                        val filename = File(name).name
+                        val target = File(folder, if (pending.kind == "save" && !filename.endsWith(".txt", true)) "$filename.txt" else filename)
+                        synchronized(exports) { exports[target.canonicalPath]=uri }
+                        pending.path = target.path
                     } else contentResolver.openInputStream(uri).use { input ->
+                        val target = File(folder, File(name).name)
                         requireNotNull(input)
                         target.outputStream().use { output ->
                             val buffer=ByteArray(65536);var total=0L
                             while(true) { val n=input.read(buffer);if(n<0)break;total+=n;require(total<=64L*1024*1024){"附件不可超过 64 MB"};output.write(buffer,0,n) }
                         }
+                        pending.path = target.path
                     }
-                    pending.path=target.path
                 }
             } catch (error: Exception) {
-                runOnUiThread { android.widget.Toast.makeText(this,error.message,android.widget.Toast.LENGTH_LONG).show() }
+                pending.error = error.message ?: "无法访问所选文件"
             } finally { picker=null;pending.latch.countDown() }
         }
     }

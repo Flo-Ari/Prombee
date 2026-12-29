@@ -59,7 +59,8 @@ def create_app(root: Path, data_dir: Path, *, dev=False, native_bridge=False,
         response.headers.setdefault('X-Content-Type-Options', 'nosniff')
         if 'feedbackKey' in request.query_params:
             response.headers['Referrer-Policy'] = 'no-referrer'
-        script_policy = "'self' 'unsafe-eval'" if native_bridge else "'self'"
+        speech_worker = request.url.path == '/assets/prombee-speech-worker.js'
+        script_policy = "'self' 'unsafe-eval'" if native_bridge or speech_worker else "'self'"
         response.headers.setdefault('Content-Security-Policy', f"default-src 'self'; script-src {script_policy}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'")
         return response
 
@@ -75,6 +76,13 @@ def create_app(root: Path, data_dir: Path, *, dev=False, native_bridge=False,
         app.add_exception_handler(error, bad_request)
 
     router = APIRouter(prefix='/api')
+
+    @router.get('/speech/model/{model}')
+    def speech_model(model: str, service: ApplicationServices = Depends(get_services)):
+        path = service.speech_models.archive(model)
+        if not path.is_file():
+            return JSONResponse({'error': '语音模型尚未下载'}, status_code=404)
+        return FileResponse(path, media_type='application/gzip')
 
     @router.api_route('/attachments/upload', methods=['POST', 'PUT'])
     async def upload(request: Request, service: ApplicationServices = Depends(get_services)):

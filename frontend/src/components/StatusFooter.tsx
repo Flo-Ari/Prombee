@@ -3,6 +3,10 @@ export function StatusFooter() {
   return (
     <footer>
       <span id="status" role="status"></span>
+      <span id="saveActions" hidden>
+        <button id="retrySave">{t("重试保存")}</button>
+        <button id="recoverSave">{t("另存为")}</button>
+      </span>
       <span className="keys">{t("Enter 下一条 · Shift+Enter 换行")}</span>
       <span className="spacer"></span>
       <span id="stats"></span>

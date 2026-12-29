@@ -4,6 +4,8 @@ export function bindSpeech({
   capture,
   commit,
   notify,
+  offline = null,
+  systemFallback = true,
   request = fetch,
   Recognition = globalThis.window?.SpeechRecognition ||
     globalThis.window?.webkitSpeechRecognition,
@@ -39,6 +41,11 @@ export function bindSpeech({
   };
   const fallback = async () => {
     if (stopping || system) return;
+    if (!systemFallback) {
+      finish();
+      notify(t("设备没有可用的语音服务，请在其他 → 语音下载模型"));
+      return;
+    }
     system = true;
     target?.focus?.();
     try {
@@ -48,7 +55,7 @@ export function bindSpeech({
     } catch {
       system = false;
       finish();
-      notify(t("语音输入不可用"));
+      notify(t(offline ? "设备没有可用的语音服务，请在其他 → 语音下载模型" : "语音输入不可用"));
     }
   };
   button.onmousedown = (event) => event.preventDefault();
@@ -67,25 +74,34 @@ export function bindSpeech({
     stopping = false;
     transcript = "";
     try {
-      if (!Recognition) {
+      const configured = await offline?.().catch(() => null);
+      if (stopping) { finish(); return; }
+      const local = configured?.recognition;
+      if (!Recognition && !local) {
         await fallback();
         return;
       }
-      recognition = new Recognition();
-      recognition.lang = interfaceLanguage === "zh-Hant" ? "zh-HK" : interfaceLanguage;
+      const instance = recognition = local ?? new Recognition();
+      recognition.lang = configured?.language || (interfaceLanguage === "zh-Hant" ? "zh-HK" : interfaceLanguage);
       recognition.continuous = true;
       recognition.interimResults = false;
       recognition.onresult = (event) => {
+        if (recognition !== instance) return;
         for (
           let index = event.resultIndex;
           index < event.results.length;
           index++
         )
-          if (event.results[index].isFinal)
-            transcript += event.results[index][0].transcript;
+          if (event.results[index].isFinal) {
+            const next = event.results[index][0].transcript.trim();
+            const space = /[a-z0-9]$/i.test(transcript) && /^[a-z0-9]/i.test(next) ? " " : "";
+            transcript += space + next;
+          }
       };
       recognition.onerror = (event) => {
+        if (recognition !== instance) return;
         if (
+          !local &&
           ["network", "service-not-allowed", "language-not-supported"].includes(
             event.error,
           )
@@ -98,12 +114,16 @@ export function bindSpeech({
           finish();
           if (event.error !== "aborted")
             notify(
-              event.error === "not-allowed" ? t("麦克风未授权") : t("未识别到语音"),
+              t({
+                "not-allowed": "麦克风未授权",
+                "audio-capture": "无法打开麦克风",
+                "local-recognition": "离线识别失败，请检查语音模型并重试",
+              }[event.error] || "未识别到语音"),
             );
         }
       };
       recognition.onend = () => {
-        if (!system) finish();
+        if (recognition === instance) finish();
       };
       recognition.start();
       paint(true);
@@ -123,7 +143,7 @@ export function bindSpeech({
       finish();
       paint(false);
     } else if (recognition) {
-      recognition.stop();
+      await recognition.stop();
       for (let attempt = 0; recognition && attempt < 30; attempt++)
         await new Promise((resolve) => setTimeout(resolve, 50));
       if (recognition) {

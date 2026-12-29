@@ -10,8 +10,9 @@ test('React shell preserves every existing control ID, type, label, option and n
   const original = [...before.querySelectorAll('[id]')];
   const added = ["authorizeFeedback", "cancelFeedbackAuthorization", "cancelRole",
     "feedbackDraft", "feedbackPanel", "feedbackStatus", "feedbackTab", "feedbackTarget", "interfaceLanguage", "languagePanel",
-    "languageStatus", "languageTab", "outline", "outlineEdges", "outlineEntries", "outlineResize",
-    "outlineToggle", "roleForm", "roleName", "roleStatus", "rolesList", "rolesPanel", "rolesTab", "sendFeedback", "submitRole"];
+    "languageStatus", "languageTab", "otherGeneral", "otherGeneralTab", "outline", "outlineEdges", "outlineEntries", "outlineResize",
+    "outlineToggle", "recoverSave", "retrySave", "roleForm", "roleName", "roleStatus", "rolesList", "rolesPanel", "rolesTab",
+    "saveActions", "sendFeedback", "speechLanguage", "speechSettings", "speechSettingsStatus", "speechSettingsTab", "submitRole"];
   assert.deepEqual([...after.querySelectorAll('[id]:not(#root)')]
     .filter(element => !before.getElementById(element.id))
     .map(element => element.id).sort(), added);

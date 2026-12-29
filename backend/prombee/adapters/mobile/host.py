@@ -20,8 +20,8 @@ from ...services.library import ConflictError
 
 MAX_BODY = 20 * 1024 * 1024
 MAX_UPLOAD = 64 * 1024 * 1024
-READ = {'state', 'library', 'display', 'feedback', 'other', 'skills', 'dev'}
-WRITE = {'state', 'library', 'display', 'feedback', 'other', 'picker', 'attachments', 'reset', 'recovery', 'update', 'native'}
+READ = {'state', 'library', 'display', 'feedback', 'other', 'skills', 'dev', 'speech'}
+WRITE = {'state', 'library', 'display', 'feedback', 'other', 'picker', 'attachments', 'reset', 'recovery', 'update', 'native', 'speech'}
 
 
 class MobileHost:
@@ -32,6 +32,7 @@ class MobileHost:
         self.token = secrets.token_urlsafe(32)
         self.services = ApplicationServices(self.root, self.data, dev=True, picker=self.pick,
                                             feedback_store=lambda origin: AndroidSessionStore(native, origin) if native else None)
+        if self.native: self.services.publish_file = self.publish
         owner = self
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *args): pass
@@ -52,12 +53,21 @@ class MobileHost:
             folder.mkdir(exist_ok=True)
             return str(folder)
         if self.native is None: return None
-        return str(self.native.pick(kind, initial)) or None
+        try:
+            return str(self.native.pick(kind, initial)) or None
+        except Exception as error:
+            raise OSError('无法选择文件：' + str(error).split('\n', 1)[0]) from error
 
     def copy(self, text, identifiers):
         paths = self.services.attachments.paths(json.loads(identifiers))
         if self.native: self.native.copy(text, json.dumps(paths))
         return True
+
+    def publish(self, path):
+        try:
+            self.native.publishExport(str(path))
+        except Exception as error:
+            raise OSError('无法写入所选文件：' + str(error).split('\n', 1)[0]) from error
 
     def native_action(self, payload):
         if not self.native: raise ValueError('本机接口不可用')
@@ -95,6 +105,10 @@ class MobileHost:
             if parsed.path.startswith('/api/'):
                 resource = parsed.path.removeprefix('/api/')
                 if request.command == 'GET':
+                    if resource.startswith('speech/model/'):
+                        path = self.services.speech_models.archive(resource.removeprefix('speech/model/'))
+                        if not path.is_file(): return self.reply(request, 404, {'error': '语音模型尚未下载'})
+                        return self.file(request, path, 'application/gzip')
                     if resource.startswith('attachments/'):
                         entry = self.services.attachments.get(resource.split('/')[1])
                         return self.file(request, Path(entry['path']), entry['type'])
@@ -126,7 +140,6 @@ class MobileHost:
                         if not 0 < size <= MAX_BODY: raise ValueError('请求大小无效')
                         payload = json.loads(request.rfile.read(size))
                         value = self.native_action(payload) if resource == 'native' else self.services.write(resource, payload)
-                        if self.native and resource != 'feedback': self.native.flushExports()
                 return self.reply(request, 200, value)
             if request.command != 'GET': return self.reply(request, 405, {'error': 'Method not allowed'})
             root = self.root / 'frontend/dist'

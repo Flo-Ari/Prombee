@@ -217,6 +217,22 @@ footer #status {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+footer:has(#saveActions:not([hidden])) {
+  align-items: center;
+  gap: 8px;
+}
+footer:has(#saveActions:not([hidden])) #status {
+  max-width: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#saveActions:not([hidden]) {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+#saveActions button { padding-inline: 6px; }
+footer:has(#saveActions:not([hidden])) :is(#stats,.keys,#edgeNavigation) { display: none; }
 #libraryGroups {
   isolation: isolate;
   background: transparent;
@@ -468,3 +484,8 @@ html:not(.mobile) #otherPanel #clearUserData {
   width: min(100%, 16rem);
   touch-action: manipulation;
 }
+#speechSettings[hidden] { display: none; }
+.speech-model progress { width: min(120px, 100%); }
+.speech-model [role="status"] { overflow-wrap: anywhere; }
+[aria-controls="speechSettings"][aria-selected="true"],
+[aria-controls="otherGeneral"][aria-selected="true"] { color:var(--blue); background:var(--hover); }

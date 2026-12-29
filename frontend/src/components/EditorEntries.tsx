@@ -87,7 +87,7 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
         )}
         <label className="marker-control">
           <span className="marker" aria-hidden="true" />
-          {isMobile && <select data-native="" className="marker-level" aria-label={t("修改条目等级")} value={node.kind === "heading" ? node.level : 0} onChange={event => {
+          {(isMobile || node.kind === "heading") && <select data-native="" className="marker-level" aria-label={t("修改条目等级")} value={node.kind === "heading" ? node.level : 0} onChange={event => {
             content.current!.focus();
             const model = document.getElementById("headingLevel") as HTMLSelectElement;
             model.value = event.currentTarget.value;
@@ -118,9 +118,11 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
         {state.common && (
           <button
             className="row-action copy-branch"
-            title={t("复制当前条目及其子层级（含 Markdown 标题）")}
-            aria-label={t("复制此条目及其子层级")}
-            onClick={() => actions.copy(node)}
+            title={t("复制收藏及子条目的纯文本")}
+            aria-label={t("复制收藏及子条目的纯文本")}
+            onPointerDown={(event) => event.stopPropagation()}
+            onMouseDown={(event) => { event.preventDefault(); event.stopPropagation(); }}
+            onClick={(event) => { event.stopPropagation(); actions.copy(node); }}
           >{t("\n            复制\n          ")}</button>
         )}
         {isMobile && <>

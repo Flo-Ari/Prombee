@@ -53,6 +53,54 @@ class AndroidHostTests(unittest.TestCase):
         self.assertEqual(self.call('/api/update')['canInstall'],False)
         self.assertFalse(self.call('/api/dev')['enabled'])
 
+    def test_lost_save_response_is_replayed_but_external_edit_still_conflicts(self):
+        package = self.call('/api/state')
+        state = package['state']
+        state['documents'][0]['nodes'][1]['html'] = '<strong>edit<br><em>nested</em></strong>'
+        payload = {'state': state, 'baseRevision': package['revision'],
+                   'baseFingerprint': package['fingerprint'], 'setId': package['set']['id'],
+                   'commonRevision': package['commonRevision'], 'writeId': 'write-from-editor'}
+        saved = self.call('/api/state', payload)
+        self.assertEqual(self.call('/api/state', payload), saved)
+        self.assertEqual(self.call('/api/state')['state']['documents'][0]['nodes'][1]['html'],
+                         '<strong>edit<br><em>nested</em></strong>')
+        path = Path(package['set']['path'])
+        original = path.read_text()
+        self.assertIn('| **edit**\n| ***nested***', original)
+        modified = original.replace('| **edit**', '| external')
+        path.write_text(modified)
+        with self.assertRaises(HTTPError) as error:
+            self.call('/api/state', payload)
+        self.assertEqual(error.exception.code, 409)
+        self.assertEqual(path.read_text(), modified)
+
+    def test_failed_native_recovery_export_leaves_active_set_and_can_retry(self):
+        package = self.call('/api/state')
+        source = package['set']['id']
+        state = package['state']
+        state['documents'][0]['nodes'][1]['html'] = 'Unsaved draft'
+        def publish(_):
+            raise PermissionError('Android document permission revoked')
+        self.host.services.publish_file = publish
+        rejected = Path(self.temp.name) / 'rejected.txt'
+        with self.assertRaises(HTTPError) as error:
+            self.call('/api/library', {'action': 'recoverSet', 'id': source,
+                                        'path': str(rejected), 'state': state})
+        self.assertEqual(error.exception.code, 400)
+        self.assertFalse(rejected.exists())
+        self.assertEqual(self.call('/api/library')['active'], source)
+        # The failed native export must never run on a later ordinary save.
+        result = self.call('/api/state', {'state': state, 'baseRevision': package['revision'],
+                                         'baseFingerprint': package['fingerprint'], 'setId': source,
+                                         'commonRevision': package['commonRevision']})
+        self.assertEqual(result['revision'], package['revision'] + 1)
+        exported = []
+        self.host.services.publish_file = lambda path: exported.append(path.read_text())
+        recovered = self.call('/api/library', {'action': 'recoverSet', 'id': source,
+                            'path': str(Path(self.temp.name) / 'recovered.txt'), 'state': state})
+        self.assertNotEqual(recovered['active'], source)
+        self.assertIn('| Unsaved draft', exported[0])
+
     def test_copy_and_share_resolve_only_registered_attachments(self):
         from unittest.mock import Mock
         self.host.native = Mock()

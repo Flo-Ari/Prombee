@@ -52,7 +52,7 @@ export function bindHoldDrag(
     let dragging = false,
       timer;
     const begin = () => {
-      if (!row.isConnected || start() === false) return;
+      if (!row.isConnected || start(x, y) === false) return;
       dragging = true;
       window.getSelection()?.removeAllRanges();
       try {

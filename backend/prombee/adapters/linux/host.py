@@ -89,6 +89,9 @@ def main():
             # explicit CSS smooth scroll for the top/bottom controls still works.
             settings.set_enable_smooth_scrolling(False)
             settings.set_enable_developer_extras(True)
+            settings.set_enable_media_stream(True)
+            self.microphone_allowed = None
+            self.web.connect('permission-request', self.media_permission)
             self.web.connect('decide-policy',self.navigation)
             self.window.set_child(self.web)
             manager.register_script_message_handler('mascot',None)
@@ -112,6 +115,24 @@ def main():
             if args.smoke_test:
                 self.tries=0
                 GLib.timeout_add(500,self.check)
+
+        def media_permission(self, web, request):
+            if not isinstance(request, WebKit.UserMediaPermissionRequest): return False
+            if (not (web.get_uri() or '').startswith(url) or
+                not request.props.is_for_audio_device or request.props.is_for_video_device):
+                request.deny()
+            elif self.microphone_allowed is None:
+                dialog = Gtk.AlertDialog(message='Allow Prombee to use the microphone?')
+                dialog.set_buttons(['Deny', 'Allow'])
+                dialog.set_cancel_button(0)
+                def choose(dialog, result):
+                    try: self.microphone_allowed = dialog.choose_finish(result) == 1
+                    except GLib.Error: self.microphone_allowed = False
+                    request.allow() if self.microphone_allowed else request.deny()
+                dialog.choose(self.window, None, choose)
+            else:
+                request.allow() if self.microphone_allowed else request.deny()
+            return True
 
         def pick_path(self, kind, initial=''):
             finished = threading.Event()

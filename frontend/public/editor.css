@@ -441,3 +441,6 @@ html:not(.mobile) body[data-page="library"] .workspace > main {
 .window-controls .theme-toggle {
   top: 2px;
 }
+.marker-control { position:relative; display:inline-flex; }
+.marker-level { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.marker-control:focus-within { outline:2px solid var(--blue); }
