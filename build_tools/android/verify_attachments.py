@@ -161,7 +161,18 @@ def editor_layout(labels, expected=None):
 
 
 def drag_entry(labels, source, target, expected):
-    rows, handles = wait_for(lambda: editor_layout(labels), "editor rows and sort handles")
+    previous = None
+
+    def stable_layout():
+        nonlocal previous
+        current = editor_layout(labels)
+        stable = current is not None and current == previous
+        previous = current
+        return current if stable else None
+
+    # Returning from the Android file picker can move the toolbar after the
+    # accessibility tree first exposes the new rows.
+    rows, handles = wait_for(stable_layout, "stable editor rows and sort handles")
     def center(box):
         return (box[1] + box[3]) // 2
     handle = min(handles, key=lambda box: abs(center(box) - center(rows[source])))
@@ -225,7 +236,7 @@ def verify_entry_gestures(folder):
     adb("shell", "am", "force-stop", PROMBEE)
     start_editor()
     wait_for(lambda: editor_layout(labels, final), "sorted rows restored after Android restart")
-    tap(control("常用"))
+    tap(control("收藏"))
     tap(control("全部复制"))
     time.sleep(1)
     clipboard = launch_probe("clipboard")
