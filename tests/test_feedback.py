@@ -98,7 +98,16 @@ class FeedbackTests(unittest.TestCase):
             config.write_text(json.dumps({'origin': PRODUCTION_ORIGIN, 'issue': 28, 'repository': 'other/repo'}), encoding='utf-8')
             self.assertEqual(Feedback.load(root, draft_path=draft_path, store_factory=provider).target(), {**expected, 'available': True})
             provider.assert_called_once_with(PRODUCTION_ORIGIN)
-            self.assertEqual(Feedback.load(ROOT, draft_path=draft_path, store_factory=provider).target(), expected)
+
+    def test_bundled_config_contains_only_the_public_prombee_origin(self):
+        config = json.loads((ROOT / 'backend/prombee/resources/feedback.json').read_text(encoding='utf-8'))
+        self.assertEqual(set(config), {'origin'})
+        self.assertEqual(config['origin'], 'https://flo-ari-prombee-feedback.ari3473335390.workers.dev')
+        provider = Mock(return_value=Store())
+        with tempfile.TemporaryDirectory() as directory:
+            client = Feedback.load(ROOT, draft_path=Path(directory) / 'feedback-draft.json', store_factory=provider)
+            self.assertEqual(client.target(), {**TARGET, 'available': True, 'authorized': False})
+        provider.assert_called_once_with(config['origin'])
 
     def exercise_transport(self, get, post, worker, store, opened):
         self.assertEqual(get(), {**TARGET, 'available': True, 'authorized': False})

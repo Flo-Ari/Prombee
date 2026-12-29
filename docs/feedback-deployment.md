@@ -33,4 +33,4 @@ CLOUDFLARE_ACCOUNT_ID="$prombee_account_id" npm exec -- wrangler deploy --strict
 
 对 Cloudflare 返回的 HTTPS 地址执行 `curl --fail --silent --show-error "$prombee_origin/healthz"`。预期为 HTTP 200 和 `{"status":"ok"}`。健康检查验证 Worker 配置已就绪，GitHub 安装范围由上一步的本地工具单独核验。发送流程通过模拟 GitHub 请求验收。
 
-健康检查通过后，在 `backend/prombee/resources/feedback.json` 的 `origin` 填写该地址，再构建客户端。地址留空时，反馈页保留编辑并停用发送。
+健康检查通过后，在 `backend/prombee/resources/feedback.json` 的 `origin` 填写该地址，再构建客户端。地址留空时，反馈页保留编辑并停用发送。[Prombee 生产健康检查](https://flo-ari-prombee-feedback.ari3473335390.workers.dev/healthz)
