@@ -54,6 +54,8 @@ public class WindowProbe extends Instrumentation {
 
     private AccessibilityNodeInfo find(AccessibilityNodeInfo node) {
         if (node == null) return null;
+        // The editor tab and the Android selection menu both use “收藏”.
+        if ("android.webkit.WebView".contentEquals(node.getClassName())) return null;
         if (node.isVisibleToUser() && labels.contains(label(node))) return node;
         for (int i = 0; i < node.getChildCount(); i++) {
             AccessibilityNodeInfo match = find(node.getChild(i));

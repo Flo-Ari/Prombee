@@ -161,6 +161,21 @@ def editor_layout(labels, expected=None):
 
 
 def drag_entry(labels, source, target, expected):
+    def order(rows):
+        return sorted(rows, key=lambda label: rows[label][1])
+
+    def drag(layout):
+        rows, handles = layout
+
+        def center(box):
+            return (box[1] + box[3]) // 2
+
+        handle = min(handles, key=lambda box: abs(center(box) - center(rows[source])))
+        x = (handle[0] + handle[2]) // 2
+        top, bottom = rows[target][1], rows[target][3]
+        y = top + (bottom - top) // 4
+        adb("shell", "input", "draganddrop", str(x), str(center(handle)), str(x), str(y), "1600")
+
     previous = None
 
     def stable_layout():
@@ -170,21 +185,17 @@ def drag_entry(labels, source, target, expected):
         previous = current
         return current if stable else None
 
-    # Returning from the Android file picker can move the toolbar after the
-    # accessibility tree first exposes the new rows.
-    rows, handles = wait_for(stable_layout, "stable editor rows and sort handles")
-    def center(box):
-        return (box[1] + box[3]) // 2
-    handle = min(handles, key=lambda box: abs(center(box) - center(rows[source])))
-    x = (handle[0] + handle[2]) // 2
-    top, bottom = rows[target][1], rows[target][3]
-    y = top + (bottom - top) // 4
-    adb("shell", "input", "draganddrop", str(x), str(center(handle)), str(x), str(y), "1600")
-    try:
-        wait_for(lambda: editor_layout(labels, expected), f"{source} sorted relative to {target}")
-    except AssertionError:
-        print(f"Drag coordinates {(x, center(handle))} → {(x, y)}; current layout: {editor_layout(labels)}", flush=True)
-        raise
+    layout = wait_for(stable_layout, "stable editor rows and sort handles")
+    drag(layout)
+    # WebView accessibility bounds can lag the viewport after a file picker
+    # transition until the first touch. Retry only when the layout moved and
+    # the first gesture left the original row order intact.
+    previous = None
+    latest = wait_for(stable_layout, "editor rows and sort handles after dragging")
+    if latest != layout and order(latest[0]) == order(layout[0]):
+        print(f"Android editor bounds moved during the {source} gesture; using refreshed coordinates", flush=True)
+        drag(latest)
+    wait_for(lambda: editor_layout(labels, expected), f"{source} sorted relative to {target}")
 
 
 def verify_entry_gestures(folder):
@@ -225,13 +236,13 @@ def verify_entry_gestures(folder):
 
     left, top, right, bottom = bounds(control("AlphaRoot"))
     x, y = str(min(right - 1, left + 20)), str((top + bottom) // 2)
-    adb("shell", "input", "swipe", x, y, x, y, "850")
+    adb("shell", "input", "swipe", x, y, x, y, "1200")
     label, *position = native_menu_item("收藏", "More options", "More", "更多选项", "更多")
     adb("shell", "input", "tap", *position)
     if label != "收藏":
         _, *position = native_menu_item("收藏")
         adb("shell", "input", "tap", *position)
-    # Mobile saves every ten seconds. Force-stop after that interval and check both collections.
+    # Allow the queued workspace and favorites writes to finish before restarting.
     time.sleep(12)
     adb("shell", "am", "force-stop", PROMBEE)
     start_editor()
