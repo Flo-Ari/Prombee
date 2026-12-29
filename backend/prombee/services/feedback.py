@@ -1,4 +1,4 @@
-"""Post to the configured Prombee Issue using the commenter's GitHub authorization."""
+"""Post to the fixed Prombee feedback issue using the commenter's GitHub authorization."""
 from dataclasses import dataclass, field
 from hashlib import sha256
 from http.client import HTTPException
@@ -14,6 +14,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 REPOSITORY = 'Flo-Ari/Prombee'
+ISSUE_NUMBER = 27
+ISSUE_API_URL = f'https://api.github.com/repos/{REPOSITORY}/issues/{ISSUE_NUMBER}'
 DEVICE_PAGE = 'https://github.com/login/device'
 MAX_COMMENT = 65536
 
@@ -54,8 +56,7 @@ class Authorization:
 
 
 class Feedback:
-    def __init__(self, issue=None, client_id=None, *, request=github_request):
-        self.issue = issue if type(issue) is int and 0 < issue <= 2147483647 else None
+    def __init__(self, client_id=None, *, request=github_request):
         self.client_id = client_id if isinstance(client_id, str) and re.fullmatch(r'[a-zA-Z0-9]{20,64}', client_id) else None
         self.request = request
         self.sessions: dict[str, Authorization] = {}
@@ -67,13 +68,13 @@ class Feedback:
             public_config = json.loads((root / 'backend/prombee/resources/feedback.json').read_text(encoding='utf-8'))
         except (OSError, ValueError):
             return cls()
-        return cls(public_config.get('issue'), public_config.get('clientId')) if isinstance(public_config, dict) else cls()
+        return cls(public_config.get('clientId')) if isinstance(public_config, dict) else cls()
 
     def target(self):
-        return {'repository': REPOSITORY, 'issue': self.issue, 'available': bool(self.issue and self.client_id)}
+        return {'repository': REPOSITORY, 'issue': ISSUE_NUMBER, 'available': self.client_id is not None}
 
     def action(self, payload, open_device_page):
-        if not self.target()['available']:
+        if self.client_id is None:
             return {'status': 'unavailable'}
         with self.lock:
             now = monotonic()
@@ -148,7 +149,7 @@ class Feedback:
         if not session.token:
             return {'status': 'unauthorized'}
         issue, body, submission = payload['issue'], payload['body'], payload['id']
-        if type(issue) is not int or issue != self.issue:
+        if type(issue) is not int or issue != ISSUE_NUMBER:
             return {'status': 'unavailable'}
         if not isinstance(body, str) or not body.strip() or len(body) > MAX_COMMENT:
             return {'status': 'invalid'}
@@ -161,10 +162,9 @@ class Feedback:
         if submission in session.receipts:
             previous_digest, status = session.receipts[submission]
             return {'status': status if digest == previous_digest else 'invalid'}
-        url = f'https://api.github.com/repos/{REPOSITORY}/issues/{self.issue}'
         try:
-            target = self.request(url, token=session.token)
-            if target['number'] != self.issue or 'pull_request' in target or target['locked'] or target['state'] != 'open':
+            target = self.request(ISSUE_API_URL, token=session.token)
+            if target['number'] != ISSUE_NUMBER or 'pull_request' in target or target['locked'] or target['state'] != 'open':
                 return {'status': 'unavailable'}
         except HTTPError as error:
             if error.code == 401:
@@ -174,7 +174,7 @@ class Feedback:
         except (OSError, HTTPException, ValueError, KeyError, TypeError):
             return {'status': 'failed'}
         try:
-            self.request(url + '/comments', token=session.token, payload={'body': body}, expected=201)
+            self.request(ISSUE_API_URL + '/comments', token=session.token, payload={'body': body}, expected=201)
         except HTTPError as error:
             if error.code == 401:
                 session.expires = 0

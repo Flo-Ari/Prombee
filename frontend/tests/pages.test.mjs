@@ -48,7 +48,7 @@ let saved;
 let savedShortcuts = {};
 globalThis.fetch = async (url, options) =>
   url === "/api/feedback" && !options
-    ? { ok: true, json: async () => ({ repository: "Flo-Ari/Prombee", issue: null, available: false }) }
+    ? { ok: true, json: async () => ({ repository: "Flo-Ari/Prombee", issue: 27, available: false }) }
     : url === "/api/shortcuts"
     ? {
         ok: true,
@@ -752,7 +752,7 @@ test("header follows editor and floating entry order; successful copy fills its 
   assert.equal($("copy").classList.contains("copied"), true);
 });
 
-test("desktop feedback opens directly and keeps its draft when revisiting settings", async () => {
+test("desktop feedback shows the fixed target and preserves the draft with sending disabled", async () => {
   $("feedbackTab").click();
   assert.equal($("feedbackPanel").hidden, false);
   assert.equal($("feedbackTab").getAttribute("aria-selected"), "true");
@@ -765,6 +765,8 @@ test("desktop feedback opens directly and keeps its draft when revisiting settin
   assert.equal($("feedbackPanel").hidden, false);
   assert.equal(draft.value, "  桌面反馈草稿\n");
   await waitFor(() => $("feedbackStatus").textContent === "反馈暂不可发送");
+  assert.equal($("feedbackTarget").textContent, "GitHub · Flo-Ari/Prombee #27");
+  assert.equal($("authorizeFeedback").hidden, true);
   assert.equal($("sendFeedback").disabled, true);
   $("editorTab").click();
 });

@@ -26,9 +26,11 @@ npm --prefix frontend run build
 .venv/bin/python -m unittest discover -s tests -p 'test_*.py'
 ```
 
-## 启用设置反馈
+## 设置反馈
 
-项目维护者在 `backend/prombee/resources/feedback.json` 填写 `Flo-Ari/Prombee` 中开放评论的公开反馈 Issue 编号（`issue`）和专用 GitHub OAuth App 的公开 Client ID（`clientId`）。OAuth App 需启用设备授权。应用仅申请 `public_repo`，由反馈者本人在 GitHub 授权，授权后再点击“公开发送”。GitHub 写入令牌只在本机服务的会话内存中使用。见 [GitHub 设备授权文档](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow)。
+反馈页显示固定目标 Flo-Ari/Prombee #27。发送方式待定，默认可以编辑反馈，发送按钮停用。[公开反馈 Issue](https://github.com/Flo-Ari/Prombee/issues/27)
+
+如果项目选择应用内 GitHub 授权，`backend/prombee/resources/feedback.json` 的 `clientId` 可用于配置专用 OAuth App 的公开 Client ID。现有设备授权流程仅申请 `public_repo`，由反馈者本人在 GitHub 授权，授权后再点击“公开发送”。GitHub 写入令牌只在本机服务的会话内存中使用。见 [GitHub 设备授权文档](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow)。
 
 运行 `python -m unittest discover -s tests -p 'test_feedback.py'` 可验证桌面和 Android 回环接口，测试使用替代的 GitHub 响应。
 

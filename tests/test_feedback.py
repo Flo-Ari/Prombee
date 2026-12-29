@@ -22,7 +22,7 @@ from prombee.services.feedback import Feedback, github_request
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ISSUE = 'https://api.github.com/repos/Flo-Ari/Prombee/issues/123'
+ISSUE = 'https://api.github.com/repos/Flo-Ari/Prombee/issues/27'
 CLIENT_ID = 'Ov23FeedbackTests0001'
 TOKEN = 'gho_mock_not_a_credential'
 BODY = '  你好 🐝\n\n**原文**\n末尾空格  \n'
@@ -33,7 +33,7 @@ class GitHub:
         self.posts = []
         self.polls = 0
         self.failure = None
-        self.issue = {'number': 123, 'state': 'open', 'locked': False}
+        self.issue = {'number': 27, 'state': 'open', 'locked': False}
 
     def request(self, url, *, payload=None, token=None, expected=200):
         if url == 'https://github.com/login/device/code':
@@ -59,20 +59,30 @@ class GitHub:
 
 
 class FeedbackTests(unittest.TestCase):
-    def test_default_is_disabled_and_rejects_write_without_github(self):
+    def test_authorization_config_cannot_change_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = root / 'backend/prombee/resources/feedback.json'
+            config.parent.mkdir(parents=True)
+            config.write_text(json.dumps({'clientId': CLIENT_ID, 'issue': 28, 'repository': 'other/repo'}), encoding='utf-8')
+            self.assertEqual(Feedback.load(root).target(), {'repository': 'Flo-Ari/Prombee', 'issue': 27, 'available': True})
+
+    def test_default_exposes_fixed_target_but_blocks_writes_without_authorization(self):
         with tempfile.TemporaryDirectory() as directory, patch('prombee.services.feedback.build_opener') as network:
             app = create_app(ROOT, directory, dev=True)
-            app.state.services.feedback = Feedback.load(Path(directory))
+            fixed_target = {'repository': 'Flo-Ari/Prombee', 'issue': 27, 'available': False}
+            self.assertEqual(Feedback.load(Path(directory)).target(), fixed_target)
             with TestClient(app) as client:
-                self.assertEqual(client.get('/api/feedback').json(), {
-                    'repository': 'Flo-Ari/Prombee', 'issue': None, 'available': False,
-                })
+                self.assertEqual(client.get('/api/feedback').json(), fixed_target)
                 self.assertEqual(client.post('/api/feedback', json={'action': 'authorize'}).json(), {'status': 'unavailable'})
+                self.assertEqual(client.post('/api/feedback', json={
+                    'action': 'send', 'issue': 27, 'body': BODY, 'id': str(uuid4()), 'session': 'untrusted',
+                }).json(), {'status': 'unavailable'})
                 network.assert_not_called()
 
     def exercise_transport(self, get, post, github, clock, opened):
-        self.assertEqual(get(), {'repository': 'Flo-Ari/Prombee', 'issue': 123, 'available': True})
-        send = {'action': 'send', 'issue': 123, 'body': BODY, 'id': str(uuid4())}
+        self.assertEqual(get(), {'repository': 'Flo-Ari/Prombee', 'issue': 27, 'available': True})
+        send = {'action': 'send', 'issue': 27, 'body': BODY, 'id': str(uuid4())}
         self.assertEqual(post(send), {'status': 'unauthorized'})
         pending = post({'action': 'authorize'})
         self.assertEqual(pending, {'status': 'pending', 'session': pending['session'], 'code': 'ABCD-WXYZ', 'interval': 5})
@@ -90,8 +100,14 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(post(poll), {'status': 'authorized'})
         self.assertEqual(github.posts, [])
 
-        self.assertEqual(post({**send, 'issue': 124}), {'status': 'unavailable'})
+        self.assertEqual(post({**send, 'issue': 28}), {'status': 'unavailable'})
         self.assertEqual(post({**send, 'body': ' \n\t'}), {'status': 'invalid'})
+        github.issue['state'] = 'closed'
+        self.assertEqual(post(send), {'status': 'unavailable'})
+        github.issue['state'] = 'open'
+        github.issue['locked'] = True
+        self.assertEqual(post(send), {'status': 'unavailable'})
+        github.issue['locked'] = False
         github.issue['pull_request'] = {}
         self.assertEqual(post(send), {'status': 'unavailable'})
         del github.issue['pull_request']
@@ -115,7 +131,7 @@ class FeedbackTests(unittest.TestCase):
         github = GitHub()
         with tempfile.TemporaryDirectory() as directory, patch('prombee.services.feedback.monotonic', return_value=0) as clock:
             app = create_app(ROOT, directory, dev=True)
-            app.state.services.feedback = Feedback(123, CLIENT_ID, request=github.request)
+            app.state.services.feedback = Feedback(CLIENT_ID, request=github.request)
             opened = app.state.services.other.targets.activate = Mock()
             with TestClient(app) as client:
                 self.assertEqual(client.post('/api/feedback', json={'action': 'authorize'},
@@ -128,7 +144,6 @@ class FeedbackTests(unittest.TestCase):
         github = GitHub()
         with tempfile.TemporaryDirectory() as directory, patch('prombee.services.feedback.monotonic', return_value=0) as clock:
             with closing(AndroidHost(ROOT, directory)) as host:
-                host.services.feedback = Feedback(123, CLIENT_ID, request=github.request)
                 opened = host.services.other.targets.activate = Mock()
                 client = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
                 origin = host.url().split('/?')[0]
@@ -144,6 +159,9 @@ class FeedbackTests(unittest.TestCase):
                     with client.open(Request(url, data=data, headers={'Content-Type': 'application/json'})) as response:
                         return json.load(response)
 
+                self.assertEqual(call(), {'repository': 'Flo-Ari/Prombee', 'issue': 27, 'available': False})
+                self.assertEqual(call({'action': 'authorize'}), {'status': 'unavailable'})
+                host.services.feedback = Feedback(CLIENT_ID, request=github.request)
                 self.exercise_transport(call, call, github, clock, opened)
 
     def test_github_http_encoding_keeps_original_comment_and_expects_created(self):

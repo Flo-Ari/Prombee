@@ -25,7 +25,7 @@ globalThis.fetch=async(url,options)=>({ok:true,json:async()=>{
  if(url.startsWith('/api/other')) return {enabled:false,recognizeMarkdown:true,pairDelimiters:true,theme:'system'};
  if(url==='/api/update') return {current:'0.9.28',status:'current',canInstall:true,mode:'android'};
  if (url === '/api/feedback') {
-   if (!options) return { repository: 'Flo-Ari/Prombee', issue: 123, available: true };
+   if (!options) return { repository: 'Flo-Ari/Prombee', issue: 27, available: true };
    const payload = JSON.parse(options.body);
    feedbackActions.push(payload);
    if (payload.action === 'authorize') return { status: 'pending', session: 'mock-session', code: 'ABCD-WXYZ', interval: 0.01 };
@@ -93,7 +93,7 @@ test('mobile posts only on explicit public send and keeps a rejected draft', asy
  draft.value = original;
  draft.dispatchEvent(new window.Event('input'));
  await waitFor(() => !$('authorizeFeedback').hidden);
- assert.equal($('feedbackTarget').textContent, 'GitHub · Flo-Ari/Prombee #123');
+ assert.equal($('feedbackTarget').textContent, 'GitHub · Flo-Ari/Prombee #27');
  assert.equal(send.textContent, '公开发送');
  assert.equal(send.disabled, true);
  assert.deepEqual(feedbackActions, []);
@@ -108,7 +108,7 @@ test('mobile posts only on explicit public send and keeps a rejected draft', asy
  await waitFor(() => !!resolveSend);
  assert.equal(feedbackActions.length, 3);
  const payload = feedbackActions[2];
- assert.deepEqual(payload, {action: 'send', issue: 123, session: 'mock-session', id: payload.id, body: original});
+ assert.deepEqual(payload, {action: 'send', issue: 27, session: 'mock-session', id: payload.id, body: original});
  resolveSend({status: 'failed'});
  await waitFor(() => !send.disabled);
  assert.equal($('feedbackStatus').textContent, '发送失败');
