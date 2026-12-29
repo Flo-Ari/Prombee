@@ -22,6 +22,7 @@ from prombee.services.feedback import Feedback, worker_request
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = 'https://feedback.example.test'
+PRODUCTION_ORIGIN = 'https://flo-ari-prombee-feedback.prombee-fixture.workers.dev'
 URL = ORIGIN + '/v1/apps/prombee'
 SECRET = '12ab' * 16
 ID = 'ba21' * 8
@@ -77,7 +78,7 @@ class Worker:
 
 
 class FeedbackTests(unittest.TestCase):
-    def test_public_config_only_accepts_an_https_origin(self):
+    def test_public_config_only_accepts_the_dedicated_workers_dev_origin(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config = root / 'backend/prombee/resources/feedback.json'
@@ -86,15 +87,17 @@ class FeedbackTests(unittest.TestCase):
             provider = Mock(return_value=Store())
             expected = {**TARGET, 'available': False, 'authorized': False}
             self.assertEqual(Feedback.load(root, draft_path=draft_path, store_factory=provider).target(), expected)
-            for origin in ['http://feedback.example.test', ORIGIN + '/v1', ORIGIN + '?x=1',
-                           ORIGIN + '#x', 'https://private@feedback.example.test', ORIGIN + ':99999']:
+            for origin in [ORIGIN, PRODUCTION_ORIGIN.removeprefix('https://'),
+                           PRODUCTION_ORIGIN + '/v1', PRODUCTION_ORIGIN + '?x=1', PRODUCTION_ORIGIN + '#x',
+                           PRODUCTION_ORIGIN + ':443', 'https://flo-ari-feedback.prombee-fixture.workers.dev',
+                           'https://flo-ari-bookee-feedback.prombee-fixture.workers.dev']:
                 with self.subTest(origin=origin):
                     config.write_text(json.dumps({'origin': origin}), encoding='utf-8')
                     self.assertEqual(Feedback.load(root, draft_path=draft_path, store_factory=provider).target(), expected)
             provider.assert_not_called()
-            config.write_text(json.dumps({'origin': ORIGIN, 'issue': 28, 'repository': 'other/repo'}), encoding='utf-8')
+            config.write_text(json.dumps({'origin': PRODUCTION_ORIGIN, 'issue': 28, 'repository': 'other/repo'}), encoding='utf-8')
             self.assertEqual(Feedback.load(root, draft_path=draft_path, store_factory=provider).target(), {**expected, 'available': True})
-            provider.assert_called_once_with(ORIGIN)
+            provider.assert_called_once_with(PRODUCTION_ORIGIN)
             self.assertEqual(Feedback.load(ROOT, draft_path=draft_path, store_factory=provider).target(), expected)
 
     def exercise_transport(self, get, post, worker, store, opened):

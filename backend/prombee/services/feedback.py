@@ -1,4 +1,4 @@
-"""Client for Prombee's fixed feedback route on the shared service."""
+"""Client for the dedicated Prombee feedback Worker."""
 from dataclasses import dataclass
 from http.client import HTTPException
 import json
@@ -21,6 +21,7 @@ APP_PATH = '/v1/apps/prombee'
 MAX_COMMENT_BYTES = 16384
 SECRET = re.compile(r'[0-9a-f]{64}')
 SUBMISSION_ID = re.compile(r'[0-9a-f]{32}')
+PRODUCTION_ORIGIN = re.compile(r'https://flo-ari-prombee-feedback\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev')
 
 
 class SessionStore(Protocol):
@@ -107,7 +108,7 @@ class Feedback:
         except (OSError, ValueError):
             return cls(draft_path=draft_path)
         origin = https_origin(config.get('origin')) if isinstance(config, dict) else None
-        if not origin:
+        if not origin or not PRODUCTION_ORIGIN.fullmatch(origin):
             return cls(draft_path=draft_path)
         if store_factory is None:
             from ..adapters.feedback_storage import desktop_session_store

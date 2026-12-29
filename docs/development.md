@@ -28,11 +28,11 @@ npm --prefix frontend run build
 
 ## 设置反馈
 
-反馈页显示固定目标 Flo-Ari/Prombee #27。共享服务将应用标识 `prombee` 映射到该公开 Issue。[公开反馈 Issue](https://github.com/Flo-Ari/Prombee/issues/27)
+反馈页显示固定目标 Flo-Ari/Prombee #27。Prombee 专属 Worker 接受 `prombee` 应用标识，并将反馈投递到该公开 Issue。[公开反馈 Issue](https://github.com/Flo-Ari/Prombee/issues/27)
 
-Bookee 核实共享服务部署后，在 `backend/prombee/resources/feedback.json` 的 `origin` 填写其 HTTPS 源地址。留空时可以编辑反馈，发送按钮停用。启用后，用户在系统浏览器中授权并主动点击「公开发送」。应用通过系统凭据库复用共享服务会话，GitHub 写入凭据由共享服务持有。发送前将原文及提交编号保存到数据目录，重启后仍可使用同一编号重试。
+核实 Prombee Worker 部署后，在 `backend/prombee/resources/feedback.json` 的 `origin` 填写其 HTTPS 源地址。留空时可以编辑反馈，发送按钮停用。启用后，用户在系统浏览器中授权并主动点击「公开发送」。应用通过系统凭据库复用会话，GitHub 写入凭据由 Worker 持有。发送前将原文及提交编号保存到数据目录，重启后仍可使用同一编号重试。
 
-运行 `python -m unittest discover -s tests -p 'test_feedback.py'` 可使用模拟的共享服务验证桌面和 Android 回环接口。部署验收使用 `GET /healthz`。
+运行 `python -m unittest discover -s tests -p 'test_feedback.py'` 可使用模拟服务验证桌面和 Android 回环接口。[Prombee Worker 部署与验收](feedback-deployment.md)
 
 ## 打包
 
