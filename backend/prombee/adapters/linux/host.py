@@ -93,7 +93,7 @@ def main():
             self.window.set_child(self.web)
             manager.register_script_message_handler('mascot',None)
             manager.connect('script-message-received::mascot',lambda m,value:self.floating.command(json.loads(value.to_string())))
-            self.web.load_uri(url+'?desktop=gtk&lang='+ui_language())
+            self.web.load_uri(url+'?desktop=gtk&lang='+ui_language()+'&feedbackKey='+server.feedback_key)
             self.window.present()
             from prombee.adapters.linux.floating import GtkFloating
             self.floating=GtkFloating(self,self.window,self.web,url,data)

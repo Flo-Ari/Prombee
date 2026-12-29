@@ -65,7 +65,7 @@ def main():
                 server.services.floating.save(msg.get('enabled',True),msg.get('direction'));emit('settings',msg)
     api=Api()
     webview.settings['DRAG_REGION_SELECTOR']='.native-drag-disabled'
-    window=webview.create_window(app_name(),f'http://127.0.0.1:{server.server_port}/?desktop=macos&lang={ui_language()}',
+    window=webview.create_window(app_name(),f'http://127.0.0.1:{server.server_port}/?desktop=macos&lang={ui_language()}&feedbackKey={server.feedback_key}',
         js_api=api,width=1080,height=800,min_size=(640,450),frameless=True,easy_drag=False,text_select=True)
     from .frame import CocoaFrame, SaveBeforeClose
     frame=CocoaFrame(window,lambda:api.mascot({'action':'close'}),api._close_finished)

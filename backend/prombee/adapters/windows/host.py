@@ -92,7 +92,7 @@ def main():
             try: floating.orb.destroy()
             finally: window.destroy()
 
-    window = webview.create_window(app_name(), f'http://127.0.0.1:{server.server_port}/?desktop=windows&lang={ui_language()}',
+    window = webview.create_window(app_name(), f'http://127.0.0.1:{server.server_port}/?desktop=windows&lang={ui_language()}&feedbackKey={server.feedback_key}',
                                    js_api=Api(), width=1080, height=800, min_size=(640, 450), text_select=True,
                                    frameless=True, easy_drag=False)
 

@@ -14,6 +14,7 @@ import secrets
 import tempfile
 
 from ... import __version__
+from ..feedback_storage import AndroidSessionStore
 from ...services.application import ApplicationServices
 from ...services.library import ConflictError
 
@@ -29,7 +30,8 @@ class MobileHost:
         self.root = Path(root).resolve()
         self.data = Path(data).resolve()
         self.token = secrets.token_urlsafe(32)
-        self.services = ApplicationServices(self.root, self.data, dev=True, picker=self.pick)
+        self.services = ApplicationServices(self.root, self.data, dev=True, picker=self.pick,
+                                            feedback_store=lambda origin: AndroidSessionStore(native, origin) if native else None)
         owner = self
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *args): pass

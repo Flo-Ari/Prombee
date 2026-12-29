@@ -32,6 +32,8 @@ class EmbeddedServer:
         self.thread = None
 
     @property
+    def feedback_key(self): return self.app.state.feedback_key
+    @property
     def attachments(self): return self.services.attachments
     @property
     def speech(self): return self.services.speech

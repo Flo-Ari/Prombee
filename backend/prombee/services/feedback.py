@@ -1,23 +1,32 @@
-"""Post to the fixed Prombee feedback issue using the commenter's GitHub authorization."""
-from dataclasses import dataclass, field
-from hashlib import sha256
+"""Client for Prombee's fixed feedback route on the shared service."""
+from dataclasses import dataclass
 from http.client import HTTPException
 import json
 from pathlib import Path
 import re
-import secrets
 from threading import Lock
 from time import monotonic
+from typing import Protocol
 from urllib.error import HTTPError
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from ..adapters.filelock import exclusive_file_lock
+from ..adapters.storage import atomic_write
 
 
 REPOSITORY = 'Flo-Ari/Prombee'
 ISSUE_NUMBER = 27
-ISSUE_API_URL = f'https://api.github.com/repos/{REPOSITORY}/issues/{ISSUE_NUMBER}'
-DEVICE_PAGE = 'https://github.com/login/device'
-MAX_COMMENT = 65536
+APP_PATH = '/v1/apps/prombee'
+MAX_COMMENT_BYTES = 16384
+SECRET = re.compile(r'[0-9a-f]{64}')
+SUBMISSION_ID = re.compile(r'[0-9a-f]{32}')
+
+
+class SessionStore(Protocol):
+    def load(self) -> str | None: ...
+    def save(self, secret: str) -> None: ...
+    def clear(self) -> None: ...
 
 
 class NoRedirects(HTTPRedirectHandler):
@@ -25,167 +34,231 @@ class NoRedirects(HTTPRedirectHandler):
         return None
 
 
-def github_request(url, *, payload=None, token=None, expected=200):
-    headers = {'Accept': 'application/json', 'User-Agent': 'Prombee'}
-    body = None
-    if payload is not None:
-        body = (json.dumps(payload) if token else urlencode(payload)).encode('utf-8')
-        headers['Content-Type'] = 'application/json' if token else 'application/x-www-form-urlencoded'
-    if token:
-        headers.update({'Authorization': f'Bearer {token}', 'Accept': 'application/vnd.github+json',
-                        'X-GitHub-Api-Version': '2026-03-10'})
-    # A redirect must never forward the user's token or draft to another destination.
+def https_origin(value):
+    if not isinstance(value, str) or not re.fullmatch(r'https://[a-zA-Z0-9.-]+(?::[0-9]+)?', value):
+        return None
     try:
-        with build_opener(NoRedirects()).open(Request(url, data=body, headers=headers), timeout=12) as response:
-            if response.status != expected:
-                raise OSError('Unexpected GitHub status')
-            return json.load(response) if expected == 200 else None
+        parsed = urlsplit(value)
+        if parsed.port == 0:
+            return None
+        return value
+    except ValueError:
+        return None
+
+
+def worker_request(url, *, secret=None, submission_id=None, body=None):
+    headers = {'Accept': 'application/json', 'User-Agent': 'Prombee-Feedback/1.0'}
+    data = None
+    if secret is not None:
+        headers['Authorization'] = f'Bearer {secret}'
+    if submission_id is not None:
+        headers['Idempotency-Key'] = submission_id
+    if body is not None:
+        headers['Content-Type'] = 'application/json'
+        data = json.dumps({'body': body}, ensure_ascii=False).encode('utf-8')
+    request = Request(url, method='POST', data=data, headers=headers)
+    try:
+        response = build_opener(NoRedirects()).open(request, timeout=35)
     except HTTPError as error:
-        error.close()
-        raise
+        response = error
+    with response:
+        try:
+            reply = json.loads(response.read(8192))
+        except ValueError:
+            reply = None
+        return response.code, reply if isinstance(reply, dict) else {}
+
+
+def authorization_url(value, origin):
+    if not isinstance(value, str) or len(value) > 4096 or any(character.isspace() for character in value):
+        return False
+    try:
+        url = urlsplit(value)
+    except ValueError:
+        return False
+    if (url.scheme, url.netloc, url.path, url.fragment) != ('https', 'github.com', '/login/oauth/authorize', ''):
+        return False
+    query = parse_qs(url.query, keep_blank_values=True)
+    challenge = query.get('code_challenge', [])
+    return (query.get('redirect_uri') == [origin + '/v1/auth/github']
+            and query.get('code_challenge_method') == ['S256']
+            and len(challenge) == 1 and re.fullmatch(r'[A-Za-z0-9_-]{43}', challenge[0]) is not None)
 
 
 @dataclass
-class Authorization:
+class PendingAuthorization:
+    secret: str
     expires: float
-    device_code: str
-    interval: int
-    next_poll: float
-    token: str = ''
-    receipts: dict[str, tuple[bytes, str]] = field(default_factory=dict)
 
 
 class Feedback:
-    def __init__(self, client_id=None, *, request=github_request):
-        self.client_id = client_id if isinstance(client_id, str) and re.fullmatch(r'[a-zA-Z0-9]{20,64}', client_id) else None
+    def __init__(self, origin=None, *, store: SessionStore | None = None, draft_path=None, request=worker_request):
+        self.origin = https_origin(origin)
+        self.store = store
         self.request = request
-        self.sessions: dict[str, Authorization] = {}
+        self.draft_path = draft_path
+        self.pending: PendingAuthorization | None = None
         self.lock = Lock()
 
     @classmethod
-    def load(cls, root: Path):
+    def load(cls, root: Path, *, draft_path=None, store_factory=None):
         try:
-            public_config = json.loads((root / 'backend/prombee/resources/feedback.json').read_text(encoding='utf-8'))
+            config = json.loads((root / 'backend/prombee/resources/feedback.json').read_text(encoding='utf-8'))
         except (OSError, ValueError):
-            return cls()
-        return cls(public_config.get('clientId')) if isinstance(public_config, dict) else cls()
+            return cls(draft_path=draft_path)
+        origin = https_origin(config.get('origin')) if isinstance(config, dict) else None
+        if not origin:
+            return cls(draft_path=draft_path)
+        if store_factory is None:
+            from ..adapters.feedback_storage import desktop_session_store
+            store_factory = desktop_session_store
+        return cls(origin, store=store_factory(origin), draft_path=draft_path)
 
-    def target(self):
-        return {'repository': REPOSITORY, 'issue': ISSUE_NUMBER, 'available': self.client_id is not None}
+    def target(self, *, app_session=True):
+        available = bool(app_session and self.origin and self.store and self.draft_path)
+        target = {'repository': REPOSITORY, 'issue': ISSUE_NUMBER, 'available': available,
+                  'authorized': available and self._stored_secret() is not None}
+        if app_session and self.draft_path:
+            try:
+                draft = self._read_draft()
+                if draft:
+                    target['draft'] = draft
+            except OSError:
+                target.update(available=False, authorized=False)
+        return target
 
-    def action(self, payload, open_device_page):
-        if self.client_id is None:
+    def _read_draft(self):
+        try:
+            draft = json.loads(self.draft_path.read_text(encoding='utf-8'))
+        except FileNotFoundError:
+            return None
+        except ValueError as error:
+            raise OSError('Feedback draft could not be read') from error
+        if not isinstance(draft, dict) or not isinstance(draft.get('body'), str):
+            raise OSError('Invalid feedback draft')
+        submission = draft.get('id')
+        if submission is not None and (not isinstance(submission, str) or not SUBMISSION_ID.fullmatch(submission)):
+            raise OSError('Invalid feedback submission ID')
+        return {'body': draft['body'], 'id': submission}
+
+    def _write_draft(self, body, submission):
+        atomic_write(self.draft_path, json.dumps({'body': body, 'id': submission}))
+
+    def _stored_secret(self):
+        try:
+            secret = self.store.load()
+        except OSError:
+            return None
+        return secret if isinstance(secret, str) and SECRET.fullmatch(secret) else None
+
+    def _call(self, path, **kwargs):
+        try:
+            return self.request(self.origin + APP_PATH + path, **kwargs)
+        except (OSError, HTTPException):
+            return 0, {}
+
+    def action(self, payload, open_browser):
+        if self.origin is None or self.store is None or self.draft_path is None:
             return {'status': 'unavailable'}
         with self.lock:
-            now = monotonic()
-            expired = [key for key, session in self.sessions.items() if session.expires <= now]
-            for key in expired:
-                del self.sessions[key]
+            if self.pending and self.pending.expires <= monotonic():
+                self.pending = None
             action = payload.get('action')
-            if action == 'authorize' and set(payload) == {'action'}:
-                return self.authorize()
-            key = payload.get('session')
-            session = self.sessions.get(key) if isinstance(key, str) else None
-            if session is None:
-                return {'status': 'unauthorized'}
-            if action == 'open' and set(payload) == {'action', 'session'} and session.device_code:
-                open_device_page(DEVICE_PAGE)
-                return {'status': 'opened'}
-            if action == 'cancel' and set(payload) == {'action', 'session'} and session.device_code:
-                del self.sessions[key]
-                return {'status': 'unauthorized'}
-            if action == 'poll' and set(payload) == {'action', 'session'}:
-                return self.poll(session)
-            if action == 'send' and set(payload) == {'action', 'session', 'issue', 'id', 'body'}:
-                return self.send(session, payload)
+            if set(payload) == {'action'}:
+                if action == 'authorize':
+                    return self.authorize(open_browser)
+                if action == 'poll':
+                    return self.poll()
+                if action == 'cancel':
+                    self.pending = None
+                    return {'status': 'unauthorized'}
+            if action == 'send' and set(payload) == {'action', 'id', 'body'}:
+                return self.send(payload['id'], payload['body'])
             raise ValueError('Invalid feedback request')
 
-    def authorize(self):
-        if len(self.sessions) >= 16:
-            return {'status': 'auth-failed'}
-        try:
-            response = self.request(DEVICE_PAGE + '/code', payload={'client_id': self.client_id, 'scope': 'public_repo'})
-            device_code, code = response['device_code'], response['user_code']
-            expires, interval = int(response['expires_in']), max(1, int(response['interval']))
-            if not isinstance(device_code, str) or not isinstance(code, str) or not device_code or not code or expires <= 0:
-                return {'status': 'auth-failed'}
-        except (OSError, HTTPException, ValueError, KeyError, TypeError):
-            return {'status': 'auth-failed'}
-        now = monotonic()
-        key = secrets.token_urlsafe(32)
-        self.sessions[key] = Authorization(now + expires, device_code, interval, now + interval)
-        return {'status': 'pending', 'session': key, 'code': code, 'interval': interval}
-
-    def poll(self, session):
-        if session.token:
+    def authorize(self, open_browser):
+        if self.pending is not None:
+            return {'status': 'pending'}
+        if self._stored_secret() is not None:
             return {'status': 'authorized'}
-        if not session.device_code:
-            return {'status': 'unauthorized'}
-        if monotonic() < session.next_poll:
-            return {'status': 'pending', 'interval': session.interval}
+        code, result = self._call('/auth/start')
+        secret, url = result.get('secret'), result.get('authorizationUrl')
+        if (code != 201 or result.get('expiresIn') != 600 or not isinstance(secret, str)
+                or not SECRET.fullmatch(secret) or not authorization_url(url, self.origin)):
+            return {'status': 'auth-failed'}
         try:
-            response = self.request('https://github.com/login/oauth/access_token', payload={
-                'client_id': self.client_id, 'device_code': session.device_code,
-                'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
-            })
-            token = response.get('access_token')
-            if isinstance(token, str) and token.startswith('gho_') and response.get('scope') == 'public_repo':
-                session.expires = monotonic() + min(int(response.get('expires_in', 28800)), 28800)
-                session.token = token
-                session.device_code = ''
-                return {'status': 'authorized'}
-            error = response.get('error')
-            if error == 'slow_down':
-                session.interval += 5
-        except (OSError, HTTPException, ValueError, AttributeError, TypeError):
-            error = 'authorization_pending'
-        if error in ('authorization_pending', 'slow_down'):
-            session.next_poll = monotonic() + session.interval
-            return {'status': 'pending', 'interval': session.interval}
-        session.expires = 0
-        return {'status': 'auth-failed'}
+            open_browser(url)
+        except (OSError, ValueError, ImportError):
+            return {'status': 'auth-failed'}
+        self.pending = PendingAuthorization(secret, monotonic() + 600)
+        return {'status': 'pending'}
 
-    def send(self, session, payload):
-        if not session.token:
-            return {'status': 'unauthorized'}
-        issue, body, submission = payload['issue'], payload['body'], payload['id']
-        if type(issue) is not int or issue != ISSUE_NUMBER:
-            return {'status': 'unavailable'}
-        if not isinstance(body, str) or not body.strip() or len(body) > MAX_COMMENT:
-            return {'status': 'invalid'}
-        if not isinstance(submission, str) or not re.fullmatch(r'[a-f0-9-]{36}', submission):
-            raise ValueError('Invalid feedback submission ID')
+    def poll(self):
+        if self.pending is None:
+            return {'status': 'auth-failed'}
+        code, result = self._call('/auth/session', secret=self.pending.secret)
+        if code in (0, 202, 429, 503):
+            return {'status': 'pending'}
+        secret = self.pending.secret
+        self.pending = None
+        expires = result.get('expiresIn')
+        if code != 200 or type(expires) is not int or not 0 < expires <= 3600:
+            return {'status': 'auth-failed'}
         try:
-            digest = sha256(body.encode('utf-8')).digest()
+            self.store.save(secret)
+        except OSError:
+            return {'status': 'storage-unavailable'}
+        return {'status': 'authorized'}
+
+    def send(self, submission, body):
+        if self.pending is not None:
+            return {'status': 'unauthorized'}
+        if not isinstance(submission, str) or not SUBMISSION_ID.fullmatch(submission):
+            raise ValueError('Invalid feedback submission ID')
+        if not isinstance(body, str) or not body.strip():
+            return {'status': 'invalid'}
+        try:
+            if len(body.encode('utf-8')) > MAX_COMMENT_BYTES:
+                return {'status': 'invalid'}
         except UnicodeEncodeError:
             return {'status': 'invalid'}
-        if submission in session.receipts:
-            previous_digest, status = session.receipts[submission]
-            return {'status': status if digest == previous_digest else 'invalid'}
+        secret = self._stored_secret()
+        if secret is None:
+            return {'status': 'unauthorized'}
         try:
-            target = self.request(ISSUE_API_URL, token=session.token)
-            if target['number'] != ISSUE_NUMBER or 'pull_request' in target or target['locked'] or target['state'] != 'open':
-                return {'status': 'unavailable'}
-        except HTTPError as error:
-            if error.code == 401:
-                session.expires = 0
-                return {'status': 'unauthorized'}
-            return {'status': 'unavailable' if error.code in (404, 410) else 'failed'}
-        except (OSError, HTTPException, ValueError, KeyError, TypeError):
-            return {'status': 'failed'}
-        try:
-            self.request(ISSUE_API_URL + '/comments', token=session.token, payload={'body': body}, expected=201)
-        except HTTPError as error:
-            if error.code == 401:
-                session.expires = 0
-                return {'status': 'unauthorized'}
-            if 400 <= error.code < 500 and error.code != 408:
-                return {'status': 'failed'}
-            status = 'uncertain'
-        except (OSError, HTTPException):
-            status = 'uncertain'
-        else:
-            status = 'sent'
-        # An unconfirmed write may have reached GitHub. Never replay that submission.
-        session.receipts[submission] = digest, status
-        return {'status': status}
+            with exclusive_file_lock(self.draft_path.with_suffix('.lock')):
+                draft = self._read_draft()
+                if draft and draft['id']:
+                    # A previous attempt may already have reached the Worker.
+                    if draft['body'] != body:
+                        return {'status': 'conflict'}
+                    submission = draft['id']
+                self._write_draft(body, submission)
+                return self._submit(secret, submission, body)
+        except OSError:
+            return {'status': 'draft-unavailable'}
+
+    def _submit(self, secret, submission, body):
+        code, result = self._call('/feedback', secret=secret, submission_id=submission, body=body)
+        status = result.get('status')
+        matching_receipt = result.get('submissionId') == submission
+        if code == 401 or (code == 409 and status == 'wrong_account' and matching_receipt):
+            try:
+                self.store.clear()
+            except OSError:
+                return {'status': 'storage-unavailable'}
+            return {'status': 'unauthorized' if code == 401 else 'wrong-account'}
+        if matching_receipt:
+            if code in (200, 201) and status == 'sent':
+                try:
+                    self.draft_path.unlink(missing_ok=True)
+                except OSError:
+                    # The saved ID remains safe to replay if local cleanup fails.
+                    pass
+                return {'status': 'sent'}
+            if code == 422 and status == 'rejected':
+                self._write_draft(body, None)
+                return {'status': 'rejected'}
+        if code == 409 and not result:
+            return {'status': 'conflict'}
+        return {'status': 'retry'}

@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 import json
 from pathlib import Path
 import re
+import secrets
 import subprocess
 import tempfile
 
@@ -39,6 +40,11 @@ def create_app(root: Path, data_dir: Path, *, dev=False, native_bridge=False,
                   docs_url='/api/docs' if dev else None,
                   openapi_url='/api/openapi.json' if dev else None, redoc_url=None)
     app.state.services = services
+    app.state.feedback_key = secrets.token_hex(32)
+
+    def feedback_session(request: Request):
+        supplied = request.headers.get('x-prombee-feedback-key', '')
+        return supplied.isascii() and secrets.compare_digest(supplied, app.state.feedback_key)
 
     @app.middleware('http')
     async def security(request: Request, call_next):
@@ -51,6 +57,8 @@ def create_app(root: Path, data_dir: Path, *, dev=False, native_bridge=False,
         response = await call_next(request)
         response.headers.setdefault('Cache-Control', 'no-store')
         response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        if 'feedbackKey' in request.query_params:
+            response.headers['Referrer-Policy'] = 'no-referrer'
         script_policy = "'self' 'unsafe-eval'" if native_bridge else "'self'"
         response.headers.setdefault('Content-Security-Policy', f"default-src 'self'; script-src {script_policy}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'")
         return response
@@ -120,6 +128,7 @@ def create_app(root: Path, data_dir: Path, *, dev=False, native_bridge=False,
     @router.get('/{resource}')
     def read(resource: str, request: Request, service: ApplicationServices = Depends(get_services)):
         if resource not in READ_RESOURCES: return JSONResponse({'error': 'Not found'}, status_code=404)
+        if resource == 'feedback': return service.feedback.target(app_session=feedback_session(request))
         return service.read(resource, dict(request.query_params))
 
     @router.api_route('/{resource}', methods=['POST', 'PUT'])
@@ -127,6 +136,7 @@ def create_app(root: Path, data_dir: Path, *, dev=False, native_bridge=False,
         if resource not in WRITE_RESOURCES: return JSONResponse({'error': 'Not found'}, status_code=404)
         if resource == 'feedback':
             if request.method != 'POST': return JSONResponse({'error': 'Not found'}, status_code=404)
+            if not feedback_session(request): return JSONResponse({'error': 'Session required'}, status_code=403)
             if request.headers.get('content-type', '').split(';')[0] != 'application/json':
                 return JSONResponse({'error': 'JSON required'}, status_code=415)
         try: length = int(request.headers.get('content-length', 0))

@@ -22,7 +22,7 @@ class PathPicker(Protocol):
 
 class ApplicationServices:
     def __init__(self, root: Path, data_dir: Path, *, dev: bool = False,
-                 picker: PathPicker | None = None):
+                 picker: PathPicker | None = None, feedback_store=None):
         self.root, self.data_dir, self.dev = Path(root), Path(data_dir), dev
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.library = Library(self.root, self.data_dir, valid)
@@ -34,7 +34,7 @@ class ApplicationServices:
         self.common.migrate(legacy)
         self.attachments = Attachments(self.data_dir)
         self.display = DisplayPreferences(self.data_dir)
-        self.feedback = Feedback.load(self.root)
+        self.feedback = Feedback.load(self.root, draft_path=self.data_dir / 'feedback-draft.json', store_factory=feedback_store)
         self.floating = FloatingPreferences(self.data_dir)
         self.other = OtherSettings(self.data_dir)
         self.shortcuts = Shortcuts(self.data_dir)

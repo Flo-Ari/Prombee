@@ -25,10 +25,10 @@ globalThis.fetch=async(url,options)=>({ok:true,json:async()=>{
  if(url.startsWith('/api/other')) return {enabled:false,recognizeMarkdown:true,pairDelimiters:true,theme:'system'};
  if(url==='/api/update') return {current:'0.9.28',status:'current',canInstall:true,mode:'android'};
  if (url === '/api/feedback') {
-   if (!options) return { repository: 'Flo-Ari/Prombee', issue: 27, available: true };
+   if (!options) return { repository: 'Flo-Ari/Prombee', issue: 27, available: true, authorized: false };
    const payload = JSON.parse(options.body);
    feedbackActions.push(payload);
-   if (payload.action === 'authorize') return { status: 'pending', session: 'mock-session', code: 'ABCD-WXYZ', interval: 0.01 };
+   if (payload.action === 'authorize') return { status: 'pending' };
    if (payload.action === 'poll') return { status: 'authorized' };
    if (payload.action === 'send') return new Promise(resolve => { resolveSend = resolve; });
    throw new Error('Unexpected feedback action');
@@ -80,7 +80,7 @@ test('mobile prompts copy as text and attachments share separately with a filena
  assert.deepEqual(copies[2],{text:'',files:['asset']});
 });
 
-test('mobile posts only on explicit public send and keeps a rejected draft', async () => {
+test('mobile authorizes without posting, then retries the untouched draft with the same ID', async () => {
  $('settingsTab').click();
  $('feedbackTab').click();
  assert.equal(document.body.dataset.page, 'feedback');
@@ -98,7 +98,11 @@ test('mobile posts only on explicit public send and keeps a rejected draft', asy
  assert.equal(send.disabled, true);
  assert.deepEqual(feedbackActions, []);
  $('authorizeFeedback').click();
- await waitFor(() => !send.disabled);
+ await waitFor(() => feedbackActions.length === 1);
+ assert.deepEqual(feedbackActions[0], {action: 'authorize'});
+ send.click();
+ assert.equal(feedbackActions.length, 1);
+ await waitFor(() => !send.disabled, 3000);
  assert.deepEqual(feedbackActions.map(({action}) => action), ['authorize', 'poll']);
 
  send.click();
@@ -108,10 +112,11 @@ test('mobile posts only on explicit public send and keeps a rejected draft', asy
  await waitFor(() => !!resolveSend);
  assert.equal(feedbackActions.length, 3);
  const payload = feedbackActions[2];
- assert.deepEqual(payload, {action: 'send', issue: 27, session: 'mock-session', id: payload.id, body: original});
- resolveSend({status: 'failed'});
+ assert.match(payload.id, /^[a-f0-9]{32}$/);
+ assert.deepEqual(payload, {action: 'send', id: payload.id, body: original});
+ resolveSend({status: 'retry'});
  await waitFor(() => !send.disabled);
- assert.equal($('feedbackStatus').textContent, '发送失败');
+ assert.equal($('feedbackStatus').textContent, '发送结果未确认，可重试');
  $('languageTab').click();
  $('feedbackTab').click();
  assert.equal(draft.value, original);
@@ -123,4 +128,38 @@ test('mobile posts only on explicit public send and keeps a rejected draft', asy
  await waitFor(() => draft.value === '');
  assert.equal($('feedbackStatus').textContent, '已公开发送');
  assert.equal(send.disabled, true);
+});
+
+test('mobile keeps the draft on rejection and reauthorizes the original account before retrying', async () => {
+ const draft = $('feedbackDraft');
+ const send = $('sendFeedback');
+ draft.value = '需要保留的反馈';
+ draft.dispatchEvent(new window.Event('input'));
+ resolveSend = undefined;
+ send.click();
+ await waitFor(() => !!resolveSend);
+ const rejected = feedbackActions.at(-1);
+ resolveSend({status: 'rejected'});
+ await waitFor(() => !send.disabled);
+ assert.equal(draft.value, rejected.body);
+ assert.equal(draft.readOnly, false);
+
+ resolveSend = undefined;
+ send.click();
+ await waitFor(() => !!resolveSend);
+ const payload = feedbackActions.at(-1);
+ assert.notEqual(payload.id, rejected.id);
+ resolveSend({status: 'wrong-account'});
+ await waitFor(() => !$('authorizeFeedback').hidden);
+ assert.equal($('feedbackStatus').textContent, '请使用原 GitHub 账号授权后重试');
+ assert.equal(send.disabled, true);
+ $('authorizeFeedback').click();
+ await waitFor(() => !send.disabled, 3000);
+ assert.equal(draft.value, payload.body);
+ resolveSend = undefined;
+ send.click();
+ await waitFor(() => !!resolveSend);
+ assert.deepEqual(feedbackActions.at(-1), payload);
+ resolveSend({status: 'sent'});
+ await waitFor(() => draft.value === '');
 });

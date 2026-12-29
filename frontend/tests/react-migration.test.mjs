@@ -8,9 +8,9 @@ test('React shell preserves every existing control ID, type, label, option and n
   const before = new JSDOM(await readFile(new URL('./fixtures/editor-compatibility.html', import.meta.url), 'utf8')).window.document;
   const after = new JSDOM(await reactFixture(new URL('../dist/index.html', import.meta.url), 'utf8')).window.document;
   const original = [...before.querySelectorAll('[id]')];
-  const added = ["authorizeFeedback", "cancelFeedbackAuthorization", "cancelRole", "feedbackAuthorization", "feedbackDeviceCode",
+  const added = ["authorizeFeedback", "cancelFeedbackAuthorization", "cancelRole",
     "feedbackDraft", "feedbackPanel", "feedbackStatus", "feedbackTab", "feedbackTarget", "interfaceLanguage", "languagePanel",
-    "languageStatus", "languageTab", "openFeedbackAuthorization", "outline", "outlineEdges", "outlineEntries", "outlineResize",
+    "languageStatus", "languageTab", "outline", "outlineEdges", "outlineEntries", "outlineResize",
     "outlineToggle", "roleForm", "roleName", "roleStatus", "rolesList", "rolesPanel", "rolesTab", "sendFeedback", "submitRole"];
   assert.deepEqual([...after.querySelectorAll('[id]:not(#root)')]
     .filter(element => !before.getElementById(element.id))

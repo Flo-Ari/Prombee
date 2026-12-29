@@ -28,11 +28,11 @@ npm --prefix frontend run build
 
 ## 设置反馈
 
-反馈页显示固定目标 Flo-Ari/Prombee #27。发送方式待定，默认可以编辑反馈，发送按钮停用。[公开反馈 Issue](https://github.com/Flo-Ari/Prombee/issues/27)
+反馈页显示固定目标 Flo-Ari/Prombee #27。共享服务将应用标识 `prombee` 映射到该公开 Issue。[公开反馈 Issue](https://github.com/Flo-Ari/Prombee/issues/27)
 
-如果项目选择应用内 GitHub 授权，`backend/prombee/resources/feedback.json` 的 `clientId` 可用于配置专用 OAuth App 的公开 Client ID。现有设备授权流程仅申请 `public_repo`，由反馈者本人在 GitHub 授权，授权后再点击“公开发送”。GitHub 写入令牌只在本机服务的会话内存中使用。见 [GitHub 设备授权文档](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow)。
+Bookee 核实共享服务部署后，在 `backend/prombee/resources/feedback.json` 的 `origin` 填写其 HTTPS 源地址。留空时可以编辑反馈，发送按钮停用。启用后，用户在系统浏览器中授权并主动点击「公开发送」。应用通过系统凭据库复用共享服务会话，GitHub 写入凭据由共享服务持有。发送前将原文及提交编号保存到数据目录，重启后仍可使用同一编号重试。
 
-运行 `python -m unittest discover -s tests -p 'test_feedback.py'` 可验证桌面和 Android 回环接口，测试使用替代的 GitHub 响应。
+运行 `python -m unittest discover -s tests -p 'test_feedback.py'` 可使用模拟的共享服务验证桌面和 Android 回环接口。部署验收使用 `GET /healthz`。
 
 ## 打包
 

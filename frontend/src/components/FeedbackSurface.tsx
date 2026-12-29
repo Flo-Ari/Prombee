@@ -8,17 +8,13 @@ export function FeedbackSurface() {
         aria-label={t("反馈")}
         placeholder="请编辑您使用本应用的意见和建议，我会尽快更新"
         rows={8}
-        maxLength={65536}
+        maxLength={16384}
       />
       <div className="feedback-actions">
         <span id="feedbackTarget" />
         <button id="authorizeFeedback" type="button" hidden>{t("GitHub 授权")}</button>
+        <button id="cancelFeedbackAuthorization" type="button" hidden>{t("取消")}</button>
         <button id="sendFeedback" type="button" aria-describedby="feedbackTarget" disabled>{t("公开发送")}</button>
-      </div>
-      <div id="feedbackAuthorization" className="feedback-actions" hidden>
-        <code id="feedbackDeviceCode" aria-label={t("授权码")} />
-        <button id="openFeedbackAuthorization" type="button">{t("打开 GitHub 授权页")}</button>
-        <button id="cancelFeedbackAuthorization" type="button">{t("取消")}</button>
       </div>
       <div id="feedbackStatus" role="status" />
     </section>
