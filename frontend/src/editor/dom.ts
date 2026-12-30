@@ -58,8 +58,7 @@ interface Elements {
   feedbackTab: HTMLButtonElement;
   feedbackPanel: HTMLElement;
   feedbackDraft: HTMLTextAreaElement;
-  authorizeFeedback: HTMLButtonElement;
-  cancelFeedbackAuthorization: HTMLButtonElement;
+  editLegacyFeedback: HTMLButtonElement;
   sendFeedback: HTMLButtonElement;
   rolesTab: HTMLButtonElement;
   rolesPanel: HTMLElement;

@@ -12,8 +12,7 @@ export function FeedbackSurface() {
       />
       <div className="feedback-actions">
         <span id="feedbackTarget" />
-        <button id="authorizeFeedback" type="button" hidden>{t("GitHub 授权")}</button>
-        <button id="cancelFeedbackAuthorization" type="button" hidden>{t("取消")}</button>
+        <button id="editLegacyFeedback" type="button" hidden>{t("继续编辑旧草稿")}</button>
         <button id="sendFeedback" type="button" aria-describedby="feedbackTarget" disabled>{t("公开发送")}</button>
       </div>
       <div id="feedbackStatus" role="status" />

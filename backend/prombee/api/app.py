@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from starlette.concurrency import run_in_threadpool
 
 from ..services.application import ApplicationServices
+from ..services.feedback import MAX_FEEDBACK_REQUEST_BYTES
 from ..services.attachments import MAX_SIZE
 from ..services.library import ConflictError
 
@@ -147,13 +148,14 @@ def create_app(root: Path, data_dir: Path, *, dev=False, native_bridge=False,
             if not feedback_session(request): return JSONResponse({'error': 'Session required'}, status_code=403)
             if request.headers.get('content-type', '').split(';')[0] != 'application/json':
                 return JSONResponse({'error': 'JSON required'}, status_code=415)
+        limit = MAX_FEEDBACK_REQUEST_BYTES if resource == 'feedback' else MAX_JSON
         try: length = int(request.headers.get('content-length', 0))
         except ValueError: length = 0
-        if not 0 < length <= MAX_JSON: return JSONResponse({'error': 'Workspace too large'}, status_code=413)
+        if not 0 < length <= limit: return JSONResponse({'error': 'Workspace too large'}, status_code=413)
         body = bytearray()
         async for chunk in request.stream():
             body.extend(chunk)
-            if len(body) > MAX_JSON: return JSONResponse({'error': 'Workspace too large'}, status_code=413)
+            if len(body) > limit: return JSONResponse({'error': 'Workspace too large'}, status_code=413)
         payload = json.loads(body)
         return await run_in_threadpool(service.write, resource, payload)
 

@@ -4,6 +4,7 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
+  "vars": {"FEEDBACK_ANONYMOUS_ENABLED": "false"},
   "observability": {"enabled": false},
   "durable_objects": {"bindings": [{"name": "FEEDBACK", "class_name": "FeedbackLedger"}]},
   "migrations": [{"tag": "v1", "new_sqlite_classes": ["FeedbackLedger"]}],
