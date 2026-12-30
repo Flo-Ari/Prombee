@@ -25,11 +25,9 @@ globalThis.fetch=async(url,options)=>({ok:true,json:async()=>{
  if(url.startsWith('/api/other')) return {enabled:false,recognizeMarkdown:true,pairDelimiters:true,theme:'system'};
  if(url==='/api/update') return {current:'0.9.28',status:'current',canInstall:true,mode:'android'};
  if (url === '/api/feedback') {
-   if (!options) return { repository: 'Flo-Ari/Prombee', issue: 27, available: true, authorized: false };
+   if (!options) return { repository: 'Flo-Ari/Prombee', issue: 27, available: true };
    const payload = JSON.parse(options.body);
    feedbackActions.push(payload);
-   if (payload.action === 'authorize') return { status: 'pending' };
-   if (payload.action === 'poll') return { status: 'authorized' };
    if (payload.action === 'send') return new Promise(resolve => { resolveSend = resolve; });
    throw new Error('Unexpected feedback action');
  }
@@ -80,7 +78,7 @@ test('mobile prompts copy as text and attachments share separately with a filena
  assert.deepEqual(copies[2],{text:'',files:['asset']});
 });
 
-test('mobile authorizes without posting, then retries the untouched draft with the same ID', async () => {
+test('mobile sends without authorization and retries the untouched draft with the same ID', async () => {
  $('settingsTab').click();
  $('feedbackTab').click();
  assert.equal(document.body.dataset.page, 'feedback');
@@ -92,26 +90,19 @@ test('mobile authorizes without posting, then retries the untouched draft with t
  const original = '  安卓意见 🐝\n\n**正文**  \n';
  draft.value = original;
  draft.dispatchEvent(new window.Event('input'));
- await waitFor(() => !$('authorizeFeedback').hidden);
+ await waitFor(() => !send.disabled);
  assert.equal($('feedbackTarget').textContent, 'GitHub · Flo-Ari/Prombee #27');
  assert.equal(send.textContent, '公开发送');
- assert.equal(send.disabled, true);
+ assert.equal($('authorizeFeedback'), null);
  assert.deepEqual(feedbackActions, []);
- $('authorizeFeedback').click();
- await waitFor(() => feedbackActions.length === 1);
- assert.deepEqual(feedbackActions[0], {action: 'authorize'});
- send.click();
- assert.equal(feedbackActions.length, 1);
- await waitFor(() => !send.disabled, 3000);
- assert.deepEqual(feedbackActions.map(({action}) => action), ['authorize', 'poll']);
 
  send.click();
  send.click();
  assert.equal(send.disabled, true);
  assert.equal($('feedbackStatus').textContent, '发送中…');
  await waitFor(() => !!resolveSend);
- assert.equal(feedbackActions.length, 3);
- const payload = feedbackActions[2];
+ assert.equal(feedbackActions.length, 1);
+ const payload = feedbackActions[0];
  assert.match(payload.id, /^[a-f0-9]{32}$/);
  assert.deepEqual(payload, {action: 'send', id: payload.id, body: original});
  resolveSend({status: 'retry'});
@@ -123,14 +114,14 @@ test('mobile authorizes without posting, then retries the untouched draft with t
  resolveSend = undefined;
  send.click();
  await waitFor(() => !!resolveSend);
- assert.deepEqual(feedbackActions[3], payload);
+ assert.deepEqual(feedbackActions[1], payload);
  resolveSend({status: 'sent'});
  await waitFor(() => draft.value === '');
  assert.equal($('feedbackStatus').textContent, '已公开发送');
  assert.equal(send.disabled, true);
 });
 
-test('mobile keeps the draft on rejection and reauthorizes the original account before retrying', async () => {
+test('mobile keeps the draft on rejection and retains the next ID when rate limited', async () => {
  const draft = $('feedbackDraft');
  const send = $('sendFeedback');
  draft.value = '需要保留的反馈';
@@ -149,12 +140,10 @@ test('mobile keeps the draft on rejection and reauthorizes the original account 
  await waitFor(() => !!resolveSend);
  const payload = feedbackActions.at(-1);
  assert.notEqual(payload.id, rejected.id);
- resolveSend({status: 'wrong-account'});
- await waitFor(() => !$('authorizeFeedback').hidden);
- assert.equal($('feedbackStatus').textContent, '请使用原 GitHub 账号授权后重试');
- assert.equal(send.disabled, true);
- $('authorizeFeedback').click();
- await waitFor(() => !send.disabled, 3000);
+ resolveSend({status: 'rate-limited'});
+ await waitFor(() => !send.disabled);
+ assert.equal($('feedbackStatus').textContent, '发送频率受限，请稍后重试');
+ assert.equal(draft.readOnly, true);
  assert.equal(draft.value, payload.body);
  resolveSend = undefined;
  send.click();

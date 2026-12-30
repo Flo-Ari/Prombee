@@ -1,6 +1,6 @@
 // Apache-2.0
+import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,79 +9,78 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { exportPKCS8, generateKeyPair, jwtVerify } from 'jose';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { browser, clientHost, until } from './fixtures/client-browser.js';
 
-const productionFixture = 'https://flo-ari-prombee-feedback.prombee-fixture.workers.dev';
-const body = '  设置建议 😃\nrepo=elsewhere&issue=99\n末行  \n';
+const origin = 'https://flo-ari-prombee-feedback.prombee-fixture.workers.dev';
+const target = '/repos/Flo-Ari/Prombee/issues/27';
+const endpoint = '/v2/apps/prombee/feedback';
 const id = 'a'.repeat(32);
-const targetUrl = 'https://api.github.com/repos/Flo-Ari/Prombee/issues/27/comments';
+const body = '  设置建议 😃\nrepo=elsewhere&issue=99\n末行  \n';
 const repositoryId = 1447940903;
-const appPath = (app, suffix) => `/v1/apps/${app}/${suffix}`;
+const token = 'ghs_installation_fixture';
 const { privateKey, publicKey } = await generateKeyPair('RS256', { extractable: true });
 const script = (await build({
-  entryPoints: [fileURLToPath(new URL('worker.js', import.meta.url))],
-  bundle: true, format: 'esm', write: false,
+  stdin: {
+    contents: `
+      export { default } from './worker.js';
+      import { FeedbackLedger } from './worker.js';
+      export class TestLedger extends FeedbackLedger {
+        put(key, value) { this.storage.put(key, value); }
+      }
+    `,
+    resolveDir: fileURLToPath(new URL('.', import.meta.url)),
+  },
+  bundle: true, format: 'esm', write: false, external: ['cloudflare:workers'],
 })).outputFiles[0].text;
 const bindings = {
   GITHUB_APP_CLIENT_ID: 'Iv1.fixture',
-  GITHUB_APP_CLIENT_SECRET: 'fixture-client-secret',
   GITHUB_APP_PRIVATE_KEY: await exportPKCS8(privateKey),
   GITHUB_INSTALLATION_ID: '23',
+  FEEDBACK_ORIGIN: origin,
+  FEEDBACK_ANONYMOUS_ENABLED: 'true',
 };
 
-async function fixture(t, { post = () => new Response(null, { status: 201 }),
-  origin = productionFixture, configurationOrigin = origin, configured = true } = {}) {
-  const callback = `${origin}/v1/auth/github`;
+async function fixture(t, { post = () => new Response(null, { status: 201 }), list = () => Response.json([]),
+  mintStatus = () => 201, config = {} } = {}) {
   const persistence = await mkdtemp(join(tmpdir(), 'prombee-feedback-test-'));
   const upstreamErrors = [];
   const calls = [];
-  const challenges = new Map();
   let mf;
   function start() {
     mf = new Miniflare(convertV4MiniflareOptions({
       name: 'fixture-worker', modules: true, script, compatibilityDate: '2026-12-01',
-      durableObjects: { FEEDBACK: { className: 'FeedbackLedger', useSQLite: true } },
+      durableObjects: { FEEDBACK: { className: 'TestLedger', useSQLite: true } },
       resourcePersistencePath: persistence,
       ratelimits: { FEEDBACK_REQUESTS: { namespace_id: String(repositoryId), simple: { limit: 12, period: 60 } } },
-      bindings: { ...(configured ? bindings : {}), FEEDBACK_ORIGIN: configurationOrigin },
+      bindings: { ...bindings, ...config },
       outboundService: async request => {
         const authorization = request.headers.get('Authorization');
-        calls.push(request.url);
+        const url = new URL(request.url);
         try {
-          switch (request.url) {
-            case 'https://github.com/login/oauth/access_token': {
-              assert.equal(request.method, 'POST');
-              const parameters = new URLSearchParams(await request.text());
-              assert.equal(parameters.get('client_id'), 'Iv1.fixture');
-              assert.equal(parameters.get('client_secret'), 'fixture-client-secret');
-              assert.equal(parameters.get('redirect_uri'), callback);
-              const code = parameters.get('code');
-              const [app, actor] = code.split('-');
-              assert.equal(app, 'prombee');
-              assert.equal(parameters.get('repository_id'), String(repositoryId));
-              const verifier = parameters.get('code_verifier');
-              assert.equal(createHash('sha256').update(verifier).digest('base64url'), challenges.get(code));
-              return Response.json({ access_token: `ghu_fixture000000000000000${actor}`, refresh_token: 'unused' });
-            }
-            case 'https://api.github.com/user':
-              assert.equal(request.method, 'GET');
-              assert.match(authorization, /^Bearer ghu_fixture000000000000000\d+$/);
-              return Response.json({ id: Number(authorization.split('ghu_fixture000000000000000')[1]) });
-            case 'https://api.github.com/app/installations/23/access_tokens': {
-              assert.equal(request.method, 'POST');
-              await jwtVerify(authorization.slice('Bearer '.length), publicKey, { issuer: 'Iv1.fixture', algorithms: ['RS256'] });
-              const payload = await request.json();
-              assert.deepEqual(payload, { repository_ids: [repositoryId], permissions: { issues: 'write' } });
-              return Response.json({ token: `ghs_${repositoryId}_fixture.stateless.token` }, { status: 201 });
-            }
-            case targetUrl: {
-              assert.equal(request.method, 'POST');
-              assert.equal(request.headers.get('X-GitHub-Api-Version'), '2026-03-10');
-              assert.equal(authorization, `Bearer ghs_${repositoryId}_fixture.stateless.token`);
-              assert.deepEqual(await request.json(), { body });
-              return await post();
-            }
-            default: assert.fail(`Unexpected upstream request ${request.method} ${request.url}`);
+          assert.equal(url.origin, 'https://api.github.com');
+          assert.equal(request.headers.get('X-GitHub-Api-Version'), '2026-03-10');
+          if (url.pathname === '/app/installations/23/access_tokens') {
+            assert.equal(request.method, 'POST');
+            await jwtVerify(authorization.slice('Bearer '.length), publicKey, { issuer: 'Iv1.fixture', algorithms: ['RS256'] });
+            assert.deepEqual(await request.json(), { repository_ids: [repositoryId], permissions: { issues: 'write' } });
+            calls.push({ kind: 'mint' });
+            return Response.json({ token }, { status: mintStatus() });
           }
+          assert.equal(url.pathname, target + '/comments');
+          assert.equal(authorization, 'Bearer ' + token);
+          if (request.method === 'GET') {
+            calls.push({ kind: 'list' });
+            assert.equal(url.searchParams.get('per_page'), '100');
+            assert.ok(Number.isFinite(Date.parse(url.searchParams.get('since'))));
+            return await list(url);
+          }
+          assert.equal(request.method, 'POST');
+          assert.equal(url.search, '');
+          const payload = await request.json();
+          assert.deepEqual(Object.keys(payload), ['body']);
+          assert.match(payload.body, /^<!-- prombee-feedback-v2:[0-9a-f-]{36} -->\n\n/);
+          calls.push({ kind: 'post', text: payload.body.split('\n\n').slice(1).join('\n\n') });
+          return await post(payload.body);
         } catch (error) {
           upstreamErrors.push(error);
           return new Response(null, { status: 500 });
@@ -95,215 +94,263 @@ async function fixture(t, { post = () => new Response(null, { status: 201 }),
     await rm(persistence, { recursive: true, force: true });
     assert.deepEqual(upstreamErrors, []);
   });
-
-  const fetch = (path, init) => mf.dispatchFetch(new URL(path, origin), init);
-  const statusFor = (app, secret) => fetch(appPath(app, 'auth/session'), {
-    method: 'POST', headers: { Authorization: `Bearer ${secret}` },
-  });
-  async function begin() {
-    const app = 'prombee';
-    const initial = await fetch(appPath(app, 'auth/start'), { method: 'POST' });
-    assert.equal(initial.status, 201);
-    const { secret, authorizationUrl, expiresIn } = await initial.json();
-    const url = new URL(authorizationUrl);
-    assert.match(secret, /^[a-f0-9]{64}$/);
-    assert.notEqual(secret, url.searchParams.get('state'));
-    assert.ok(!authorizationUrl.includes(secret));
-    assert.match(url.searchParams.get('state'), new RegExp(`^${app}\\.[a-f0-9]{64}$`));
-    assert.equal(expiresIn, 600);
-    assert.equal(url.origin + url.pathname, 'https://github.com/login/oauth/authorize');
-    assert.equal(url.searchParams.get('redirect_uri'), callback);
-    assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
-    assert.equal(url.searchParams.get('prompt'), 'select_account');
-    const status = () => statusFor(app, secret);
-    assert.equal((await status()).status, 202);
-    return { secret, url, status };
-  }
-  async function login(actor = 41) {
-    const { secret, url, status } = await begin();
-    const code = `prombee-${actor}`;
-    challenges.set(code, url.searchParams.get('code_challenge'));
-    const returned = `/v1/auth/github?state=${url.searchParams.get('state')}&code=${code}`;
-    const accepted = await fetch(returned);
-    assert.equal(accepted.status, 200, `OAuth upstream calls: ${calls.join(', ')}`);
-    assert.equal(accepted.headers.get('Referrer-Policy'), 'no-referrer');
-    assert.equal((await fetch(returned)).status, 400);
-    const session = await status();
-    assert.equal(session.status, 200);
-    const { expiresIn, ...extras } = await session.json();
-    assert.ok(expiresIn > 0 && expiresIn <= 3600);
-    assert.deepEqual(extras, {});
-    return secret;
-  }
+  const dispatch = (path, init) => mf.dispatchFetch(new URL(path, origin), init);
   return {
-    calls, begin, login, fetch, statusFor,
+    calls, dispatch,
     async restart() { await mf.dispose(); start(); },
-    send(secret, { app = 'prombee', path = appPath(app, 'feedback'), key = id, payload = { body } } = {}) {
-      return fetch(path, {
-        method: 'POST', body: JSON.stringify(payload),
-        headers: { Authorization: `Bearer ${secret}`, 'Idempotency-Key': key, 'Content-Type': 'application/json' },
-      });
+    async put(key, value) {
+      const ns = await mf.getDurableObjectNamespace('FEEDBACK');
+      await ns.getByName(target).put(key, value);
     },
-    comments: () => calls.filter(url => url.endsWith('/comments')).length,
+    send({ path = endpoint, key = id, payload = JSON.stringify({ body }), headers = {} } = {}) {
+      return dispatch(path, { method: 'POST', body: payload, duplex: 'half',
+        headers: { 'Idempotency-Key': key, 'Content-Type': 'application/json', ...headers } });
+    },
   };
 }
 
-test('PKCE login alone never posts and Prombee sends exact text only to Issue #27', async t => {
+async function check(result, code, status, submissionId = id) {
+  const response = await result;
+  assert.equal(response.status, code, await response.clone().text());
+  assert.deepEqual(await response.json(), { submissionId, status });
+  return response;
+}
+
+test('installation identity posts unchanged text with a hidden receipt and deduplicates across restart', async t => {
   const f = await fixture(t);
-  const secret = await f.login();
-  assert.equal(f.comments(), 0);
-  const initial = await f.send(secret);
-  assert.equal(initial.status, 201);
-  assert.deepEqual(await initial.json(), { status: 'sent', submissionId: id });
-  assert.deepEqual(f.calls.filter(url => url.endsWith('/comments')), [targetUrl]);
+  await f.put('operation:' + id, { actor: 41, hash: 'legacy-hash', status: 'sent' });
+  assert.equal((await f.dispatch('/v2/healthz')).status, 200);
+  await check(f.send(), 201, 'sent');
   await f.restart();
-  assert.equal((await f.send(secret)).status, 200);
-  const reauthorized = await f.login();
-  assert.equal((await f.send(reauthorized)).status, 200);
-  assert.equal((await f.send(reauthorized, { payload: { body: `edited ${body}` } })).status, 409);
-  const wrongAccount = await f.send(await f.login(42));
-  assert.equal(wrongAccount.status, 409);
-  assert.deepEqual(await wrongAccount.json(), { submissionId: id, status: 'wrong_account' });
-  assert.equal(f.comments(), 1);
+  await check(f.send(), 200, 'sent');
+  await check(f.send({ payload: JSON.stringify({ body: 'changed' }) }), 409, 'conflict');
+  assert.deepEqual(f.calls, [{ kind: 'mint' }, { kind: 'post', text: body }]);
 });
 
-test('blocks alternate routing, unknown sessions, callbacks with wrong state, and cancelled logins', async t => {
+test('rejects forged routing, old OAuth protocol, credentials and over-limit requests', async t => {
   const f = await fixture(t);
-  const started = await f.begin();
-  assert.equal((await f.fetch(`/v1/auth/github?state=${'0'.repeat(64)}&code=41`)).status, 400);
-  const swappedState = started.url.searchParams.get('state').replace(/^prombee\./, 'fittee.');
-  assert.equal((await f.fetch(`/v1/auth/github?state=${swappedState}&code=prombee-41`)).status, 400);
-  const validState = started.url.searchParams.get('state');
-  assert.equal((await f.fetch(`/v1/auth/github?state=${validState}&state=${swappedState}&code=prombee-41`)).status, 400);
-  assert.equal((await started.status()).status, 202);
-  assert.equal((await f.send(started.secret)).status, 401);
-  assert.equal((await f.fetch(`/v1/auth/github?state=${started.url.searchParams.get('state')}&error=access_denied`)).status, 400);
-  assert.equal((await started.status()).status, 401);
-  assert.equal((await f.send('ghu_untrustedUserFixtureToken')).status, 401);
-  assert.equal((await f.send('0'.repeat(64))).status, 401);
-  assert.deepEqual(f.calls, []);
-  const secret = await f.login();
-  for (const app of ['bookee', 'fittee']) {
-    assert.equal((await f.statusFor(app, secret)).status, 404);
-    assert.equal((await f.send(secret, { app })).status, 404);
-    assert.equal((await f.fetch(appPath(app, 'auth/start'), { method: 'POST' })).status, 404);
+  for (const path of ['/v1/apps/prombee/feedback', '/v1/apps/prombee/auth/start', '/v1/apps/prombee/auth/session',
+    '/v1/auth/github?code=fixture', '/healthz', '/v2/apps/bookee/feedback', endpoint + '?issue=27',
+    'https://flo-ari-bookee-feedback.prombee-fixture.workers.dev' + endpoint]) {
+    assert.equal((await f.send({ path })).status, 404, path);
   }
-  const health = await f.fetch('/healthz');
-  assert.equal(health.status, 200);
-  assert.deepEqual(await health.json(), { status: 'ok' });
-  assert.equal((await f.send(secret, { path: 'https://other.example.test/v1/apps/prombee/feedback' })).status, 404);
-  assert.equal((await f.send(secret, { path: '/v1/apps/prombee/feedback?issue=99' })).status, 404);
-  assert.equal((await f.send(secret, { path: '/v1/apps/prombee/feedback/99' })).status, 404);
-  assert.equal((await f.send(secret, { path: '/v1/feedback' })).status, 404);
-  assert.equal((await f.send(secret, { app: 'unknown' })).status, 404);
-  assert.equal((await f.fetch(appPath('prombee', 'auth/start'), { method: 'POST', body: '{"app":"fittee"}' })).status, 400);
-  assert.equal((await f.fetch(appPath('prombee', 'auth/start'), { method: 'POST', headers: { Authorization: `Bearer ${secret}` } })).status, 400);
-  assert.equal((await f.send(secret, { key: '../other-issue' })).status, 400);
-  for (const payload of [{ body, issue: 99 }, { body, repo: 'Flo-Ari/fittee' }, { body, app: 'fittee' }, { body: ' '.repeat(300) }, { body: '中'.repeat(6000) }]) {
-    assert.equal((await f.send(secret, { payload })).status, 400);
+  assert.equal((await f.send({ headers: { Authorization: 'Bearer old-session' } })).status, 400);
+  for (const field of ['issue', 'repo', 'url', 'application', 'installationId']) {
+    assert.equal((await f.send({ payload: JSON.stringify({ body, [field]: 'other' }) })).status, 400);
   }
-  assert.equal(f.calls.length, 2);
-});
-
-test('coalesces parallel retries and retains an ambiguous upstream result across restarts', async t => {
-  const { promise: started, resolve: start } = Promise.withResolvers();
-  const { promise: gate, resolve: finish } = Promise.withResolvers();
-  const f = await fixture(t, { post: async () => {
-    start();
-    await gate;
-    return new Response(null, { status: 502 });
+  assert.equal((await f.send({ key: 'invalid' })).status, 400);
+  assert.equal((await f.send({ payload: JSON.stringify({ body: '中'.repeat(5462) }) })).status, 413);
+  assert.equal((await f.send({ payload: '{"body":"abc"}' + ' '.repeat(100_000) })).status, 413);
+  const stream = new ReadableStream({ start(controller) {
+    controller.enqueue(new Uint8Array(100_001));
+    controller.close();
   } });
-  const secret = await f.login();
-  const first = f.send(secret);
-  await Promise.race([started, first.then(() => assert.fail('POST did not reach GitHub fixture'))]);
+  assert.equal((await f.send({ payload: stream })).status, 413);
+  assert.equal((await f.send({ payload: '{"body":"\\ud800"}' })).status, 400);
+  assert.deepEqual(f.calls, []);
+});
+
+test('requires a production-shaped configured origin, valid installation settings and an explicit switch', async t => {
+  for (const config of [{ FEEDBACK_ORIGIN: 'https://another-worker.example.com' }, { GITHUB_INSTALLATION_ID: 'bad' },
+    { GITHUB_APP_PRIVATE_KEY: '' }, { FEEDBACK_ANONYMOUS_ENABLED: 'false' }]) {
+    const f = await fixture(t, { config });
+    assert.equal((await f.dispatch('/v2/healthz')).status, 503);
+    assert.equal((await f.send()).status, 503);
+    assert.deepEqual(f.calls, []);
+  }
+});
+
+test('parallel submissions with the same ID cannot launch a second write', async t => {
+  const posted = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const f = await fixture(t, { post: async () => {
+    posted.resolve();
+    await release.promise;
+    return new Response(null, { status: 201 });
+  } });
+  const first = f.send();
+  await posted.promise;
   try {
-    assert.equal((await f.send(secret)).status, 202);
+    await check(f.send(), 202, 'retry');
+    await check(f.send({ payload: JSON.stringify({ body: 'different' }) }), 409, 'conflict');
   } finally {
-    finish();
+    release.resolve();
   }
-  assert.equal((await first).status, 202);
+  await check(first, 201, 'sent');
+  await check(f.send(), 200, 'sent');
+  assert.equal(f.calls.filter(call => call.kind === 'post').length, 1);
+});
+
+test('lost GitHub receipt reconciles via paginated reads after restart, with no second write', async t => {
+  let comment;
+  const f = await fixture(t, {
+    post: text => {
+      comment = text;
+      return new Response(null, { status: 502 });
+    },
+    list: url => url.searchParams.get('page') === '1'
+      ? Response.json([{ body: 'unrelated' }], { headers: { Link: '<https://api.github.com/fixed>; rel="next"' } })
+      : Response.json([{ body: comment }]),
+  });
+  await check(f.send(), 202, 'retry');
   await f.restart();
-  assert.equal((await f.send(secret)).status, 202);
-  assert.equal(f.comments(), 1);
+  await check(f.send(), 202, 'retry');
+  await check(f.send(), 202, 'retry'); // Cooldown prevents a new GitHub read.
+  await new Promise(resolve => setTimeout(resolve, 5100));
+  await check(f.send(), 200, 'sent');
+  await check(f.send(), 200, 'sent');
+  assert.deepEqual(f.calls.map(call => call.kind), ['mint', 'post', 'mint', 'list', 'mint', 'list']);
 });
 
-test('permits same-ID retry after an expired installation token and replays a definite rejection', async t => {
-  let attempts = 0;
-  const f = await fixture(t, { post: () => new Response(null, { status: attempts++ === 0 ? 401 : 422 }) });
-  const secret = await f.login();
-  assert.equal((await f.send(secret)).status, 503);
-  const rejected = await f.send(secret);
-  assert.equal(rejected.status, 422);
-  assert.deepEqual(await rejected.json(), { status: 'rejected', submissionId: id });
-  assert.equal((await f.send(secret)).status, 422);
-  assert.equal(f.comments(), 2);
+test('an absent comment or an unreadable upstream response leaves the write unconfirmed', async t => {
+  const f = await fixture(t, { post: () => new Response(null, { status: 503 }) });
+  await check(f.send(), 202, 'retry');
+  await check(f.send(), 202, 'retry');
+  assert.deepEqual(f.calls.map(call => call.kind), ['mint', 'post', 'mint', 'list']);
 });
 
-test('respects upstream cooldown and never follows comment redirects', async t => {
-  const throttled = await fixture(t, { post: () => new Response(null, { status: 429, headers: { 'Retry-After': '300' } }) });
-  const secret = await throttled.login();
-  assert.equal((await throttled.send(secret)).status, 429);
-  await throttled.restart();
-  assert.equal((await throttled.send(secret)).status, 429);
-  assert.equal(throttled.comments(), 1);
-
-  const redirected = await fixture(t, { post: () => Response.redirect('https://another.example.test/issues/99/comments') });
-  assert.equal((await redirected.send(await redirected.login())).status, 202);
-  assert.equal(redirected.comments(), 1);
+test('known non-writes allow retries and terminal rejects remain stable', async t => {
+  let status = 401;
+  let mint = 503;
+  const f = await fixture(t, { mintStatus: () => mint, post: () => new Response(null, { status }) });
+  await check(f.send(), 503, 'retry');
+  mint = 201;
+  await check(f.send(), 503, 'retry');
+  status = 422;
+  await check(f.send(), 422, 'rejected');
+  await check(f.send(), 422, 'rejected');
+  assert.deepEqual(f.calls.map(call => call.kind), ['mint', 'mint', 'post', 'mint', 'post']);
 });
 
-test('limits new operations per account across reauthorization', async t => {
+test('GitHub backoff applies to new submissions and a capped day still serves stored receipts', async t => {
+  let status = 201;
+  const f = await fixture(t, { post: () => new Response(null, { status, headers: { 'Retry-After': '90' } }) });
+  await check(f.send(), 201, 'sent');
+  status = 403;
+  assert.equal((await f.send({ key: 'b'.repeat(32) })).headers.get('Retry-After'), '90');
+  assert.equal((await f.send({ key: 'c'.repeat(32) })).status, 429);
+  await f.put('v2:github-retry-after', 0);
+  await f.put('v2:rate:day', { bucket: Math.floor(Date.now() / 86_400_000), count: 60 });
+  await f.restart();
+  await check(f.send(), 200, 'sent');
+  assert.equal((await f.send({ key: 'd'.repeat(32) })).status, 429);
+  assert.equal(f.calls.filter(call => call.kind === 'post').length, 2);
+});
+
+test('enforces the global burst budget under parallel requests from different IPs', async t => {
   const f = await fixture(t);
-  const first = await f.login();
-  const refreshed = await f.login();
-  const other = await f.login(42);
-  const responses = await Promise.all([
-    f.send(first, { key: '1'.repeat(32) }),
-    f.send(refreshed, { key: '2'.repeat(32) }),
-    f.send(first, { key: '3'.repeat(32) }),
-    f.send(other),
-  ]);
-  assert.deepEqual(responses.map(response => response.status).sort(), [201, 201, 201, 429]);
-  assert.equal(f.comments(), 3);
+  const results = await Promise.all(Array.from({ length: 15 }, (_, i) => f.send({
+    key: (i + 1).toString(16).padStart(32, '0'), headers: { 'CF-Connecting-IP': '192.0.2.' + (i + 1) },
+  })));
+  assert.equal(results.filter(response => response.status === 201).length, 12);
+  assert.equal(results.filter(response => response.status === 429).length, 3);
+  assert.equal(f.calls.filter(call => call.kind === 'post').length, 12);
 });
 
-test('the health endpoint accepts only the configured Prombee workers.dev host and performs no upstream calls', async t => {
+test('limits repeated requests from the same connecting IP independently of the write budget', async t => {
   const f = await fixture(t);
-  for (const host of ['https://flo-ari-feedback.prombee-fixture.workers.dev',
-    'https://flo-ari-prombee-feedback.other-fixture.workers.dev']) {
-    assert.equal((await f.fetch(`${host}/healthz`)).status, 404);
+  const request = { payload: '{}', headers: { 'CF-Connecting-IP': '192.0.2.43' } };
+  for (let count = 0; count < 12; count++) {
+    assert.equal((await f.send(request)).status, 400);
   }
-  assert.equal((await f.fetch('/healthz', { method: 'POST' })).status, 405);
-  const health = await f.fetch('/healthz');
-  assert.equal(health.status, 200);
-  assert.deepEqual(await health.json(), { status: 'ok' });
-  assert.deepEqual(f.calls, []);
-
-  const shared = 'https://flo-ari-feedback.prombee-fixture.workers.dev';
-  const wrong = await fixture(t, { origin: shared });
-  assert.equal((await wrong.fetch('/healthz')).status, 503);
-  assert.deepEqual(wrong.calls, []);
+  assert.equal((await f.send(request)).status, 429);
+  await check(f.send({ headers: { 'CF-Connecting-IP': '192.0.2.44' } }), 201, 'sent');
+  assert.equal(f.calls.filter(call => call.kind === 'post').length, 1);
 });
 
-test('a staged deployment reports its HTTPS host with authorization and feedback disabled', async t => {
-  const f = await fixture(t, { configured: false });
-  const health = await f.fetch('/healthz');
-  assert.equal(health.status, 503);
-  assert.deepEqual(await health.json(), { status: 'unconfigured' });
-  assert.equal((await f.fetch(appPath('prombee', 'auth/start'), { method: 'POST' })).status, 503);
-  assert.equal((await f.send('a'.repeat(64))).status, 503);
-  assert.deepEqual(f.calls, []);
-});
 
-test('a second deployment cannot reuse the first deployment’s login or receipt', async t => {
-  const first = await fixture(t);
-  const second = await fixture(t, { origin: 'https://flo-ari-prombee-feedback.other-fixture.workers.dev' });
-  const firstSession = await first.login();
-  assert.equal((await first.send(firstSession)).status, 201);
-  assert.equal((await second.statusFor('prombee', firstSession)).status, 401);
-  assert.equal((await second.send(firstSession)).status, 401);
-  assert.deepEqual(second.calls, []);
-  assert.equal((await second.send(await second.login())).status, 201);
-  assert.equal(first.comments(), 1);
-  assert.equal(second.comments(), 1);
+test('fresh desktop and mobile clients send to the Worker and recover lost receipts', {
+  skip: !process.env.PROMBEE_FEEDBACK_E2E, timeout: 90_000,
+}, async t => {
+  const posts = [];
+  const requests = [];
+  let dropWorkerReply = false;
+  const f = await fixture(t, {
+    post: text => {
+      posts.push(text);
+      return new Response(null, { status: posts.length === 1 ? 502 : 201 });
+    },
+    list: () => Response.json(posts.map(body => ({ body }))),
+  });
+  const bridge = createServer(async (request, response) => {
+    try {
+      assert.equal(request.url, endpoint);
+      assert.equal(request.method, 'POST');
+      assert.equal(request.headers.authorization, undefined);
+      assert.equal(request.headers.cookie, undefined);
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const raw = Buffer.concat(chunks);
+      const payload = JSON.parse(raw);
+      assert.deepEqual(Object.keys(payload), ['body']);
+      const key = request.headers['idempotency-key'];
+      assert.match(key, /^[a-f0-9]{32}$/);
+      requests.push({ key, body: payload.body });
+      const upstream = await f.send({ key, payload: raw });
+      if (dropWorkerReply && upstream.status === 201) {
+        dropWorkerReply = false;
+        response.destroy();
+        return;
+      }
+      response.writeHead(upstream.status, Object.fromEntries(upstream.headers));
+      response.end(await upstream.text());
+    } catch (error) {
+      response.writeHead(500);
+      response.end(String(error));
+    }
+  });
+  const androidEndpoint = process.env.PROMBEE_FEEDBACK_ANDROID_CDP;
+  await new Promise((resolve, reject) => {
+    bridge.once('error', reject);
+    bridge.listen(androidEndpoint ? 48727 : 0, '127.0.0.1', resolve);
+  });
+  t.after(() => new Promise(resolve => bridge.close(resolve)));
+
+  for (const mode of ['desktop', 'mobile']) await t.test(mode, async scenario => {
+    const mobile = mode === 'mobile';
+    const native = mobile && androidEndpoint;
+    const url = native ? null : await clientHost(scenario, mode, bridge.address().port);
+    const page = await browser(scenario, mobile, native);
+    if (url) await page.navigate(url);
+    const $ = id => `document.getElementById('${id}')`;
+    const openFeedback = async () => {
+      await until(() => page.eval('!!window.prombeeReady'));
+      await page.eval(`
+        if (document.body.dataset.page !== 'feedback') {
+          if (${$('feedbackTab')}.getBoundingClientRect().width === 0) ${$('settingsTab')}.click();
+          ${$('feedbackTab')}.click();
+        }
+      `);
+      await until(() => page.eval(`${$('feedbackTarget')}.textContent.includes('Flo-Ari/Prombee #27')`));
+      assert.equal(await page.eval(`${$('feedbackDraft')}.placeholder`), '请编辑您使用本应用的意见和建议，我会尽快更新');
+      assert.equal(await page.eval(`!!${$('authorizeFeedback')}`), false);
+      assert.equal(await page.eval(`${$('feedbackDraft')}.getBoundingClientRect().right <= innerWidth`), true);
+    };
+    await openFeedback();
+    const original = `  ${mode} 建议 😃\n\n保留原文  \n`;
+    await page.eval(`
+      ${$('feedbackDraft')}.value = ${JSON.stringify(original)};
+      ${$('feedbackDraft')}.dispatchEvent(new Event('input', { bubbles: true }));
+    `);
+    assert.equal(requests.length, mobile ? 2 : 0);
+    if (mobile) dropWorkerReply = true;
+    await page.eval(`${$('sendFeedback')}.click()`);
+    await until(() => page.eval(`${$('feedbackStatus')}.textContent === '发送结果未确认，可重试'`));
+    await page.reload();
+    await openFeedback();
+    assert.equal(await page.eval(`${$('feedbackDraft')}.value`), original);
+    assert.equal(await page.eval(`${$('feedbackDraft')}.readOnly`), true);
+    await page.eval(`${$('sendFeedback')}.click()`);
+    await until(() => page.eval(`${$('feedbackStatus')}.textContent === '已公开发送'`));
+    assert.equal(await page.eval(`${$('feedbackDraft')}.value`), '');
+    const [first, retry] = requests.slice(-2);
+    assert.deepEqual(first, retry);
+    assert.equal(first.body, original);
+    assert.equal(posts.filter(text => text.endsWith(original)).length, 1);
+    if (!native) {
+      await page.navigate('about:blank');
+      await until(() => page.eval("location.href === 'about:blank'"));
+    }
+  });
+  assert.deepEqual(f.calls.map(call => call.kind), ['mint', 'post', 'mint', 'list', 'mint', 'post']);
 });

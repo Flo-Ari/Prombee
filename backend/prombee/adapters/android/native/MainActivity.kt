@@ -247,11 +247,6 @@ class MainActivity : Activity() {
 
     // Called only by the embedded, authenticated Python API, never by arbitrary JS.
     inner class NativeHooks {
-        private val feedbackSessions by lazy { FeedbackSessionStore(applicationContext) }
-
-        fun readFeedbackSession(origin: String) = feedbackSessions.load(origin)
-        fun saveFeedbackSession(origin: String, secret: String) = feedbackSessions.save(origin, secret)
-        fun clearFeedbackSession(origin: String) = feedbackSessions.clear(origin)
         @Suppress("DEPRECATION")
         fun applications(): String {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)

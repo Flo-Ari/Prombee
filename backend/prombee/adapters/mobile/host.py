@@ -14,8 +14,8 @@ import secrets
 import tempfile
 
 from ... import __version__
-from ..feedback_storage import AndroidSessionStore
 from ...services.application import ApplicationServices
+from ...services.feedback import MAX_FEEDBACK_REQUEST_BYTES
 from ...services.library import ConflictError
 
 MAX_BODY = 20 * 1024 * 1024
@@ -30,8 +30,7 @@ class MobileHost:
         self.root = Path(root).resolve()
         self.data = Path(data).resolve()
         self.token = secrets.token_urlsafe(32)
-        self.services = ApplicationServices(self.root, self.data, dev=True, picker=self.pick,
-                                            feedback_store=lambda origin: AndroidSessionStore(native, origin) if native else None)
+        self.services = ApplicationServices(self.root, self.data, dev=True, picker=self.pick)
         if self.native: self.services.publish_file = self.publish
         owner = self
         class Handler(BaseHTTPRequestHandler):
@@ -137,6 +136,8 @@ class MobileHost:
                             if request.command != 'POST': return self.reply(request, 404, {'error': 'Not found'})
                             if request.headers.get_content_type() != 'application/json':
                                 return self.reply(request, 415, {'error': 'JSON required'})
+                            if size > MAX_FEEDBACK_REQUEST_BYTES:
+                                return self.reply(request, 413, {'error': 'Feedback request too large'})
                         if not 0 < size <= MAX_BODY: raise ValueError('请求大小无效')
                         payload = json.loads(request.rfile.read(size))
                         value = self.native_action(payload) if resource == 'native' else self.services.write(resource, payload)

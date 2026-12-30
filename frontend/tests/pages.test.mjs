@@ -788,7 +788,7 @@ test("desktop feedback shows the fixed target and preserves the draft with sendi
   assert.equal(draft.value, "  桌面反馈草稿\n");
   await waitFor(() => $("feedbackStatus").textContent === "反馈暂不可发送");
   assert.equal($("feedbackTarget").textContent, "GitHub · Flo-Ari/Prombee #27");
-  assert.equal($("authorizeFeedback").hidden, true);
+  assert.equal($("authorizeFeedback"), null);
   assert.equal($("sendFeedback").disabled, true);
   $("editorTab").click();
 });

@@ -9,7 +9,6 @@ BuildArch:      noarch
 Requires:       python3 >= 3.10
 Requires:       python3-fastapi
 Requires:       python3-uvicorn
-Requires:       python3-keyring
 Requires:       python3-gobject
 Requires:       xprop
 Requires:       polkit

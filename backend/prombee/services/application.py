@@ -23,7 +23,7 @@ class PathPicker(Protocol):
 
 class ApplicationServices:
     def __init__(self, root: Path, data_dir: Path, *, dev: bool = False,
-                 picker: PathPicker | None = None, feedback_store=None):
+                 picker: PathPicker | None = None):
         self.root, self.data_dir, self.dev = Path(root), Path(data_dir), dev
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.library = Library(self.root, self.data_dir, valid)
@@ -35,7 +35,7 @@ class ApplicationServices:
         self.common.migrate(legacy)
         self.attachments = Attachments(self.data_dir)
         self.display = DisplayPreferences(self.data_dir)
-        self.feedback = Feedback.load(self.root, draft_path=self.data_dir / 'feedback-draft.json', store_factory=feedback_store)
+        self.feedback = Feedback.load(self.root, draft_path=self.data_dir / 'feedback-draft.json')
         self.floating = FloatingPreferences(self.data_dir)
         self.other = OtherSettings(self.data_dir)
         self.shortcuts = Shortcuts(self.data_dir)
@@ -111,7 +111,7 @@ class ApplicationServices:
             return result
         if resource == 'display': return self.display.save(payload)
         if resource == 'feedback':
-            return self.feedback.action(payload, lambda url: self.other.targets.activate({'kind': 'url', 'url': url}))
+            return self.feedback.action(payload)
         if resource == 'shortcuts': return self.shortcuts.save(payload)
         if resource == 'update': return self.updater.action(payload.get('action'))
         if resource == 'picker':
