@@ -3,6 +3,8 @@ import { isMobile } from "./platform";
 // Keep native select elements as the data model; render one consistent accessible popup.
 export function mountDropdowns(root = document) {
   const controls = new Map();
+  const markers = new WeakMap();
+  let popupId = 0;
   let unsavedSetId: string | null = null;
   function addStatusDot(button: HTMLButtonElement) {
     const dot = document.createElement("span");
@@ -139,7 +141,7 @@ export function mountDropdowns(root = document) {
         control.paint();
         close();
         if (control.searchInput) control.searchInput.focus();
-        else if (control.select.id !== "headingLevel") control.trigger.focus();
+        else if (control.select.id !== "headingLevel" && !control.select.matches(".marker-level")) control.trigger.focus();
       };
       control.popup.append(button);
     }
@@ -158,7 +160,8 @@ export function mountDropdowns(root = document) {
       .findIndex((option: HTMLElement) => option.dataset.value === control.select.value)));
   }
   function enhance(select) {
-    if (controls.has(select) || select.hasAttribute("data-native")) return;
+    const registry = select.matches(".marker-level") ? markers : controls;
+    if (registry.has(select) || select.hasAttribute("data-native")) return;
     const shell = document.createElement("span");
     shell.className = "select-shell";
     shell.dataset.selectId = select.id;
@@ -190,7 +193,7 @@ export function mountDropdowns(root = document) {
     const popup = document.createElement("div");
     popup.className = "dropdown-popup";
     popup.role = "listbox";
-    popup.id = (select.id || "select-" + controls.size) + "-popup";
+    popup.id = (select.id || "select-" + popupId++) + "-popup";
     trigger.setAttribute("aria-controls", popup.id);
     let searchInput: HTMLInputElement | null = null;
     if (select.id === "copyJumpTarget") {
@@ -218,7 +221,7 @@ export function mountDropdowns(root = document) {
       searchInput,
       paint: () => {},
     };
-    controls.set(select, control);
+    registry.set(select, control);
     const paint = () => {
       const option = select.selectedOptions[0];
       label.textContent = select.id === "listType" && isMobile ? t("序号") : option?.dataset.shortLabel || option?.textContent || "";

@@ -36,6 +36,7 @@ export function WindowHeader() {
   const addRound = <button id="newDoc" aria-label={t("新建")} title={t("新建")}>＋</button>;
   const rounds = <select id="documents" aria-label={t("切换文档")}></select>;
   const removeRound = <button id="deleteRound" aria-label={t("删除")} title={t("删除")}>−</button>;
+  const recentSets = <select id="recentSets" aria-label={t("最近使用的提示词集")}></select>;
   const pageTabs = (
     <>
       <button id="compare" role="tab" aria-controls="comparePanel"
@@ -89,24 +90,25 @@ export function WindowHeader() {
             <path d="m5 12 4 4L20 5"></path>
           </svg>
         </button>
-        {!isMobile && templateTab}
-        {isMobile
-          ? <div className="round-controls">{removeRound}{rounds}{addRound}</div>
-          : <>{addRound}{rounds}{removeRound}</>}
-        <span className="separator header-separator" aria-hidden="true"></span>
-        {!isMobile && libraryTab}
-        <select id="recentSets" aria-label={t("最近使用的提示词集")}></select>
-        <span className="separator header-separator" aria-hidden="true"></span>
+        {libraryTab}
         {isMobile ? (
-          <div className="window-page-tabs">
-            {libraryTab}
-            {templateTab}
-            {pageTabs}
-            <button id="updatesTab" role="tab" aria-controls="updatesPanel">{t("\n              更新")}<span className="update-dot" aria-hidden="true"></span>
-            </button>
+          <>
+            <div className="round-controls">{removeRound}{rounds}{addRound}</div>
+            {recentSets}
+            <div className="window-page-tabs">
+              {templateTab}
+              {pageTabs}
+              <button id="updatesTab" role="tab" aria-controls="updatesPanel">{t("更新")}<span className="update-dot" aria-hidden="true" /></button>
+            </div>
             {settingsButton}
-          </div>
-        ) : pageTabs}
+          </>
+        ) : (
+          <>
+            {recentSets}
+            <span className="separator header-separator" aria-hidden="true" />
+            {templateTab}{addRound}{rounds}{removeRound}{pageTabs}
+          </>
+        )}
         <div className="spacer drag-space" aria-hidden="true"></div>
       </div>
       <div className="window-controls">

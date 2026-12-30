@@ -121,8 +121,8 @@ export function createLibraryUI({
   function popup(anchor, items) {
     document.querySelector(".library-popover")?.remove();
     const box = el("div", undefined, "library-popover");
-    for (const [label, callback] of items) {
-      const b = el("button", label);
+    for (const [label, callback, style] of items) {
+      const b = el("button", label, style);
       b.onclick = () => {
         box.remove();
         run(callback)();
@@ -131,9 +131,14 @@ export function createLibraryUI({
     }
     document.body.append(box);
     const r = anchor.getBoundingClientRect();
-    box.style.left = Math.max(8, Math.min(r.left, innerWidth - 180)) + "px";
-    box.style.top =
-      Math.min(r.bottom + 4, innerHeight - box.offsetHeight - 8) + "px";
+    const { width, height, offsetLeft, offsetTop } = window.visualViewport ?? {
+      width: innerWidth, height: innerHeight, offsetLeft: 0, offsetTop: 0,
+    };
+    box.style.maxWidth = Math.max(0, width - 16) + "px";
+    box.style.maxHeight = Math.min(height * .6, Math.max(0, height - 16)) + "px";
+    const menu = box.getBoundingClientRect();
+    box.style.left = Math.max(offsetLeft + 8, Math.min(r.left, offsetLeft + width - menu.width - 8)) + "px";
+    box.style.top = Math.max(offsetTop + 8, Math.min(r.bottom + 4, offsetTop + height - menu.height - 8)) + "px";
   }
   document.addEventListener("pointerdown", (e) => {
     if (
@@ -168,11 +173,10 @@ export function createLibraryUI({
       placeholder.disabled = true;
       $("recentSets").prepend(placeholder);
     }
-    const temporary = el("option", t("新建词集"));
+    const temporary = el("option", t("临时词集"));
     temporary.value = "__temporary__";
     temporary.dataset.action = "createTemporarySet";
-    if (isMobile) $("recentSets").prepend(temporary);
-    else $("recentSets").append(temporary);
+    $("recentSets").prepend(temporary);
     $("recentSets").value = selected || "";
     $("recentSets").disabled = false;
     onLocation(recent.find((s) => s.id === selected));
@@ -207,7 +211,7 @@ export function createLibraryUI({
                       act({ action: "renameGroup", id: g.id, name }),
                     ),
                 ],
-                [t("删除"), () => act({ action: "deleteGroup", id: g.id })],
+                [t("删除"), () => act({ action: "deleteGroup", id: g.id }), "library-delete"],
               ]),
         ]);
       row.append(name, menu);
@@ -293,10 +297,28 @@ export function createLibraryUI({
         if (value.path)
           await act({ action: "saveAsSet", id: s.id, path: value.path });
       });
-      const remove = el("button", t("删除"));
+      const remove = el("button", t("删除"), "library-delete");
       remove.title = t("从词集管理移除，保留 TXT 文件");
       remove.onclick = run(() => act({ action: "deleteSet", id: s.id }));
-      actions.append(group, jump, saveAs, remove);
+      actions.append(group, jump, saveAs);
+      if (!isMobile) {
+        const move = el("button", t("移动到"));
+        move.title = t("将原 TXT 文件移动到另一个文件夹");
+        move.onclick = run(async () => {
+          move.disabled = true;
+          try {
+            const { path } = await request("/api/picker", {
+              kind: "folder",
+              initial: s.path.replace(/[^/\\]+$/, ""),
+            });
+            if (path) await act({ action: "moveSet", id: s.id, folder: path });
+          } finally {
+            move.disabled = false;
+          }
+        });
+        actions.append(move);
+      }
+      actions.append(remove);
       const line = el("div", undefined, "set-name-line");
       line.append(name, actions);
       info.prepend(line);

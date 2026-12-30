@@ -97,7 +97,7 @@ let multi = false,
   selected = new Set<string>();
 let page = "editor",
   previewSource = null;
-const sharedSettingsPages = ["other", "roles", "language", "feedback"];
+const sharedSettingsPages = ["other", "roles", "language", "speech", "feedback"];
 const settingsPages = isMobile ? sharedSettingsPages : ["shortcuts", "floating", "updates", ...sharedSettingsPages];
 let lastSettingsPage = isMobile ? "other" : "shortcuts";
 let previousPage = "editor";
@@ -171,7 +171,7 @@ const speech = bindSpeech({
     changed();
   },
 });
-mountSpeechSettings();
+const speechSettingsUI = mountSpeechSettings(dropdowns.sync);
 function remember() {
   if (!state) return;
   const copy = JSON.stringify(doc());
@@ -282,16 +282,20 @@ function applyTheme() {
   $("size").value = String(isMobile ? mobileSize : state.size);
   $("font").value = state.font;
 }
+function revealEntry(nodes: Entry[], index: number) {
+  if (!foldedNodes(nodes).has(nodes[index].id)) return false;
+  for (let i = 0; i < index; i++) {
+    if (nodes[i].kind === "heading" && nodes[i].collapsed && scopeEnd(nodes, i) > index)
+      nodes[i].collapsed = false;
+  }
+  return true;
+}
 const outline = mountOutline(id => {
   if (!editing()) return;
   const nodes = doc().nodes;
   const index = nodes.findIndex(node => node.id === id);
   if (index < 0) return;
-  if (foldedNodes(nodes).has(id)) {
-    for (let i = 0; i < index; i++) {
-      if (nodes[i].kind === "heading" && nodes[i].collapsed && scopeEnd(nodes, i) > index)
-        nodes[i].collapsed = false;
-    }
+  if (revealEntry(nodes, index)) {
     render();
     changed();
   }
@@ -871,6 +875,16 @@ $("menuAddItem").onclick = () => {
 };
 for (const b of $("headingMenu").querySelectorAll<HTMLElement>("[data-level]"))
   b.onclick = () => addHeading(Number(b.dataset.level));
+function atEntryStart(el: HTMLElement) {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || !selection.isCollapsed) return false;
+  const caret = selection.getRangeAt(0);
+  if (!el.contains(caret.startContainer)) return false;
+  const prefix = document.createRange();
+  prefix.selectNodeContents(el);
+  prefix.setEnd(caret.startContainer, caret.startOffset);
+  return !prefix.toString() && !prefix.cloneContents().querySelector("br, img");
+}
 function editKey(e, n, el) {
   if (e.isComposing || e.defaultPrevented) return;
   if (isMobile && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && /^(b|i)$/i.test(e.key)) {
@@ -902,16 +916,18 @@ function editKey(e, n, el) {
   if (combo && combo === bindings.enterEntry) {
     e.preventDefault();
     if (e.repeat) return;
-    if (mergeMarkdown(n.id)) {
+    const nodes = doc().nodes,
+      index = nodes.indexOf(n);
+    const before = !isMobile && atEntryStart(el);
+    if (!before && mergeMarkdown(n.id)) {
       const nodes = doc().nodes,
         index = nodes.findIndex((node) => node.id === n.id);
       const next = nodes[index + 1] || nodes[index];
       focus(next.id, true);
       return;
     }
-    const nodes = doc().nodes,
-      index = nodes.indexOf(n);
     if (
+      !before &&
       n.kind === "heading" &&
       nodes[index + 1]?.kind === "item" &&
       !plain(nodes[index + 1].html).trim()
@@ -920,9 +936,9 @@ function editKey(e, n, el) {
       return;
     }
     remember();
-    let next = makeNode();
+    const next = makeNode();
     if (n.listType) next.listType = n.listType;
-    if (n.kind === "item") {
+    if (!before && n.kind === "item") {
       const s = window.getSelection();
       if (s.rangeCount) {
         const range = s.getRangeAt(0);
@@ -937,7 +953,8 @@ function editKey(e, n, el) {
         n.html = cleanHTML(el.innerHTML);
       }
     }
-    nodes.splice(index + 1, 0, next);
+    nodes.splice(before ? index : index + 1, 0, next);
+    if (before) revealEntry(nodes, index);
     render();
     focus(next.id);
     changed();
@@ -1356,6 +1373,8 @@ function switchPage(next: string, roundId?: string) {
   closeMenu();
   integrateCurrent();
   render();
+  if (page === "speech") speechSettingsUI.show();
+  else speechSettingsUI.hide();
   if (page === "feedback") void feedbackUI.show();
   if (editing()) restoreEditorView(view);
   else document.querySelector("main").scrollTop = 0;
@@ -1396,6 +1415,7 @@ function updatePages() {
   $("shortcutsPanel").hidden = page !== "shortcuts";
   $("floatingPanel").hidden = page !== "floating";
   $("updatesPanel").hidden = page !== "updates";
+  $("speechSettings").hidden = page !== "speech";
   $("otherPanel").hidden = page !== "other";
   $("feedbackPanel").hidden = page !== "feedback";
   $("rolesPanel").hidden = page !== "roles";
@@ -1409,6 +1429,7 @@ function updatePages() {
     ["shortcutsTab", "shortcuts"],
     ["floatingButton", "floating"],
     ["updatesTab", "updates"],
+    ["speechSettingsTab", "speech"],
     ["otherTab", "other"],
     ["feedbackTab", "feedback"],
     ["rolesTab", "roles"],
@@ -1795,6 +1816,10 @@ $("otherTab").onclick = () => {
   lastSettingsPage = "other";
   switchPage("other");
   otherUI.show();
+};
+$("speechSettingsTab").onclick = () => {
+  lastSettingsPage = "speech";
+  switchPage("speech");
 };
 const feedbackUI = mountFeedback();
 $("feedbackTab").onclick = () => {

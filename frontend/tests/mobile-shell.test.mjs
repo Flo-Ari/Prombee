@@ -36,7 +36,7 @@ test('mobile keeps pages visible and formatting disclosure preserves the mounted
  assert.ok(document.querySelector('#settingsTab svg[aria-hidden="true"]'));
  const language = document.getElementById('interfaceLanguage');
  assert.equal(language.labels[0].textContent, '界面语言');
- assert.ok(language.hasAttribute('data-native'));
+ assert.ok(!language.hasAttribute('data-native'));
  assert.deepEqual([...language.options].map(option => [option.value, option.lang, option.text]),
    [['zh-CN','zh-CN','简体中文'],['zh-Hant','zh-Hant','繁體中文'],
     ['en-US','en-US','American English'],['en-GB','en-GB','British English']]);
@@ -49,14 +49,16 @@ test('mobile keeps pages visible and formatting disclosure preserves the mounted
 
 test('the mobile marker changes the select model and keeps the entry focused',async()=>{
  const {renderEntries}=await import('../src/components/EditorEntries.tsx');
+ const {mountDropdowns}=await import('../src/editor/dropdowns.ts');
  const root=createRoot(document.getElementById('root'));flushSync(()=>root.render(React.createElement(AppShell)));
  const paper=document.getElementById('paper');const model=document.getElementById('headingLevel');let requested;
  model.onchange=()=>{requested=model.value};
  const entry={id:'phone-entry',kind:'item',level:1,html:'正在编辑'};
  const props={nodes:[entry],folded:new Set(),selected:new Set(),multi:false,common:false,emptyLabel:'',actions:{bindContent(n,field){field.innerHTML=n.html},bindRow(){},title:x=>x}};
  renderEntries(paper,props);
- const marker=paper.querySelector('.marker-level');assert.ok(marker.hasAttribute('data-native'));
- marker.value='2';marker.dispatchEvent(new window.Event('change',{bubbles:true}));
+ mountDropdowns();
+ paper.querySelector('.marker-control .dropdown-trigger').click();
+ document.querySelector('.dropdown-popup [data-value="2"]').click();
  assert.equal(requested,'2');assert.equal(document.activeElement,paper.querySelector('.content'));
  flushSync(()=>root.unmount());
 });

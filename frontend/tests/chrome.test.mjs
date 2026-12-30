@@ -19,7 +19,11 @@ test("unified window-header preserves control order and drags only blank space",
   assert.equal(document.querySelectorAll(".window-header").length, 1);
   assert.equal(document.querySelector(".window-drag,.pywebview-drag-region"), null);
   assert.equal($("editorTab").nextElementSibling, $("copy"));
-  assert.equal($("copy").nextElementSibling, $("template"));
+  assert.equal($("copy").nextElementSibling, $("libraryTab"));
+  assert.equal($("libraryTab").nextElementSibling, $("recentSets"));
+  assert.ok($("recentSets").nextElementSibling.matches(".header-separator"));
+  assert.equal(header.querySelectorAll(".header-separator").length, 1);
+  assert.equal($("recentSets").nextElementSibling.nextElementSibling, $("template"));
   assert.ok(!$("commonTab").nextElementSibling.classList.contains("separator"));
   assert.equal($("settingsTab").parentElement, $("minimizeWindow").parentElement);
   assert.equal($("theme").nextElementSibling,$("minimizeWindow"));

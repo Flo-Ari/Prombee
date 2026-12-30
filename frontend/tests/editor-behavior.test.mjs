@@ -110,6 +110,26 @@ function key(f, key, extra = {}) {
   );
 }
 
+test("desktop Enter at the start inserts and focuses an empty row above headings and body entries", async () => {
+  await waitFor(() => !!field("h"));
+  for (const id of ["h", "a", "sub", "c"]) {
+    const original = caret(id, false);
+    const content = original.innerHTML;
+    key(original, "Enter");
+    const inserted = field(id).closest(".row").previousElementSibling;
+    assert.ok(inserted?.classList.contains("item"));
+    assert.equal(inserted.querySelector(".content").innerHTML, "");
+    assert.equal(document.activeElement, inserted.querySelector(".content"));
+    assert.equal(field(id).innerHTML, content);
+    $("undo").click();
+    assert.equal(field(inserted.dataset.id), null);
+  }
+  const original = caret("a");
+  key(original, "Enter");
+  assert.equal(document.activeElement, field("a").closest(".row").nextElementSibling.querySelector(".content"));
+  $("undo").click();
+});
+
 test("list scope works on a heading subtree and all entries without an active row", () => {
   $("listType").value = "all-ordered";
   $("listType").dispatchEvent(new window.Event("change"));

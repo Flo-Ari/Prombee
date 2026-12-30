@@ -750,7 +750,10 @@ test("editing tabs restore independent caret, scroll and multi-selection state",
 
 test("header follows editor and floating entry order; successful copy fills its button", async () => {
   assert.equal($("copy").previousElementSibling, $("editorTab"));
-  assert.equal($("template").previousElementSibling, $("copy"));
+  assert.equal($("libraryTab").previousElementSibling, $("copy"));
+  assert.equal($("libraryTab").nextElementSibling.dataset.selectId, "recentSets");
+  assert.ok($("template").previousElementSibling.matches(".header-separator"));
+  assert.equal($("recentSets").firstElementChild.textContent, "临时词集");
   assert.equal($("floatingButton").previousElementSibling, $("shortcutsTab"));
   assert.equal($("size").nextElementSibling, $("bold"));
   assert.ok($("voiceInput").querySelector("svg"));

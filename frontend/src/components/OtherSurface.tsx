@@ -6,15 +6,10 @@ export function OtherSurface() {
       id="otherPanel"
       className="settings-card"
       role="tabpanel"
-      aria-label={isMobile ? t("设置") : t("其他设置")}
+      aria-labelledby="otherTab"
       hidden={true}
     >
       <h2>{isMobile ? t("设置") : t("其他")}</h2>
-      <div className="setting-options" role="tablist" aria-label={t("其他设置")}>
-        <button id="otherGeneralTab" role="tab" aria-selected="true" aria-controls="otherGeneral">{t("常规")}</button>
-        <button id="speechSettingsTab" role="tab" aria-selected="false" aria-controls="speechSettings">{t("语音")}</button>
-      </div>
-      <div id="otherGeneral" role="tabpanel" aria-labelledby="otherGeneralTab">
       <section className="other-section agent-settings">
         <h3>{t("技能")}</h3>
         <select id="targetAgent" aria-label={t("目标智能体")}>
@@ -112,25 +107,6 @@ export function OtherSurface() {
         {t("\n          清除用户数据\n        ")}
       </button>
       <p id="otherStatus" role="status" aria-live="polite"></p>
-      </div>
-      <section id="speechSettings" className="other-section" role="tabpanel" aria-labelledby="speechSettingsTab" hidden>
-        <label htmlFor="speechLanguage">{t("识别语言")}</label>
-        <select id="speechLanguage" data-native="">
-          <option value="auto">{t("跟随界面语言")}</option>
-          <option value="zh">{t("中文")}</option>
-          <option value="en">{t("英语")}</option>
-        </select>
-        <p>{t("下载模型后可离线听写。点击语音输入开始，再点一次识别。")}</p>
-        {[["zh", "中文"], ["en", "英语"]].map(([id, label]) =>
-          <div className="speech-model setting-options" data-speech-model={id} key={id}>
-            <span>{t(label)}</span>
-            <button type="button">{t("下载模型")}</button>
-            <progress aria-label={t("模型下载进度")} hidden />
-            <span role="status"></span>
-          </div>
-        )}
-        <p id="speechSettingsStatus" role="status"></p>
-      </section>
     </section>
   );
 }

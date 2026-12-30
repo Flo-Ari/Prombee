@@ -87,7 +87,7 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
         )}
         <label className="marker-control">
           <span className="marker" aria-hidden="true" />
-          {(isMobile || node.kind === "heading") && <select data-native="" className="marker-level" aria-label={t("修改条目等级")} value={node.kind === "heading" ? node.level : 0} onChange={event => {
+          <select data-native={isMobile ? undefined : ""} className="marker-level" title={t("修改条目等级")} aria-label={t("修改条目等级")} value={node.kind === "heading" ? node.level : 0} onChange={event => {
             content.current!.focus();
             const model = document.getElementById("headingLevel") as HTMLSelectElement;
             model.value = event.currentTarget.value;
@@ -95,7 +95,7 @@ function EntryRow({ node, state }: { node: Entry; state: EntriesProps }) {
           }}>
             <option value="0">{t("正文")}</option>
             {[1,2,3,4,5,6].map(level => <option key={level} value={level}>H{level}</option>)}
-          </select>}
+          </select>
         </label>
       </div>
       <div

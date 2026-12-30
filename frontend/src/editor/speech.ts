@@ -43,7 +43,7 @@ export function bindSpeech({
     if (stopping || system) return;
     if (!systemFallback) {
       finish();
-      notify(t("设备没有可用的语音服务，请在其他 → 语音下载模型"));
+      notify(t("设备没有可用的语音服务，请在设置 → 语音下载模型"));
       return;
     }
     system = true;
@@ -55,7 +55,7 @@ export function bindSpeech({
     } catch {
       system = false;
       finish();
-      notify(t(offline ? "设备没有可用的语音服务，请在其他 → 语音下载模型" : "语音输入不可用"));
+      notify(t(offline ? "设备没有可用的语音服务，请在设置 → 语音下载模型" : "语音输入不可用"));
     }
   };
   button.onmousedown = (event) => event.preventDefault();

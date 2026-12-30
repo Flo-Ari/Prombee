@@ -51,6 +51,8 @@ interface Elements {
   shortcutsTab: HTMLButtonElement;
   floatingButton: HTMLButtonElement;
   updatesTab: HTMLButtonElement;
+  speechSettingsTab: HTMLButtonElement;
+  speechSettings: HTMLElement;
   otherTab: HTMLButtonElement;
   otherPanel: HTMLElement;
   feedbackTab: HTMLButtonElement;

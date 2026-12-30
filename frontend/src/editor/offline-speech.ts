@@ -1,8 +1,9 @@
 import { interfaceLanguage, t } from "./i18n";
 
 type Language = "en" | "zh";
-type ModelState = { state: "missing" | "downloading" | "preparing" | "ready" | "error"; bytes?: number; total?: number; error?: string };
-type Settings = { language: "auto" | Language; models: Record<Language, ModelState> };
+type Model = Language | "en-in" | "ja" | "custom";
+type ModelState = { state: "missing" | "downloading" | "preparing" | "ready" | "error"; bytes?: number; total?: number; error?: string; archiveId?: string };
+type Settings = { language: "auto" | Language; model: "auto" | Model; customUrl: string; models: Record<Model, ModelState> };
 
 async function speechSettings(payload?: object): Promise<Settings> {
   const response = await fetch("/api/speech", payload && {
@@ -11,79 +12,131 @@ async function speechSettings(payload?: object): Promise<Settings> {
     body: JSON.stringify(payload),
   });
   const value = await response.json();
-  if (!response.ok) throw Error(value.error || t("语音设置不可用"));
+  if (!response.ok) throw Error(value.error || "语音设置不可用");
   return value;
 }
 
-export function mountSpeechSettings() {
-  const tab = document.querySelector<HTMLButtonElement>("#speechSettingsTab");
-  if (!tab) return;
-  const general = document.querySelector<HTMLButtonElement>("#otherGeneralTab");
-  const audio = document.getElementById("speechSettings");
-  const preferences = document.getElementById("otherGeneral");
+function resolvedLanguage(language: Settings["language"]): Language {
+  return language === "auto" ? (interfaceLanguage.startsWith("zh") ? "zh" : "en") : language;
+}
+
+export function mountSpeechSettings(syncDropdowns: () => void) {
   const language = document.querySelector<HTMLSelectElement>("#speechLanguage");
+  const model = document.querySelector<HTMLSelectElement>("#speechModel");
+  const url = document.querySelector<HTMLInputElement>("#speechModelUrl");
+  const source = document.getElementById("speechCustomSource");
+  const form = document.querySelector<HTMLFormElement>("#speechDownload");
+  const button = document.querySelector<HTMLButtonElement>("#speechDownloadButton");
+  const progress = document.querySelector<HTMLProgressElement>("#speechDownloadProgress");
+  const status = document.getElementById("speechModelStatus");
   const feedback = document.getElementById("speechSettingsStatus");
+  let saved: Settings | undefined;
+  let visible = false;
+  let pending = false;
+  let requestId = 0;
   let timer: ReturnType<typeof setTimeout>;
-  const localModels = [...audio.querySelectorAll<HTMLElement>("[data-speech-model]")];
-  function paint(settings: Settings) {
-    language.value = settings.language;
-    let busy = false;
-    for (const row of localModels) {
-      const value = settings.models[row.dataset.speechModel];
-      const status = row.querySelector("[role=status]");
-      const progress = row.querySelector("progress");
-      const button = row.querySelector("button");
-      const active = ["preparing", "downloading"].includes(value.state);
-      busy ||= active;
-      button.hidden = value.state === "ready";
-      button.disabled = active;
-      button.textContent = t(value.state === "error" ? "重新下载" : "下载模型");
-      progress.hidden = !active;
-      if (value.total && value.state === "downloading") {
-        progress.max = value.total;
-        progress.value = value.bytes;
-      } else progress.removeAttribute("value");
-      const text = {
-        missing: "尚未下载", downloading: "正在下载模型", preparing: "正在准备模型",
-        ready: "可离线识别", error: "模型下载失败",
-      }[value.state];
-      status.textContent = t(text) + (value.error ? " · " + t(value.error) : "");
-    }
-    clearTimeout(timer);
-    if (busy && !audio.hidden) timer = setTimeout(() => void update(), 500);
+
+  function currentModel() {
+    return model.value === "auto" ? resolvedLanguage(language.value as Settings["language"]) : model.value as Model;
   }
+
+  function paint() {
+    source.hidden = model.value !== "custom";
+    const hasNewUrl = model.value === "custom" && url.value.trim() !== saved?.customUrl;
+    const state = hasNewUrl ? undefined : saved?.models[currentModel()];
+    const busy = state?.state === "downloading" || state?.state === "preparing";
+    language.disabled = model.disabled = pending || !saved;
+    url.disabled = pending || !saved;
+    button.disabled = pending || !saved || busy || state?.state === "ready";
+    button.textContent = t(state?.state === "error" ? "重试下载" : "下载模型");
+    progress.hidden = !busy;
+    if (state?.state === "downloading" && state.total > 0) {
+      progress.max = state.total;
+      progress.value = state.bytes;
+    } else progress.removeAttribute("value");
+    const labels = {
+      missing: "尚未下载", downloading: "正在下载模型", preparing: "正在准备模型",
+      ready: "可离线识别", error: "模型下载失败",
+    };
+    status.textContent = state ? t(labels[state.state]) + (state.error ? " · " + t(state.error) : "") : "";
+    syncDropdowns();
+  }
+
   async function update(payload?: object) {
+    if (pending) return;
+    const id = ++requestId;
+    clearTimeout(timer);
+    pending = Boolean(payload) || !saved;
+    paint();
     try {
-      paint(await speechSettings(payload));
-      feedback.textContent = "";
+      const settings = await speechSettings(payload);
+      if (id !== requestId) return;
+      // Polling refreshes progress while leaving an in-progress URL edit intact.
+      if (!saved || payload) {
+        if (!saved || settings.customUrl !== saved.customUrl) url.value = settings.customUrl;
+        model.value = settings.model;
+        language.value = settings.language;
+      }
+      saved = settings;
+      if (payload || !feedback.textContent || feedback.dataset.pollError) {
+        feedback.textContent = "";
+        delete feedback.dataset.pollError;
+      }
     } catch (error) {
-      feedback.textContent = error.message;
+      if (id !== requestId) return;
+      if (saved && payload) {
+        model.value = saved.model;
+        language.value = saved.language;
+      }
+      if (!payload) feedback.dataset.pollError = "true";
+      feedback.textContent = t(error.message);
+    } finally {
+      if (id === requestId) {
+        pending = false;
+        paint();
+        const busy = saved && Object.values(saved.models).some(value => ["downloading", "preparing"].includes(value.state));
+        if (visible && busy) timer = setTimeout(() => void update(), 500);
+      }
     }
   }
-  function show(voice: boolean) {
-    general.setAttribute("aria-selected", String(!voice));
-    tab.setAttribute("aria-selected", String(voice));
-    audio.hidden = !voice;
-    preferences.hidden = voice;
-    if (voice) void update();
-    else clearTimeout(timer);
-  }
-  general.onclick = () => show(false);
-  tab.onclick = () => show(true);
+
   language.onchange = () => void update({ action: "selectLanguage", language: language.value });
-  for (const row of localModels) {
-    row.querySelector("button").onclick = () =>
-      void update({ action: "downloadModel", model: row.dataset.speechModel });
-  }
+  model.onchange = () => void update({ action: "selectModel", model: model.value });
+  url.oninput = () => {
+    feedback.textContent = "";
+    paint();
+  };
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    const choice = currentModel();
+    let address = url.value.trim();
+    if (choice === "custom") {
+      const parsed = URL.canParse(address) ? new URL(address) : null;
+      if (!/^https?:\/\//i.test(address) || /[\s\\]/.test(address) || !parsed?.hostname
+          || parsed.username || parsed.password || parsed.port === "0" || parsed.hash) {
+        feedback.textContent = t("请输入有效的 HTTP 或 HTTPS 下载地址");
+        url.focus();
+        return;
+      }
+      address = parsed.href;
+    }
+    void update({ action: "downloadModel", model: choice, ...(choice === "custom" && { url: address }) });
+  };
+  return {
+    show() { visible = true; void update(); },
+    hide() { visible = false; clearTimeout(timer); },
+  };
 }
 
 export async function configuredRecognizer() {
   const settings = await speechSettings();
-  const automatic = interfaceLanguage.startsWith("zh") ? "zh" : "en";
-  const language = settings.language === "auto" ? automatic : settings.language;
+  const language = resolvedLanguage(settings.language);
+  const model = settings.model === "auto" ? language : settings.model;
+  const local = settings.models[model];
   return {
     language: settings.language === "auto" ? null : language === "zh" ? "zh-CN" : "en-US",
-    recognition: settings.models[language]?.state === "ready" ? new LocalRecognition(language) : null,
+    recognition: local?.state === "ready" ? new LocalRecognition(local.archiveId || model) : null,
   };
 }
 
@@ -101,7 +154,7 @@ class LocalRecognition {
   private stopping: Promise<void>;
   private cancelDecode: () => void;
 
-  constructor(private language: Language) {}
+  constructor(private model: string) {}
 
   start() { void this.record(); }
 
@@ -146,7 +199,7 @@ class LocalRecognition {
       let offset = 0;
       for (const chunk of this.chunks) { samples.set(chunk, offset); offset += chunk.length; }
       this.chunks = [];
-      const url = new URL("/api/speech/model/" + this.language, location.href).href;
+      const url = new URL("/api/speech/model/" + this.model, location.href).href;
       const worker = this.worker = new Worker("/assets/prombee-speech-worker.js");
       const text = await this.decode(worker, url, rate, samples);
       if (!this.ended) {

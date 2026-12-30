@@ -22,10 +22,11 @@ export function SettingsToolbar() {
       </button>}
       <button id="rolesTab" role="tab" aria-controls="rolesPanel" aria-label={t("@ 角色")} title={t("@ 角色")}>@</button>
       <button id="languageTab" role="tab" aria-controls="languagePanel">{t("语言")}</button>
+      <button id="speechSettingsTab" role="tab" aria-controls="speechSettings">{t("语音")}</button>
+      <button id="feedbackTab" role="tab" aria-controls="feedbackPanel">{t("反馈")}</button>
       <button id="otherTab" role="tab" aria-controls="otherPanel">
         {t("其他")}
       </button>
-      <button id="feedbackTab" role="tab" aria-controls="feedbackPanel">{t("反馈")}</button>
     </div>
   );
 }

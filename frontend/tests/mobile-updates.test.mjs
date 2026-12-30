@@ -88,7 +88,7 @@ test('returning to the mobile app refreshes only the update tab badge', async ()
   assert.ok(!$('settingsTab').hasAttribute('aria-description'));
   assert.match($('updatesTab').getAttribute('aria-description'), /可更新至 0.9.34/);
   assert.ok($('updatesPanel').hidden);
-  assert.ok($('settingsTab').parentElement === $('updatesTab').parentElement);
+  assert.equal($('settingsTab').closest('header'), $('updatesTab').closest('header'));
   updateAvailable = false;
   setVisible(true);
   await waitFor(() => !headerHasUpdate());

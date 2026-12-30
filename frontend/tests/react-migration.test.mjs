@@ -10,13 +10,16 @@ test('React shell preserves every existing control ID, type, label, option and n
   const original = [...before.querySelectorAll('[id]')];
   const added = ["authorizeFeedback", "cancelFeedbackAuthorization", "cancelRole",
     "feedbackDraft", "feedbackPanel", "feedbackStatus", "feedbackTab", "feedbackTarget", "interfaceLanguage", "languagePanel",
-    "languageStatus", "languageTab", "otherGeneral", "otherGeneralTab", "outline", "outlineEdges", "outlineEntries", "outlineResize",
+    "languageStatus", "languageTab", "outline", "outlineEdges", "outlineEntries", "outlineResize",
     "outlineToggle", "recoverSave", "retrySave", "roleForm", "roleName", "roleStatus", "rolesList", "rolesPanel", "rolesTab",
-    "saveActions", "sendFeedback", "speechLanguage", "speechSettings", "speechSettingsStatus", "speechSettingsTab", "submitRole"];
+    "saveActions", "sendFeedback", "speechCustomHelp", "speechCustomSource", "speechDownload", "speechDownloadButton",
+    "speechDownloadProgress", "speechLanguage", "speechModel", "speechModelStatus", "speechModelUrl",
+    "speechSettings", "speechSettingsStatus", "speechSettingsTab", "submitRole"];
   assert.deepEqual([...after.querySelectorAll('[id]:not(#root)')]
     .filter(element => !before.getElementById(element.id))
     .map(element => element.id).sort(), added);
   const updatedAttributes = {
+    otherPanel: { "aria-label": null },
     installUpdate: { title: "安装已检查到的更新" },
     libraryTab: { "aria-label": "文件", title: "文件" },
     listType: { "aria-label": "正文序号" },
@@ -39,7 +42,8 @@ test('React shell preserves every existing control ID, type, label, option and n
     assert.equal(current.tagName, control.tagName, control.id);
     for (const attribute of ['aria-label', 'aria-controls', 'role', 'type', 'title', 'min', 'max'])
       assert.equal(current.getAttribute(attribute),
-        updatedAttributes[control.id]?.[attribute] ?? control.getAttribute(attribute),
+        Object.hasOwn(updatedAttributes[control.id] ?? {}, attribute)
+          ? updatedAttributes[control.id][attribute] : control.getAttribute(attribute),
         `${control.id}: ${attribute}`);
     assert.equal(current.hidden, control.id === "installUpdate" ? false : control.hidden, control.id);
     if (control.tagName === 'SELECT') {

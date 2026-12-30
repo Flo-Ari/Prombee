@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'backend'))
@@ -17,6 +18,31 @@ class LibraryTests(unittest.TestCase):
         self.data=Path(self.temp.name)/'app';self.folder=Path(self.temp.name)/'chosen';self.folder.mkdir()
         self.library=Library(ROOT,self.data,valid)
     def tearDown(self):self.temp.cleanup()
+
+    def test_move_set_preserves_bytes_active_id_and_index_after_restart(self):
+        entry = self.library.load()['set']
+        original = Path(entry['path'])
+        contents = original.read_bytes()
+        request = {'action': 'moveSet', 'id': entry['id'], 'folder': str(self.folder)}
+        target = self.folder / original.name
+        target.write_bytes(b'existing file')
+        with self.assertRaisesRegex(ValueError, '同名'):
+            self.library.action(request)
+        self.assertEqual(target.read_bytes(), b'existing file')
+        self.assertEqual(original.read_bytes(), contents)
+        target.unlink()
+        with patch.object(self.library, 'write_registry', side_effect=OSError('index write failed')):
+            with self.assertRaisesRegex(OSError, 'index write failed'):
+                self.library.action(request)
+        self.assertTrue(original.exists())
+        self.assertFalse(target.exists())
+        self.library.action(request)
+        self.assertFalse(original.exists())
+        self.assertEqual(target.read_bytes(), contents)
+        reopened = Library(ROOT, self.data, valid)
+        moved = reopened.load()['set']
+        self.assertEqual(moved, {**entry, 'path': str(target)})
+        self.assertEqual(reopened.action(request)['active'], entry['id'])
 
     def test_first_start_creates_one_temporary_set_and_reopens_active_round(self):
         package = self.library.load()

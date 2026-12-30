@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import tempfile
 import time
 import uuid
@@ -216,7 +217,7 @@ class Library:
             entry = next((s for s in registry['sets'] if s['id'] == pending['id']), None)
             # Recover a process interrupted between the file move and index write.
             if entry and not old.exists() and target.is_file():
-                entry.update(name=target.stem, path=str(target))
+                entry.update(name=pending.get('name', target.stem), path=str(target))
                 self.write_registry(registry)
             if old.exists() or target.is_file(): journal.unlink()
         return registry
@@ -403,6 +404,8 @@ class Library:
                 if target.suffix.lower()!='.txt':target=target.with_name(target.name+'.txt')
                 self.create_copy(target, encode_workspace(package['state'], package['revision']), publish)
                 registry['sets'].append(self.entry(target,source.get('groupId','ungrouped')))
+            elif action == 'moveSet':
+                return self.move_set(registry, self.find(registry, request.get('id')), request.get('folder'))
             elif action == 'recoverSet':
                 # Save the editor snapshot, not the stale/unwritable source file.
                 state = request.get('state')
@@ -428,6 +431,64 @@ class Library:
             else: raise ValueError('未知操作')
             self.write_registry(registry)
             return registry
+
+    def move_set(self, registry, entry, folder):
+        if not isinstance(folder, str) or not folder:
+            raise ValueError('请选择目标文件夹')
+        folder = Path(folder).expanduser().resolve()
+        if not folder.is_dir():
+            raise ValueError('目标文件夹不存在，请重新选择')
+        old = Path(entry['path'])
+        target = folder / old.name
+        if target == old:
+            return registry
+        if any(Path(other['path']) == target for other in registry['sets']):
+            raise ValueError('同名文件已存在，未覆盖')
+        journal = self.data_dir / '.rename-pending.json'
+        with self.file_lock(old), (self.file_lock(target) if str(old).casefold() != str(target).casefold() else nullcontext()):
+            before = old.stat()
+            self.copy_for_move(old, target)
+            moved = False
+            try:
+                atomic_write(journal, json.dumps({'id': entry['id'], 'old': str(old), 'target': str(target), 'name': entry['name']},
+                                                 ensure_ascii=False))
+                after = old.stat()
+                if (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (
+                    before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns
+                ):
+                    raise ConflictError(WORKSPACE_CONFLICT)
+                old.unlink()
+                moved = True
+                entry['path'] = str(target)
+                self.write_registry(registry)
+            except Exception:
+                # Keep the journal and target intact if restoring the source also fails.
+                if moved:
+                    self.copy_for_move(target, old)
+                target.unlink()
+                journal.unlink(missing_ok=True)
+                raise
+            journal.unlink(missing_ok=True)
+        return registry
+
+    @staticmethod
+    def copy_for_move(source, target):
+        created = False
+        try:
+            with source.open('rb') as incoming, target.open('xb') as outgoing:
+                created = True
+                shutil.copyfileobj(incoming, outgoing)
+                outgoing.flush()
+                os.fsync(outgoing.fileno())
+            shutil.copystat(source, target)
+        except FileExistsError:
+            if created:
+                target.unlink(missing_ok=True)
+            raise ValueError('同名文件已存在，未覆盖') from None
+        except OSError:
+            if created:
+                target.unlink(missing_ok=True)
+            raise
 
     def create_copy(self, target, text, publish):
         with self.file_lock(target):

@@ -126,8 +126,9 @@ class ApplicationServices:
             return result
         if resource == 'speech':
             action = payload.get('action')
-            if action == 'downloadModel': return self.speech_models.download(payload.get('model'))
+            if action == 'downloadModel': return self.speech_models.download(payload.get('model'), payload.get('url'))
             if action == 'selectLanguage': return self.speech_models.select(payload.get('language'))
+            if action == 'selectModel': return self.speech_models.select_model(payload.get('model'))
             if action not in ('start', 'stop'): raise ValueError('Invalid speech action')
             return self.speech.start() if action == 'start' else self.speech.stop()
         if resource == 'other': return self.other_action(payload)
