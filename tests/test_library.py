@@ -41,7 +41,7 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(target.read_bytes(), contents)
         reopened = Library(ROOT, self.data, valid)
         moved = reopened.load()['set']
-        self.assertEqual(moved, {**entry, 'path': str(target)})
+        self.assertEqual(moved, {**entry, 'path': str(target.resolve())})
         self.assertEqual(reopened.action(request)['active'], entry['id'])
 
     def test_first_start_creates_one_temporary_set_and_reopens_active_round(self):
