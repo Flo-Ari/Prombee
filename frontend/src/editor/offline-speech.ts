@@ -2,8 +2,31 @@ import { interfaceLanguage, t } from "./i18n";
 
 type Language = "en" | "zh";
 type Model = Language | "en-in" | "ja" | "custom";
-type ModelState = { state: "missing" | "downloading" | "preparing" | "ready" | "error"; bytes?: number; total?: number; error?: string; archiveId?: string };
+type ModelState = { state: "missing" | "downloading" | "preparing" | "ready" | "error"; bytes?: number; total?: number; error?: string; archiveId?: string; name?: string };
 type Settings = { language: "auto" | Language; model: "auto" | Model; customUrl: string; models: Record<Model, ModelState> };
+
+const MODEL_NAMES: Record<Exclude<Model, "custom">, string> = {
+  zh: "vosk-model-small-cn-0.22",
+  en: "vosk-model-small-en-us-0.15",
+  "en-in": "vosk-model-small-en-in-0.4",
+  ja: "vosk-model-small-ja-0.22",
+};
+const MODEL_SIZES: Record<Exclude<Model, "custom">, string> = {
+  zh: "42 MB",
+  en: "40 MB",
+  "en-in": "36 MB",
+  ja: "48 MB",
+};
+
+function customModelName(address: string) {
+  if (!URL.canParse(address)) return "";
+  try {
+    const segment = new URL(address).pathname.split("/").pop() || "";
+    return decodeURIComponent(segment).trim().replace(/\.zip$/i, "");
+  } catch {
+    return "";
+  }
+}
 
 async function speechSettings(payload?: object): Promise<Settings> {
   const response = await fetch("/api/speech", payload && {
@@ -42,7 +65,25 @@ export function mountSpeechSettings(syncDropdowns: () => void) {
 
   function paint() {
     source.hidden = model.value !== "custom";
+    const resolved = resolvedLanguage(language.value as Settings["language"]);
     const hasNewUrl = model.value === "custom" && url.value.trim() !== saved?.customUrl;
+    for (const option of model.options) {
+      if (option.value === "auto") {
+        const name = saved?.models[resolved]?.name || MODEL_NAMES[resolved];
+        option.textContent = `${t("跟随识别语言")} · ${name}`;
+      } else if (option.value === "custom") {
+        const customName = hasNewUrl
+          ? customModelName(url.value.trim())
+          : saved?.models.custom?.name || customModelName(url.value.trim());
+        option.textContent = customName
+          ? `${t("自定义下载地址")} · ${customName}`
+          : t("自定义下载地址");
+      } else if (option.value in MODEL_NAMES) {
+        const key = option.value as Exclude<Model, "custom">;
+        const name = saved?.models[key]?.name || MODEL_NAMES[key];
+        option.textContent = `${name} · ${MODEL_SIZES[key]}`;
+      }
+    }
     const state = hasNewUrl ? undefined : saved?.models[currentModel()];
     const busy = state?.state === "downloading" || state?.state === "preparing";
     language.disabled = model.disabled = pending || !saved;

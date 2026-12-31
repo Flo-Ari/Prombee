@@ -11,11 +11,10 @@ export function FeedbackSurface() {
         maxLength={16384}
       />
       <div className="feedback-actions">
-        <span id="feedbackTarget" />
+        <span id="feedbackStatus" role="status" />
         <button id="editLegacyFeedback" type="button" hidden>{t("继续编辑旧草稿")}</button>
-        <button id="sendFeedback" type="button" aria-describedby="feedbackTarget" disabled>{t("公开发送")}</button>
+        <button id="sendFeedback" type="button" disabled>{t("发送")}</button>
       </div>
-      <div id="feedbackStatus" role="status" />
     </section>
   );
 }

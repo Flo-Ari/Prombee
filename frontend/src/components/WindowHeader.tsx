@@ -119,7 +119,9 @@ export function WindowHeader() {
             {libraryTab}
             {recentSets}
             <span className="separator header-separator" aria-hidden="true" />
-            {templateTab}{addRound}{rounds}{removeRound}{pageTabs}
+            {addRound}{rounds}{removeRound}{templateTab}
+            <span className="separator header-separator" aria-hidden="true" />
+            {pageTabs}
           </>
         )}
         <div className="spacer drag-space" aria-hidden="true"></div>

@@ -23,7 +23,6 @@ function localFeedbackKey() {
 
 export function mountFeedback() {
   const draft = byId("feedbackDraft");
-  const targetLabel = byId("feedbackTarget");
   const status = byId("feedbackStatus");
   const send = byId("sendFeedback");
   const editLegacy = byId("editLegacyFeedback");
@@ -62,7 +61,6 @@ export function mountFeedback() {
       if (typeof info.repository !== "string" || !Number.isInteger(info.issue)) throw new Error("Missing feedback target");
       target = info;
       legacyPending = info.legacyPending === true;
-      targetLabel.textContent = `GitHub · ${info.repository} #${info.issue}`;
       status.textContent = info.available ? "" : t("反馈暂不可发送");
       if (info.draft && (info.draft.id || !draft.value)) {
         draft.value = info.draft.body;
@@ -117,7 +115,7 @@ export function mountFeedback() {
         case "sent":
           draft.value = "";
           submissionId = null;
-          status.textContent = t("已公开发送");
+          status.textContent = t("已发送");
           break;
         case "legacy-pending":
           target = undefined;

@@ -165,7 +165,8 @@ test("common prompts have independent editing, plain-text entry copy, Markdown f
   await Promise.resolve();
   assert.equal(copied.at(-1), "## 常用约束\n\n- 保留全部内容\n");
   $("preview").click();
-  assert.equal($("rawMarkdown").textContent, copied.at(-1));
+  assert.equal($("rawMarkdown").textContent, toMarkdown(saved.state.documents.find((d) => d.name === "第3轮").nodes));
+  assert.ok(!$("rawMarkdown").textContent.includes("常用约束"));
   assert.equal(key("p", {ctrlKey:true}).defaultPrevented, true);
   await Promise.resolve();
   assert.equal(copied.at(-1), $("rawMarkdown").textContent);
@@ -177,6 +178,61 @@ test("common prompts have independent editing, plain-text entry copy, Markdown f
   assert.equal(document.querySelector(".content").textContent, "常用约束");
   await new Promise((resolve) => setTimeout(resolve, 350));
   assert.equal(saved.state.common.nodes[0].html, "常用约束");
+});
+
+test("preview only renders the editor round regardless of originating tab", async () => {
+  const editorNode = () => document.querySelector("#paper .content");
+  if (document.body.dataset.page !== "editor") $("editorTab").click();
+  if ($("deleteEmpty").getAttribute("aria-pressed") !== "true") $("deleteEmpty").click();
+  const field = document.querySelector("#paper .row.item .content") || editorNode();
+  const original = field.textContent;
+  field.textContent = "EDITOR_ONLY_PREVIEW";
+  field.dispatchEvent(new window.Event("input"));
+  $("commonTab").click();
+  const commonField = editorNode();
+  const originalCommon = commonField.textContent;
+  commonField.textContent = "COMMON_SECRET_PREVIEW";
+  commonField.dispatchEvent(new window.Event("input"));
+  $("template").click();
+  const templateField = editorNode();
+  const originalTemplate = templateField.textContent;
+  templateField.textContent = "TEMPLATE_SECRET_PREVIEW";
+  templateField.dispatchEvent(new window.Event("input"));
+
+  const copied = [];
+  const priorClipboard = navigator.clipboard;
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (text) => copied.push(text) },
+  });
+  try {
+    for (const from of ["editorTab", "commonTab", "template", "compare"]) {
+      if (document.body.dataset.page !== (from === "editorTab" ? "editor" : from === "commonTab" ? "common" : from)) $(from).click();
+      $("preview").click();
+      $("previewRaw").click();
+      assert.match($("rawMarkdown").textContent, /EDITOR_ONLY_PREVIEW/, from);
+      assert.doesNotMatch($("rawMarkdown").textContent, /COMMON_SECRET_PREVIEW|TEMPLATE_SECRET_PREVIEW/, from);
+      $("previewRendered").click();
+      assert.match($("previewContent").textContent, /EDITOR_ONLY_PREVIEW/, from);
+      assert.doesNotMatch($("previewContent").textContent, /COMMON_SECRET_PREVIEW|TEMPLATE_SECRET_PREVIEW/, from);
+      await $("copy").onclick();
+      assert.match(copied.at(-1), /EDITOR_ONLY_PREVIEW/, from);
+      assert.doesNotMatch(copied.at(-1), /COMMON_SECRET_PREVIEW|TEMPLATE_SECRET_PREVIEW/, from);
+    }
+  } finally {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: priorClipboard });
+    if (document.body.dataset.page !== "editor") $("editorTab").click();
+    const restoreField = document.querySelector("#paper .row.item .content") || editorNode();
+    restoreField.textContent = original;
+    restoreField.dispatchEvent(new window.Event("input"));
+    $("commonTab").click();
+    editorNode().textContent = originalCommon;
+    editorNode().dispatchEvent(new window.Event("input"));
+    $("template").click();
+    editorNode().textContent = originalTemplate;
+    editorNode().dispatchEvent(new window.Event("input"));
+    $("editorTab").click();
+  }
 });
 
 test("split diff aligns left/right rows and reconstructs exact original texts", () => {
@@ -752,7 +808,10 @@ test("header follows editor and floating entry order; successful copy fills its 
   assert.equal($("copy").previousElementSibling, $("editorTab"));
   assert.equal($("libraryTab").previousElementSibling, $("copy"));
   assert.equal($("libraryTab").nextElementSibling.dataset.selectId, "recentSets");
-  assert.ok($("template").previousElementSibling.matches(".header-separator"));
+  assert.ok($("newDoc").previousElementSibling.matches(".header-separator"));
+  assert.equal($("deleteRound").nextElementSibling, $("template"));
+  assert.ok($("template").nextElementSibling.matches(".header-separator"));
+  assert.equal($("template").nextElementSibling.nextElementSibling, $("compare"));
   assert.equal($("recentSets").firstElementChild.textContent, "临时词集");
   assert.equal($("floatingButton").previousElementSibling, $("shortcutsTab"));
   assert.equal($("size").nextElementSibling, $("bold"));
@@ -790,7 +849,10 @@ test("desktop feedback shows the fixed target and preserves the draft with sendi
   assert.equal($("feedbackPanel").hidden, false);
   assert.equal(draft.value, "  桌面反馈草稿\n");
   await waitFor(() => $("feedbackStatus").textContent === "反馈暂不可发送");
-  assert.equal($("feedbackTarget").textContent, "GitHub · Flo-Ari/Prombee #27");
+  assert.equal($("feedbackTarget"), null);
+  assert.equal($("sendFeedback").textContent, "发送");
+  assert.equal($("feedbackStatus").closest(".feedback-actions"), $("sendFeedback").closest(".feedback-actions"));
+  assert.doesNotMatch($("feedbackPanel").textContent, /GitHub|Flo-Ari\/Prombee/);
   assert.equal($("authorizeFeedback"), null);
   assert.equal($("sendFeedback").disabled, true);
   $("editorTab").click();

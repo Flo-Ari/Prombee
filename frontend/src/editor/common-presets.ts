@@ -1,33 +1,9 @@
 import { makeNode, plain } from "./core";
 
+// Default favorites synced from the deployed Prombee instance (read-only snapshot).
 // These are editable prompt content, never startup commands.
-const legacyGrillMePrompt = "本项目使用grill-me skill，如果没有请下载";
-const grillMePrompt = "本项目使用grill-me skill，如果没有请下载，并给我选项让我选";
-const legacyCommonPrompts = [
-  "分析并编写AGENTS.md，内容包含目的、约束、边界、文件位置等信息",
-  "与开发相关的文件，包括用于项目的脚本、截图、文本等等，存入一级目录新建的file_for_dev文件夹，要达到删除file_for_dev不影响项目的地步，以及删除file_for_dev后没有任何智能体开发的遗留文件的地步，file_for_dev本身要有良好的目录结构",
-  "你是这个代码库的所有者和长期维护者，代码库怎么设计，由你决定。",
-  legacyGrillMePrompt,
-  "帮我梳理这个项目的组件、接口、隐含条件",
-];
-const addedCommonPrompts = [
-  "用你自己的话复述一遍：你觉得我的目标是什么，我正在解决什么问题",
-  "围绕我怎么做决策、从哪获取信息、怎么验收结果，以及什么时候你该向我求助来提问。每次只问一个问题。",
-  "别用黑话，好好说话。讲得更简单、更简洁，就像人和人聊天那样。",
-  "我缺乏表达我想要的感觉的概念和词汇，请你给我一些关于？的专业术语并简单介绍",
-  "在不破坏原功能的前提下删除一半的代码",
-  "性能提高100倍",
-  "用实证，用实际运行的证据证明给我看。",
-  "安装correct和no-prose技能。全面盘点仓库里所有写给 AI看的非结构化文字(AGENTS.md、Skills、Cursor 规则、架构/需求文档)，尽可能换成可执行的代码、类型、Lint检查和测试。剩下的文字分成几组做对比测试，没有效果的一律删除。然后用实证证明:哪些文字真的值得占用上下文。",
-  "安装to-spec和to-tickets技能",
-  "安装sharpen技能",
-  "安装handoff技能",
-  "安装improve-codebase-architecture技能",
-];
-export const commonPrompts = [
-  ...legacyCommonPrompts.map(text => text === legacyGrillMePrompt ? grillMePrompt : text),
-  ...addedCommonPrompts,
-];
+export const DEFAULT_COMMON_VERSION = 5;
+
 export const aociPrompts = [
   `AOCI-CODE 项目地址：https://github.com/aoci-spec/aoci-code请从 https://github.com/aoci-spec/aoci-code/releases 下载适合当前操作系统和 CPU 架构的最新发布包（包括预发布版），并按照发布页的安装说明完成校验。如果没有适合当前系统的发布包，或者我明确要求使用最新源码，请从官方仓库构建。
 解压后，请把 aoci（Windows 为 aoci.exe）放在f($稳定的绝对路径)中，然后用这个绝对路径为我的项目完成以下任务：
@@ -41,63 +17,101 @@ export const aociPrompts = [
   "请建立这个项目的数据库AOCI索引。",
   "请仅调用AOCI建立对本项目系统的整体框架认知，告诉我你对本项目的各项掌握程度百分比，你可以接手开发了吗？",
 ];
-function body(text: string) {
-  const node = document.createElement("div");
-  node.textContent = text;
-  return { ...makeNode("item", 1, node.innerHTML.replace(/\n/g, "<br>")), raw: true };
-}
-function insertDefaultPrompts(collection, prompts) {
-  if (!prompts.length) return;
-  const heading = collection.nodes.findIndex(node => node.kind === "heading" && node.level === 1 && plain(node.html) === "默认");
-  if (heading >= 0) collection.nodes.splice(heading + 1, 0, ...prompts);
-  else {
-    const section = [makeNode("heading", 1, "默认"), ...prompts];
-    // Prepending an H1 before root custom entries or an H2 would reparent them.
-    const first = collection.nodes[0];
-    if (!first || (first.kind === "heading" && first.level === 1)) collection.nodes.unshift(...section);
-    else collection.nodes.push(...section);
-  }
+
+type DefaultCommonItem = string | { text: string; raw?: boolean };
+
+export interface DefaultCommonSection {
+  heading: string;
+  collapsed?: boolean;
+  items: readonly DefaultCommonItem[];
 }
 
-function installLegacyPresets(collection, previousVersion) {
-  const existing = new Set(collection.nodes.map((node) => plain(node.html)));
-  const additions = previousVersion >= 2 ? [] : previousVersion >= 1 ? legacyCommonPrompts.slice(-2) : legacyCommonPrompts;
-  const general = additions.filter((text) => !existing.has(text)).map(body);
-  // Root body entries cannot accidentally become children of a user's last heading.
-  collection.nodes.unshift(...general);
-  const missing = (previousVersion >= 1 ? [] : aociPrompts).filter((text) => !existing.has(text)).map(body);
-  if (missing.length) {
-    const heading = collection.nodes.findIndex((node) => node.kind === "heading" && node.level === 1 && plain(node.html) === "AOCI");
-    if (heading < 0) collection.nodes.push(makeNode("heading", 1, "AOCI"), ...missing);
-    else collection.nodes.splice(heading + 1, 0, ...missing);
-  }
-  // Only regroup unchanged root presets. Custom headings, edited prompts and
-  // AOCI keep their content, flags, IDs and scope; deleted defaults stay deleted.
-  const defaults = new Set(legacyCommonPrompts);
-  let inHeading = false;
-  const grouped = collection.nodes.filter((node) => {
-    if (node.kind === "heading") inHeading = true;
-    return !inHeading && node.kind === "item" && defaults.has(plain(node.html));
-  });
-  if (grouped.length) {
-    const selected = new Set(grouped);
-    collection.nodes = collection.nodes.filter(node => !selected.has(node));
-    insertDefaultPrompts(collection, grouped);
-  }
+export const defaultCommonSections: readonly DefaultCommonSection[] = [
+  {
+    heading: "新项目",
+    items: [
+      { text: "本会话使用grill-me skill，如果没有请下载，并给我选项卡片让我选", raw: true },
+      "安装sharpen技能",
+      { text: "用你自己的话复述一遍：你觉得我的目标是什么，我正在解决什么问题", raw: true },
+      { text: "围绕我怎么做决策、从哪获取信息、怎么验收结果，以及什么时候你该向我求助来提问。每次只问一个问题。", raw: true },
+      "我缺乏表达我想要的感觉的概念和词汇，请你给我一些关于？的专业术语并简单介绍",
+      "分析并编写AGENTS.md，内容包含目的、约束、边界、文件位置等信息",
+      "与开发行为相关的文件，包括用于项目的脚本、截图、文本等等副产品，存入一级目录新建的file_for_dev文件夹，要达到删除file_for_dev不影响项目的地步，以及删除file_for_dev后没有任何智能体开发的遗留文件的地步，file_for_dev本身要有良好的目录结构",
+      "符合阿里巴巴开发规约、sonarqube质量红线、符合设计模式（DIY原则、开闭原则等）",
+    ],
+  },
+  {
+    heading: "重构",
+    items: [
+      "在不破坏原功能的前提下删除一半的代码",
+      "安装improve-codebase-architecture技能",
+      { text: "安装correct和no-prose技能。全面盘点仓库里所有写给 AI看的非结构化文字(AGENTS.md、Skills、Cursor 规则、架构/需求文档)，尽可能换成可执行的代码、类型、Lint检查和测试。剩下的文字分成几组做对比测试，没有效果的一律删除。然后用实证证明:哪些文字真的值得占用上下文。", raw: true },
+      { text: "安装to-spec和to-tickets技能", raw: true },
+    ],
+  },
+  {
+    heading: "交接",
+    collapsed: false,
+    items: [
+      { text: "安装handoff技能", raw: true },
+      "按验收标准逐条补单元测试，每条标准至少一条断言，再写实现；\n逐条勾选: 状态码、错误码、可重试标记、幂等、留痕字段、免责文案与禁止项；\n未通过项说明原因，不允许跳过或改弱断言",
+    ],
+  },
+  {
+    heading: "优化",
+    collapsed: false,
+    items: [
+      { text: "别用黑话，好好说话。讲得更简单、更简洁，就像人和人聊天那样。", raw: true },
+      { text: "性能提高100倍", raw: true },
+      { text: "用实证，用实际运行的证据证明给我看。", raw: true },
+      "你是这个代码库的所有者和长期维护者，代码库怎么设计，由你决定。",
+      "帮我梳理这个项目的组件、接口、隐含条件",
+    ],
+  },
+  {
+    heading: "AOCI",
+    collapsed: true,
+    items: aociPrompts.map(text => ({ text, raw: true })),
+  },
+];
+
+export const commonPrompts: string[] = defaultCommonSections
+  .filter(section => section.heading !== "AOCI")
+  .flatMap(section => section.items.map(item => typeof item === "string" ? item : item.text));
+
+function body(entry: DefaultCommonItem) {
+  const text = typeof entry === "string" ? entry : entry.text;
+  const raw = typeof entry === "string" ? false : entry.raw === true;
+  const node = document.createElement("div");
+  node.textContent = text;
+  return {
+    ...makeNode("item", 1, node.innerHTML.replace(/\n/g, "<br>")),
+    ...(raw ? { raw: true } : {}),
+    listType: "unordered",
+  };
+}
+
+function buildDefaultNodes() {
+  return defaultCommonSections.flatMap(section => [
+    {
+      ...makeNode("heading", 1, section.heading),
+      ...(section.collapsed !== undefined ? { collapsed: section.collapsed } : {}),
+    },
+    ...section.items.map(body),
+  ]);
 }
 
 export function installCommonPresets(collection) {
   const previousVersion = collection.defaultsVersion || 0;
+  // Never overwrite or append to upgraded users' existing favorites.
   if (previousVersion >= 4) return false;
-  if (previousVersion < 3) installLegacyPresets(collection, previousVersion);
-
-  // Replace only the untouched text. An edited or deleted prompt stays that way.
-  for (const node of collection.nodes) {
-    if (node.kind === "item" && node.html === legacyGrillMePrompt) node.html = grillMePrompt;
+  if (previousVersion === 0 && !collection.nodes.some(node => plain(node.html).trim())) {
+    collection.defaultListType = collection.defaultListType || "unordered";
+    collection.nodes = buildDefaultNodes();
+    collection.defaultsVersion = DEFAULT_COMMON_VERSION;
+    return true;
   }
-  const existing = new Set(collection.nodes.filter(node => node.kind === "item").map(node => plain(node.html)));
-  insertDefaultPrompts(collection, addedCommonPrompts.filter(text => !existing.has(text)).map(body));
-  collection.defaultsVersion = 4;
+  collection.defaultsVersion = DEFAULT_COMMON_VERSION;
   return true;
 }
 

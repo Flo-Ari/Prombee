@@ -1280,15 +1280,13 @@ html:not(.mobile) #settingsTab {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
   margin-top: 12px;
 }
-#feedbackTarget {
-  margin-inline-end: auto;
+#feedbackStatus {
+  min-width: 0;
   overflow-wrap: anywhere;
-}
-#feedbackStatus:not(:empty) {
-  margin-top: 8px;
 }
 .update-actions {
   display: flex;

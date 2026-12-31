@@ -34,9 +34,10 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile .window-chrome .mobile-header-tabs { display:flex; align-items:center; width:100%; min-width:0; padding-inline:4px; gap:2px; }
 .mobile .window-chrome :is(button,.select-shell) { min-width:0; max-width:100%; margin:0; }
 .mobile .window-chrome button { height:30px; min-height:30px; padding:4px 7px; }
+.mobile .window-chrome .window-page-tabs button { min-width:calc(2em + 6px); padding-inline:2px; font-size:12px; white-space:nowrap; }
 .mobile .window-chrome #editorTab { flex:none; width:32px; padding:2px; border-radius:8px; }
 .mobile #editorTab .brand-lockup { width:26px; height:26px; object-fit:contain; }
-.mobile .window-chrome #copy { flex:none; width:32px; border-radius:8px; }
+.mobile .window-chrome #copy { flex:none; width:32px; height:30px; min-height:30px; padding:0; border-radius:8px; }
 .mobile .window-chrome #libraryTab { flex:none; width:30px; padding:0; }
 .mobile .window-chrome .round-controls { flex:none; display:flex; align-items:center; gap:4px; }
 .mobile .window-chrome :is(#deleteRound,#newDoc) { flex:none; width:var(--round-action-width); }
@@ -64,7 +65,6 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
   align-items: center;
   gap: 2px;
 }
-.mobile .window-page-tabs button { padding-inline:2px; font-size:12px; white-space:nowrap; }
 .mobile .window-chrome :is(#settingsTab,#libraryTab,#commonTab) { display:inline-grid; place-items:center; }
 .mobile .window-chrome #settingsTab {
   flex: none;
@@ -302,12 +302,15 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile .mobile-tool-rail #editorToolbar .select-shell,
 .mobile .toolbar .select-shell,
 .mobile #otherPanel .select-shell:not(.search-select) { width:var(--mobile-select-width,72px) !important; align-self:center; align-items:center; height:30px; }
-.mobile .select-shell:not(.search-select) .dropdown-trigger { position:relative; display:flex; align-items:center; justify-content:center; width:100%; height:auto; min-height:30px; padding:3px 12px; line-height:1.2; }
+.mobile .select-shell:not(.search-select) .dropdown-trigger { position:relative; display:flex; align-items:center; justify-content:center; width:100%; height:auto; min-height:30px; line-height:1.2; }
 .mobile .dropdown-trigger::after { position:absolute; right:5px; top:calc(50% - 5px); margin:0; }
+/* Independent mobile dropdown trigger spacing matching the round trigger's visual benchmark without coupling to documents. */
+.mobile .select-shell:not(.search-select):not([data-select-id="documents"]) .dropdown-trigger { padding:3px 18px 3px 4px; }
+.mobile .select-shell:not(.search-select):not([data-select-id="documents"]) .dropdown-trigger::after { right:4px; }
 .mobile .dropdown-label { display:block; flex:1; min-width:0; text-align:center; white-space:normal; overflow-wrap:anywhere; }
 .mobile .dropdown-group, .mobile .search-select input { text-align:center; }
 .mobile #recentSets-popup .dropdown-option { padding-inline:12px; }
-.mobile [data-select-id="recentSets"] .dropdown-trigger.has-unsaved > .update-dot { right:auto; left:3px; top:5px; }
+.mobile [data-select-id="recentSets"] .dropdown-trigger.has-unsaved > .update-dot { right:auto; left:2px; top:2px; width:6px; height:6px; }
 .mobile .dropdown-option { display:flex; align-items:center; justify-content:center; text-align:center; }
 .mobile #otherPanel .other-section { justify-content:center; align-items:center; text-align:center; }
 .mobile #otherPanel :is(.mobile-theme [role="tablist"],.update-actions) { justify-content:center; }
