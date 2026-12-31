@@ -101,7 +101,9 @@ class SpeechModelTests(unittest.TestCase):
                 restarted = SpeechModels(data)
                 settings = restarted.status()
                 self.assertEqual((settings['model'], settings['customUrl']), ('custom', url))
-                self.assertEqual(settings['models']['custom'], ready)
+                self.assertEqual(settings['models']['custom'], {**ready, 'name': 'model'})
+                for key, name in MODELS.items():
+                    self.assertEqual(settings['models'][key]['name'], name)
                 with tarfile.open(restarted.archive(ready['archiveId'])) as archive:
                     self.assertEqual(archive.extractfile('model/graph/HCLG.fst').read(), b'fixture')
             finally:

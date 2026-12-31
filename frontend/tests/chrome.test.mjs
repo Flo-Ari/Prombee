@@ -22,8 +22,13 @@ test("unified window-header preserves control order and drags only blank space",
   assert.equal($("copy").nextElementSibling, $("libraryTab"));
   assert.equal($("libraryTab").nextElementSibling, $("recentSets"));
   assert.ok($("recentSets").nextElementSibling.matches(".header-separator"));
-  assert.equal(header.querySelectorAll(".header-separator").length, 1);
-  assert.equal($("recentSets").nextElementSibling.nextElementSibling, $("template"));
+  assert.equal(header.querySelectorAll(".header-separator").length, 2);
+  assert.equal($("recentSets").nextElementSibling.nextElementSibling, $("newDoc"));
+  assert.equal($("newDoc").nextElementSibling, $("documents"));
+  assert.equal($("documents").nextElementSibling, $("deleteRound"));
+  assert.equal($("deleteRound").nextElementSibling, $("template"));
+  assert.ok($("template").nextElementSibling.matches(".header-separator"));
+  assert.equal($("template").nextElementSibling.nextElementSibling, $("compare"));
   assert.ok(!$("commonTab").nextElementSibling.classList.contains("separator"));
   assert.equal($("settingsTab").parentElement, $("minimizeWindow").parentElement);
   assert.equal($("theme").nextElementSibling,$("minimizeWindow"));

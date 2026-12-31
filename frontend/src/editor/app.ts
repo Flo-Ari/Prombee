@@ -7,7 +7,7 @@ import { editorSession, restoreSession } from "./session";
 import { finishClose } from "./close-workspace";
 import { byId as $ } from "./dom";
 import { renderEntries } from "../components/EditorEntries";
-import type { Entry, Workspace } from "../types/workspace";
+import type { Collection, Entry, Workspace } from "../types/workspace";
 import { mountSaveStatus } from "./save-status";
 import { mountAttachments } from "./attachments";
 import { mountDisplayWidth } from "./display";
@@ -95,8 +95,7 @@ const nativeDrafts = (window as any).PrombeeAndroid;
 let commonRevision = 0;
 let multi = false,
   selected = new Set<string>();
-let page = "editor",
-  previewSource = null;
+let page = "editor";
 const sharedSettingsPages = ["other", "roles", "language", "speech", "feedback"];
 const settingsPages = isMobile ? sharedSettingsPages : ["shortcuts", "floating", "updates", ...sharedSettingsPages];
 let lastSettingsPage = isMobile ? "other" : "shortcuts";
@@ -111,19 +110,17 @@ let keyboardInsert = false,
 let sorting = null;
 const histories = new Map();
 const editorViews = new Map();
-const emptyRound = { id: "no-round", name: "", nodes: [] };
+const emptyRound: Collection = { id: "no-round", name: "", nodes: [] };
 const currentDoc = () =>
   state.documents.find((d) => d.id === state.current) ||
   state.documents[0] ||
   emptyRound;
 const doc = () =>
-  page === "preview"
-    ? previewSource || currentDoc()
-    : page === "template"
-      ? state.template
-      : page === "common"
-        ? state.common
-        : currentDoc();
+  page === "template"
+    ? state.template
+    : page === "common"
+      ? state.common
+      : currentDoc();
 const editing = () => ["editor", "template", "common"].includes(page);
 function toast(text) {
   $("toast").textContent = t(text);
@@ -1350,7 +1347,6 @@ function switchPage(next: string, roundId?: string) {
   speech.stop();
   captureEditorView();
   integrateCurrent();
-  if (next === "preview") previewSource = doc();
   histories.set(doc().id, { history, future });
   if (roundId) {
     state.current = roundId;
@@ -1483,7 +1479,7 @@ function updatePages() {
   if (page === "compare") updateComparison();
 }
 function updatePreview() {
-  const text = toMarkdown(doc().nodes, copyOptions());
+  const text = toMarkdown(currentDoc().nodes, copyOptions());
   const raw = $("previewMode").value === "raw";
   $("previewRendered").classList.toggle("active", !raw);
   $("previewRaw").classList.toggle("active", raw);
@@ -2408,7 +2404,7 @@ function acceptWorkspace(data) {
     state.common = {
       id: "common",
       name: t("收藏"),
-      nodes: [makeNode("heading", 1, t("收藏")), makeNode()],
+      nodes: [],
     };
   }
   if (installCommonPresets(state.common)) dirty = true;
@@ -2427,7 +2423,6 @@ function acceptWorkspace(data) {
   }
   syncLatestTemplate();
   page = restoredSession.page;
-  previewSource = null;
   closeMenu();
   keyboardLevel = 0;
   $("compareLeft").value = "";

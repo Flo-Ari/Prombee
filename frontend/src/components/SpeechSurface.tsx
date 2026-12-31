@@ -18,10 +18,10 @@ export function SpeechSurface() {
           <label htmlFor="speechModel">{t("离线语音模型")}</label>
           <select id="speechModel">
             <option value="auto">{t("跟随识别语言")}</option>
-            <option value="zh">{t("普通话 · 42 MB")}</option>
-            <option value="en">{t("美式英语 · 40 MB")}</option>
-            <option value="en-in">{t("印度英语 · 36 MB")}</option>
-            <option value="ja">{t("日语 · 48 MB")}</option>
+            <option value="zh">vosk-model-small-cn-0.22 · 42 MB</option>
+            <option value="en">vosk-model-small-en-us-0.15 · 40 MB</option>
+            <option value="en-in">vosk-model-small-en-in-0.4 · 36 MB</option>
+            <option value="ja">vosk-model-small-ja-0.22 · 48 MB</option>
             <option value="custom">{t("自定义下载地址")}</option>
           </select>
         </div>

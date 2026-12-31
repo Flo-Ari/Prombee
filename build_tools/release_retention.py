@@ -1,15 +1,17 @@
-"""Keep the newest three published Prombee versions and their Git tags."""
+"""Keep the newest three published Prombee versions and protected releases with their Git tags."""
 import argparse
 import json
 import re
 import subprocess
 
 REPOSITORY = 'Flo-Ari/Prombee'
+PROTECTED_TAGS = frozenset({'v1.0.7'})
 
 
-def retention_plan(releases, tags, keep=3):
+def retention_plan(releases, tags, keep=3, protected=PROTECTED_TAGS):
     if keep < 1:
         raise ValueError('At least one release must be retained')
+    protected = set(protected)
     published = {r['tagName'] for r in releases if not r.get('isDraft')}
     drafts = {r['tagName'] for r in releases if r.get('isDraft')}
     versions = {}
@@ -19,14 +21,21 @@ def retention_plan(releases, tags, keep=3):
             versions[tag] = tuple(map(int, match.groups()))
     # Unreleased tags never displace a published release from the retained set.
     retained = sorted(published & versions.keys(), key=versions.get, reverse=True)[:keep]
+    pinned = sorted((tag for tag in versions if tag in protected and tag not in retained),
+                    key=versions.get, reverse=True)
     if len(retained) < keep:
-        return {'keep': retained, 'delete': []}
+        return {'keep': retained + pinned, 'delete': []}
     oldest = min(versions[tag] for tag in retained)
-    obsolete = sorted((tag for tag in versions if versions[tag] < oldest), key=versions.get)
-    return {'keep': retained, 'delete': obsolete}
+    obsolete = sorted((tag for tag in versions if versions[tag] < oldest and tag not in protected),
+                      key=versions.get)
+    return {'keep': retained + pinned, 'delete': obsolete}
 
 
-def apply_plan(plan, releases, tags, run=subprocess.run):
+def apply_plan(plan, releases, tags, run=subprocess.run, protected=PROTECTED_TAGS):
+    protected = set(protected)
+    blocked = [tag for tag in plan['delete'] if tag in protected]
+    if blocked:
+        raise ValueError(f'Protected release cannot be deleted: {", ".join(blocked)}')
     published = {r['tagName'] for r in releases if not r.get('isDraft')}
     for tag in plan['delete']:
         if tag in published:

@@ -25,6 +25,7 @@ export interface Collection {
   defaultListType?: Entry["listType"];
   attachments?: Attachment[];
   copied?: boolean;
+  copiedAt?: number | null;
   fromText?: boolean;
 }
 export interface Workspace {

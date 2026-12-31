@@ -9,7 +9,7 @@ test('React shell preserves every existing control ID, type, label, option and n
   const after = new JSDOM(await reactFixture(new URL('../dist/index.html', import.meta.url), 'utf8')).window.document;
   const original = [...before.querySelectorAll('[id]')];
   const added = ["cancelRole", "editLegacyFeedback",
-    "feedbackDraft", "feedbackPanel", "feedbackStatus", "feedbackTab", "feedbackTarget", "interfaceLanguage", "languagePanel",
+    "feedbackDraft", "feedbackPanel", "feedbackStatus", "feedbackTab", "interfaceLanguage", "languagePanel",
     "languageStatus", "languageTab", "outline", "outlineEdges", "outlineEntries", "outlineResize",
     "outlineToggle", "recoverSave", "retrySave", "roleForm", "roleName", "roleStatus", "rolesList", "rolesPanel", "rolesTab",
     "saveActions", "sendFeedback", "speechCustomHelp", "speechCustomSource", "speechDownload", "speechDownloadButton",

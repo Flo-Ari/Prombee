@@ -91,8 +91,10 @@ test('mobile sends without authorization and retries the untouched draft with th
  draft.value = original;
  draft.dispatchEvent(new window.Event('input'));
  await waitFor(() => !send.disabled);
- assert.equal($('feedbackTarget').textContent, 'GitHub · Flo-Ari/Prombee #27');
- assert.equal(send.textContent, '公开发送');
+ assert.equal($('feedbackTarget'), null);
+ assert.equal(send.textContent, '发送');
+ assert.equal($('feedbackStatus').parentElement, send.parentElement);
+ assert.doesNotMatch($('feedbackPanel').textContent, /GitHub|Flo-Ari\/Prombee/);
  assert.equal($('authorizeFeedback'), null);
  assert.deepEqual(feedbackActions, []);
 
@@ -117,7 +119,8 @@ test('mobile sends without authorization and retries the untouched draft with th
  assert.deepEqual(feedbackActions[1], payload);
  resolveSend({status: 'sent'});
  await waitFor(() => draft.value === '');
- assert.equal($('feedbackStatus').textContent, '已公开发送');
+ assert.equal($('feedbackStatus').textContent, '已发送');
+ assert.equal($('feedbackStatus').parentElement, send.parentElement);
  assert.equal(send.disabled, true);
 });
 
@@ -151,4 +154,44 @@ test('mobile keeps the draft on rejection and retains the next ID when rate limi
  assert.deepEqual(feedbackActions.at(-1), payload);
  resolveSend({status: 'sent'});
  await waitFor(() => draft.value === '');
+});
+
+test('mobile preview only displays editor round content across tabs', () => {
+ if (document.body.dataset.page !== 'editor') $('editorTab').click();
+ const field = () => document.querySelector('#paper .content');
+ const originalEditor = field().textContent;
+ field().textContent = 'MOBILE_EDITOR_ONLY';
+ field().dispatchEvent(new window.Event('input'));
+ $('commonTab').click();
+ const originalCommon = field().textContent;
+ field().textContent = 'MOBILE_COMMON_EXCLUDED';
+ field().dispatchEvent(new window.Event('input'));
+ $('template').click();
+ assert.equal(document.body.dataset.page, 'template');
+ if (!field()) {
+   document.querySelector('.empty-document button').click();
+ }
+ const originalTemplate = field().textContent;
+ field().textContent = 'MOBILE_TEMPLATE_EXCLUDED';
+ field().dispatchEvent(new window.Event('input'));
+ for (const [from, expected] of [['editorTab', 'editor'], ['commonTab', 'common'], ['template', 'template'], ['compare', 'compare']]) {
+   if (document.body.dataset.page !== expected) $(from).click();
+   $('preview').click();
+   $('previewRaw').click();
+   assert.match($('rawMarkdown').textContent, /MOBILE_EDITOR_ONLY/, from);
+   assert.doesNotMatch($('rawMarkdown').textContent, /MOBILE_COMMON_EXCLUDED|MOBILE_TEMPLATE_EXCLUDED/, from);
+   $('previewRendered').click();
+   assert.match($('previewContent').textContent, /MOBILE_EDITOR_ONLY/, from);
+   assert.doesNotMatch($('previewContent').textContent, /MOBILE_COMMON_EXCLUDED|MOBILE_TEMPLATE_EXCLUDED/, from);
+ }
+ if (document.body.dataset.page !== 'editor') $('editorTab').click();
+ field().textContent = originalEditor;
+ field().dispatchEvent(new window.Event('input'));
+ $('commonTab').click();
+ field().textContent = originalCommon;
+ field().dispatchEvent(new window.Event('input'));
+ $('template').click();
+ field().textContent = originalTemplate;
+ field().dispatchEvent(new window.Event('input'));
+ $('editorTab').click();
 });

@@ -6,7 +6,7 @@ import re
 import tarfile
 import tempfile
 from threading import RLock, Thread
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener, urlopen
 from urllib.error import URLError
 from zipfile import BadZipFile, ZipFile
@@ -86,6 +86,11 @@ class SpeechModels:
     def _custom_id(url):
         return 'custom-' + hashlib.sha256(url.encode()).hexdigest()
 
+    @staticmethod
+    def _custom_name(url):
+        name = unquote(Path(urlsplit(url).path).name).strip()
+        return re.sub(r'\.zip$', '', name, flags=re.IGNORECASE)
+
     def _model_state(self, model):
         return self.jobs.get(model, {'state': 'ready' if self.archive(model).is_file() else 'missing'})
 
@@ -94,11 +99,13 @@ class SpeechModels:
             try: language = json.loads(self.preferences.read_text(encoding='utf-8'))
             except (OSError, ValueError): language = 'auto'
             model, url = self._model_settings()
-            models = {name: self._model_state(name) for name in MODELS}
+            models = {name: {**self._model_state(name), 'name': MODELS[name]} for name in MODELS}
             models['custom'] = {'state': 'missing'}
             if url:
                 custom = self._custom_id(url)
-                models['custom'] = {**self._model_state(custom), 'archiveId': custom}
+                custom_name = self._custom_name(url)
+                models['custom'] = {**self._model_state(custom), 'archiveId': custom,
+                                    **({'name': custom_name} if custom_name else {})}
             return {
                 'language': language if language in LANGUAGES else 'auto',
                 'model': model,
