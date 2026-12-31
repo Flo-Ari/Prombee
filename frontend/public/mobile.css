@@ -27,17 +27,19 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile :is(input,select,textarea) { min-width:0; max-width:100%; font-size:16px; }
 .mobile :is(#minimizeWindow,#maximizeWindow,#closeWindow,#shortcutsTab,#shortcutsPanel,#floatingButton,#floatingPanel,.keys,#insertShortcutHint,.display-resizer,.agent-settings,#chooseLocation) { display:none !important; }
 .mobile :is(.window-header,.toolbar) .separator, .mobile :is(.window-header,.toolbar) .spacer { display:none !important; }
-/* The rightmost column centers the add-round and settings buttons on the same axis. */
-.mobile header.window-chrome { --settings-button-width:44px; --round-action-width:26px; display:grid; grid-template-columns:32px 32px 30px minmax(0,1fr) var(--settings-button-width); align-items:center; gap:4px 2px; padding:6px 4px; margin-inline:10px; width:calc(100% - 20px); position:relative; flex:none; background:var(--paper); border-radius:0 0 10px 10px; }
+/* Row 1 distributes top-level controls evenly while keeping round controls grouped tightly. */
+.mobile header.window-chrome { --settings-button-width:44px; --round-action-width:26px; display:flex; flex-direction:column; gap:4px; padding:6px 0; margin-inline:10px; width:calc(100% - 20px); position:relative; flex:none; background:var(--paper); border-radius:0 0 10px 10px; }
 .mobile .window-chrome :is(.window-header,.window-controls) { display:contents; }
+.mobile .window-chrome .mobile-header-row { display:flex; flex-wrap:nowrap; align-items:center; justify-content:space-evenly; width:100%; min-width:0; }
+.mobile .window-chrome .mobile-header-tabs { display:flex; align-items:center; width:100%; min-width:0; padding-inline:4px; gap:2px; }
 .mobile .window-chrome :is(button,.select-shell) { min-width:0; max-width:100%; margin:0; }
 .mobile .window-chrome button { height:30px; min-height:30px; padding:4px 7px; }
-.mobile .window-chrome #editorTab { grid-area:1 / 1; width:32px; padding:2px; border-radius:8px; }
+.mobile .window-chrome #editorTab { flex:none; width:32px; padding:2px; border-radius:8px; }
 .mobile #editorTab .brand-lockup { width:26px; height:26px; object-fit:contain; }
-.mobile .window-chrome #copy { grid-area:1 / 2; width:32px; border-radius:8px; }
-.mobile .window-chrome #libraryTab { grid-area:1 / 3; width:30px; padding:0; }
-.mobile .window-chrome .round-controls { grid-area:1 / 4 / 2 / 6; justify-self:end; display:flex; align-items:center; gap:4px; margin-inline-end:calc((var(--settings-button-width) - var(--round-action-width)) / 2); }
-.mobile .window-chrome :is(#deleteRound,#newDoc) { width:var(--round-action-width); }
+.mobile .window-chrome #copy { flex:none; width:32px; border-radius:8px; }
+.mobile .window-chrome #libraryTab { flex:none; width:30px; padding:0; }
+.mobile .window-chrome .round-controls { flex:none; display:flex; align-items:center; gap:4px; }
+.mobile .window-chrome :is(#deleteRound,#newDoc) { flex:none; width:var(--round-action-width); }
 .mobile .sort-preview {
   position:fixed;
   inset:0 auto auto 0;
@@ -54,7 +56,8 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
   box-shadow:0 6px 18px #0003;
 }
 .mobile .window-chrome .window-page-tabs {
-  grid-area: 2 / 4;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-evenly;
@@ -64,7 +67,7 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile .window-page-tabs button { padding-inline:2px; font-size:12px; white-space:nowrap; }
 .mobile .window-chrome :is(#settingsTab,#libraryTab,#commonTab) { display:inline-grid; place-items:center; }
 .mobile .window-chrome #settingsTab {
-  grid-area: 2 / 5;
+  flex: none;
   width:var(--settings-button-width);
   height:44px;
   padding:0;
@@ -243,7 +246,7 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile :is(.diff-text,pre,code,.markdown-preview) { min-width:0; max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; overflow-x:visible; }
 .mobile :is(table,img,video) { max-width:100%; }
 .mobile .markdown-preview table { table-layout:fixed; width:100%; }
-.mobile #previewToolbar > button, .mobile #settingsToolbar > button { flex:0 1 auto; width:auto; }
+.mobile #previewToolbar > button { flex:0 1 auto; width:auto; }
 .mobile .settings-card h2 { font-size:20px; }
 .mobile #feedbackDraft { font-size:16px; }
 .mobile .other-section { display:flex; flex-wrap:wrap; gap:10px; }
@@ -316,8 +319,10 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile .search-select .dropdown-trigger::after { position:static; }
 .mobile #updatesPanel .update-actions { justify-content:center; }
 /* Baseline trigger rects at 360–412px: 80.21875px (sets), 54.21875px (rounds). */
-.mobile .window-chrome [data-select-id="recentSets"] { grid-area:2 / 1 / 3 / 4; width:calc(80.21875px * 1.15) !important; }
+.mobile .window-chrome [data-select-id="recentSets"] { flex:none; width:calc(80.21875px * 1.15) !important; }
 .mobile .window-chrome [data-select-id="documents"] { flex:none; width:calc(54.21875px * 1.15) !important; }
+.mobile .window-chrome .select-shell[data-select-id="documents"] .dropdown-trigger { padding:3px 18px 3px 4px; }
+.mobile .window-chrome .select-shell[data-select-id="documents"] .dropdown-trigger::after { right:4px; }
 @media (max-width:350px) {
   /* The baseline narrows the original set trigger to 68px in this range. */
   .mobile .window-chrome [data-select-id="recentSets"] { width:calc(68px * 1.15) !important; }
@@ -350,4 +355,6 @@ html.mobile { --mobile-header-gap:8px; --mobile-editor-gap:6px; width:100%; heig
 .mobile :is(#speechSettings .speech-field, #languagePanel .select-shell) { margin-inline:auto; }
 .mobile #languagePanel .select-shell { width:min(100%, 16rem); }
 .mobile #speechSettings .speech-actions { justify-content:center; }
-.mobile #settingsToolbar > #otherTab { margin-inline-start:auto; }
+.mobile .mobile-tool-rail #settingsToolbar { flex-wrap:nowrap; justify-content:space-evenly; gap:2px; }
+.mobile #settingsToolbar > button { flex:0 0 auto; width:auto; white-space:nowrap; }
+.mobile #settingsToolbar > #otherTab { order:999; }

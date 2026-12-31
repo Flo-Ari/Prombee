@@ -53,57 +53,70 @@ export function WindowHeader() {
       </button>
     </>
   );
+  const editorTab = (
+    <button
+      id="editorTab"
+      className="brand"
+      role="tab"
+      aria-controls="editorPanel"
+      aria-label={t("编写")}
+      title={t("编写")}
+    >
+      <img className="brand-lockup" src={isMobile ? "logo.svg" : "brand-lockup.svg"} alt="" />
+      <span className="logo-glitch" aria-hidden="true"></span>
+      <span className="visually-hidden" data-app-name="">
+        {"提示蜂"}
+      </span>
+    </button>
+  );
+  const copyButton = (
+    <button id="copy" aria-label={t("复制提示词")} title={t("复制提示词")}>
+      <span className="copy-circle" aria-hidden="true"></span>
+      <svg
+        className="copy-icon copy-arr-1"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <path d="M8 8h12v13H8zM4 16H2V2h13v3"></path>
+      </svg>
+      <svg
+        className="copy-icon copy-arr-2"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <path d="M8 8h12v13H8zM4 16H2V2h13v3"></path>
+      </svg>
+      <svg className="copy-check" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m5 12 4 4L20 5"></path>
+      </svg>
+    </button>
+  );
   return (
     <header className="window-chrome app-bar">
       <div className="window-header">
-        <button
-          id="editorTab"
-          className="brand"
-          role="tab"
-          aria-controls="editorPanel"
-          aria-label={t("编写")}
-          title={t("编写")}
-        >
-          <img className="brand-lockup" src={isMobile ? "logo.svg" : "brand-lockup.svg"} alt="" />
-          <span className="logo-glitch" aria-hidden="true"></span>
-          <span className="visually-hidden" data-app-name="">
-            {"提示蜂"}
-          </span>
-        </button>
-        <button id="copy" aria-label={t("复制提示词")} title={t("复制提示词")}>
-          <span className="copy-circle" aria-hidden="true"></span>
-          <svg
-            className="copy-icon copy-arr-1"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <path d="M8 8h12v13H8zM4 16H2V2h13v3"></path>
-          </svg>
-          <svg
-            className="copy-icon copy-arr-2"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <path d="M8 8h12v13H8zM4 16H2V2h13v3"></path>
-          </svg>
-          <svg className="copy-check" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m5 12 4 4L20 5"></path>
-          </svg>
-        </button>
-        {libraryTab}
         {isMobile ? (
           <>
-            <div className="round-controls">{removeRound}{rounds}{addRound}</div>
-            {recentSets}
-            <div className="window-page-tabs">
-              {templateTab}
-              {pageTabs}
-              <button id="updatesTab" role="tab" aria-controls="updatesPanel">{t("更新")}<span className="update-dot" aria-hidden="true" /></button>
+            <div className="mobile-header-row">
+              {editorTab}
+              {copyButton}
+              {libraryTab}
+              {recentSets}
+              <div className="round-controls">{removeRound}{rounds}{addRound}</div>
             </div>
-            {settingsButton}
+            <div className="mobile-header-tabs">
+              <div className="window-page-tabs">
+                {templateTab}
+                {pageTabs}
+                <button id="updatesTab" role="tab" aria-controls="updatesPanel">{t("更新")}<span className="update-dot" aria-hidden="true" /></button>
+              </div>
+              {settingsButton}
+            </div>
           </>
         ) : (
           <>
+            {editorTab}
+            {copyButton}
+            {libraryTab}
             {recentSets}
             <span className="separator header-separator" aria-hidden="true" />
             {templateTab}{addRound}{rounds}{removeRound}{pageTabs}
