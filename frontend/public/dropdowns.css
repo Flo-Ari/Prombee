@@ -180,7 +180,8 @@
   background-color: var(--hover);
 }
 
-.dropdown-option.dropdown-action { margin-top: 4px; }
+.dropdown-option.dropdown-action { margin-top: 0; }
+.dropdown-option.dropdown-action:not(:last-child) { margin-bottom: 10px; }
 
 .search-select {
   align-items: stretch;

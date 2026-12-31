@@ -113,3 +113,41 @@ test('outline folds only the parent branch and selects the full row', async () =
  assert.ok(!paper.hasAttribute('data-outline-moving'));
  flushSync(() => root.unmount());
 });
+
+test('mobile header row, settings tab order, and temporary set popup action ordering stay intact', async () => {
+ const { mountDropdowns } = await import('../src/editor/dropdowns.ts');
+ const root = createRoot(document.getElementById('root'));
+ flushSync(() => root.render(React.createElement(AppShell)));
+ const row = document.querySelector('header .mobile-header-row');
+ assert.ok(row);
+ assert.deepEqual(
+   [...row.children].map((el) => el.id || el.className),
+   ['editorTab', 'copy', 'libraryTab', 'recentSets', 'round-controls'],
+ );
+ const roundControls = row.querySelector('.round-controls');
+ assert.deepEqual(
+   [...roundControls.children].map((el) => el.id),
+   ['deleteRound', 'documents', 'newDoc'],
+ );
+ const settingsToolbar = document.getElementById('settingsToolbar');
+ assert.equal(document.getElementById('speechSettingsTab').nextElementSibling, document.getElementById('feedbackTab'));
+ assert.equal(settingsToolbar.lastElementChild, document.getElementById('otherTab'));
+ const recentSets = document.getElementById('recentSets');
+ const temp = document.createElement('option');
+ temp.value = '__temporary__';
+ temp.dataset.action = 'createTemporarySet';
+ temp.textContent = '临时词集';
+ const saved = document.createElement('option');
+ saved.value = 'set-1';
+ saved.textContent = '词集一';
+ recentSets.replaceChildren(temp, saved);
+ mountDropdowns();
+ document.querySelector('[data-select-id="recentSets"] .dropdown-trigger').click();
+ const popup = document.getElementById('recentSets-popup');
+ assert.deepEqual(
+   [...popup.querySelectorAll('[role=option]')].map((el) => [el.dataset.value, el.classList.contains('dropdown-action')]),
+   [['__temporary__', true], ['set-1', false]],
+ );
+ document.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true }));
+ flushSync(() => root.unmount());
+});
