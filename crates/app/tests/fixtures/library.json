@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "active": "272e12cd-969f-4bc0-856f-5fd4583aca68",
+  "sets": [
+    {
+      "id": "272e12cd-969f-4bc0-856f-5fd4583aca68",
+      "name": "临时词集1",
+      "path": "临时词集1.txt",
+      "groupId": "ungrouped",
+      "lastOpened": 1798763907.5328214,
+      "temporary": true
+    }
+  ],
+  "groups": [
+    {
+      "id": "ungrouped",
+      "name": "未分组",
+      "pinned": false
+    }
+  ]
+}

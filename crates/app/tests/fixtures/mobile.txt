@@ -1,0 +1,14 @@
+Prombee TXT 1
+@settings {"revision": 1, "state": {"version": 3, "current": "first-round", "dark": false, "font": "Noto Sans CJK SC", "size": 14, "removeEmptyOnCopy": true, "editorSession": {"page": "editor", "views": {"editor:first-round": {"top": 0, "active": null, "caret": null, "multi": false, "selected": []}}}}, "writeId": "5337c252-0db9-42e0-b1e1-373b2318b198"}
+
+@document {"id": "first-round", "name": "第1轮", "defaultListType": "unordered"}
+@node {"id": "overall", "kind": "heading", "level": 1}
+| 整体
+@node {"id": "first-item", "kind": "item", "level": 1, "listType": "unordered"}
+| 
+
+@template {"id": "template", "name": "模板"}
+@node {"id": "9f69149e-4d75-4462-84e8-aafa6259154d", "kind": "heading", "level": 1}
+| 整体
+@node {"id": "55308e93-5092-4e19-80b0-09c507b2d5fb", "kind": "item", "level": 1}
+| 

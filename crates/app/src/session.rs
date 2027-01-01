@@ -12,6 +12,7 @@ pub trait Store {
     fn open_file(&mut self, path: &Path) -> Result<()>;
     fn new_set(&mut self) -> Result<()>;
     fn attach(&self, path: &Path) -> Result<Value>;
+    fn recover(&self, state: &Value) -> Result<()>;
 }
 
 pub struct Session<S> {
@@ -33,6 +34,10 @@ impl<S: Store> Session<S> {
             deadline: None,
             load_failed: false,
         })
+    }
+
+    pub fn recover(&self) -> Result<()> {
+        self.store.recover(&self.state)
     }
 
     pub fn edited(&mut self, now: Instant) {
@@ -128,6 +133,9 @@ mod tests {
         }
         fn new_set(&mut self) -> Result<()> {
             self.switches += 1;
+            Ok(())
+        }
+        fn recover(&self, _: &Value) -> Result<()> {
             Ok(())
         }
         fn attach(&self, _: &Path) -> Result<Value> {

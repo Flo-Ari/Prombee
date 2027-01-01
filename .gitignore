@@ -43,3 +43,4 @@ node_modules/
 /提示峰常用词集.txt
 
 /target/
+!/Cargo.lock

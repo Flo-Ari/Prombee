@@ -7,10 +7,22 @@ license.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = ["native"]
+native = ["dep:prombee-storage", "dep:prombee-services"]
+
 [dependencies]
+prombee-storage = { path = "../storage", optional = true }
+prombee-services = { path = "../services", optional = true }
 anyhow = "1"
 serde_json = "1"
 eframe = { version = "0.33", default-features = false, features = ["glow", "default_fonts", "wayland", "x11", "android-native-activity"] }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 rfd = "0.15"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,2 @@
+# Empty TXT 1 lines contain a required space after the pipe.
+*.txt -text whitespace=-blank-at-eol

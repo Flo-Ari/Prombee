@@ -1,4 +1,6 @@
 //! Platform host for the native Prombee editor.
+#[cfg(feature = "native")]
+pub mod native;
 pub mod session;
 use anyhow::{Result, bail};
 use eframe::egui::{self, ViewportCommand};
@@ -182,6 +184,9 @@ impl<S: Store, E: Editor> eframe::App for Host<S, E> {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         if let Err(err) = self.session.flush() {
             eprintln!("保存失败 {err:#}");
+            if let Err(backup) = self.session.recover() {
+                eprintln!("恢复草稿写入失败 {backup:#}");
+            }
         }
     }
 }
