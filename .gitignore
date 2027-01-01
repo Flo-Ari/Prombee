@@ -41,3 +41,5 @@ node_modules/
 
 # Shared personal prompt collection when the repository is a data location.
 /提示峰常用词集.txt
+
+/target/
