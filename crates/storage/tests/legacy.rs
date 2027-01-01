@@ -6,10 +6,31 @@ use std::{fs, path::Path, process::Command};
 
 fn python(data: &Path, script: &str) -> Result<()> {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    // Never exercise the working branch's backend by mistake. Export only the
+    // pinned legacy package into a disposable directory for this invocation.
+    let legacy = tempfile::tempdir()?;
+    let archive = legacy.path().join("legacy.zip");
+    let result = Command::new("git")
+        .current_dir(&repo)
+        .args(["archive", "--format=zip", "--output"])
+        .arg(&archive)
+        .args([
+            "f76777f1b639635e9b8f2b47f4bc2ef8892fbcf6",
+            "backend/prombee",
+        ])
+        .status()?;
+    anyhow::ensure!(
+        result.success(),
+        "Fetch the v1.0.7 commit before running compatibility tests"
+    );
+    let repo = legacy.path();
     let script = format!(
         r#"
 from pathlib import Path
-import sys, json
+import sys, json, zipfile
+with zipfile.ZipFile("legacy.zip") as source:
+    source.extractall(".")
+sys.path.insert(0, str(Path.cwd() / "backend"))
 from prombee import __version__
 assert __version__ == '1.0.7'
 from prombee.services.library import Library,encode_workspace,decode_workspace,ConflictError
@@ -25,8 +46,7 @@ shared=CommonPrompts(data)
     let output = Command::new(if cfg!(windows) { "python" } else { "python3" })
         .args(["-B", "-c", &script])
         .arg(data)
-        .current_dir(&repo)
-        .env("PYTHONPATH", repo.join("backend"))
+        .current_dir(repo)
         .env("PYTHONUTF8", "1")
         .output()?;
     assert!(
@@ -38,7 +58,7 @@ shared=CommonPrompts(data)
 }
 
 #[test]
-#[ignore = "requires Python and the original backend/prombee 1.0.7 checkout"]
+#[ignore = "requires Python and the pinned v1.0.7 Git object"]
 fn bidirectional_107() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let data = dir.path();
@@ -98,7 +118,7 @@ lib.save({'state':p['state'],'baseRevision':2,'baseFingerprint':p['fingerprint']
 }
 
 #[test]
-#[ignore = "requires Python and the original backend/prombee 1.0.7 checkout"]
+#[ignore = "requires Python and the pinned v1.0.7 Git object"]
 fn python_reads_rust_registry_and_detects_conflict() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let data = dir.path();
@@ -135,7 +155,7 @@ else:
 }
 
 #[test]
-#[ignore = "requires Python and the original backend/prombee 1.0.7 checkout"]
+#[ignore = "requires Python and the pinned v1.0.7 Git object"]
 fn python_lock_serializes_rust_save() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let data = dir.path();
@@ -175,7 +195,6 @@ with lib.file_lock(path):
 }
 
 #[test]
-#[ignore = "requires the desktop and mobile upgrade fixtures in crates/app"]
 fn desktop_and_mobile_upgrade_fixtures() -> Result<()> {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../app/tests/fixtures");
     for file in ["desktop.txt", "mobile.txt"] {

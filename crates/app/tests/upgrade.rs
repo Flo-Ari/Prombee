@@ -42,3 +42,23 @@ fn v107_documents_survive_upgrade_and_reopen() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn fresh_install_seeds_once_and_respects_deleted_favorites() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let data = temp.path().to_owned();
+    let mut store = NativeStore::open(data.clone())?;
+    let mut state = store.load()?;
+    assert_eq!(state["common"]["nodes"].as_array().unwrap().len(), 28);
+    assert_eq!(
+        NativeStore::open(data.clone())?.load()?["common"],
+        state["common"]
+    );
+    state["common"]["nodes"] = json!([]);
+    store.save(&state)?;
+    assert_eq!(
+        NativeStore::open(data)?.load()?["common"]["nodes"],
+        json!([])
+    );
+    Ok(())
+}

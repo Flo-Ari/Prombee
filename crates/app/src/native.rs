@@ -12,6 +12,7 @@ pub struct NativeStore {
 impl NativeStore {
     pub fn open(data: PathBuf) -> Result<Self> {
         let library = Library::open(&data)?;
+        library.install_presets()?;
         Ok(Self { data, library })
     }
 }

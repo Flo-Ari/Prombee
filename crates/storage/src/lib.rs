@@ -70,6 +70,39 @@ impl Library {
         }))?;
         Ok(lib)
     }
+    /// Apply the 1.0.7 first-run presets without rewriting the active document.
+    /// Version 4 and newer already have a deliberate selection, even if empty.
+    pub fn install_presets(&self) -> Result<()> {
+        let mut shared = Shared::open(&self.data)?;
+        let mut common = shared.common().clone();
+        let version = common["defaultsVersion"].as_u64().unwrap_or_default();
+        if version >= 4 {
+            return Ok(());
+        }
+        let nodes = common["nodes"].as_array_mut().context("收藏条目无效")?;
+        if version == 0
+            && nodes.iter().all(|node| {
+                text_of(node["html"].as_str().unwrap_or_default())
+                    .trim()
+                    .is_empty()
+            })
+        {
+            let mut preset = decode_workspace(include_str!("../resources/presets.txt"))?;
+            nodes.clear();
+            let items = preset["state"]["common"]["nodes"]
+                .as_array_mut()
+                .context("默认收藏无效")?;
+            for mut node in items.drain(..) {
+                node["id"] = json!(id());
+                nodes.push(node);
+            }
+            if common["defaultListType"].is_null() {
+                common["defaultListType"] = json!("unordered");
+            }
+        }
+        common["defaultsVersion"] = json!(5);
+        shared.save(common, shared.revision(), None)
+    }
     fn transaction(&self) -> Result<fs::File> {
         lock(&self.data.join(".workspace.lock"))
     }

@@ -45,4 +45,4 @@ cargo test -p prombee-storage --test legacy -- --ignored
 cargo clippy -p prombee-storage --all-targets -- -D warnings
 ```
 
-第二条命令需要 crates/app/tests/fixtures 下的桌面和移动端样本、Python 3 和仓库根目录下的原始 backend/prombee 1.0.7（发布提交 f76777f）。它在临时目录中实际调用旧版 Library 和 CommonPrompts，验证双向读写、迁移去重、UTF-8 字节、注册表、跨进程文件锁与冲突。默认 Rust 测试不依赖 Python。
+第二条命令需要 crates/app/tests/fixtures 下的桌面和移动端样本、Python 3 和本地 Git 中的 v1.0.7 提交 f76777f。测试从指定提交导出旧版 backend/prombee 到临时目录，实际调用旧版 Library 和 CommonPrompts，验证双向读写、迁移去重、UTF-8 字节、注册表、跨进程文件锁与冲突。默认 Rust 测试不依赖 Python。
