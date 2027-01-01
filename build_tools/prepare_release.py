@@ -39,12 +39,7 @@ def main():
     if reserved and version_tuple(current) <= max(reserved):
         major, minor, patch = max(reserved)
         current = f"{major}.{minor}.{patch + 1}"
-        updated, count = re.subn(r'(?m)^version = "2\.\d+\.\d+"
-
-
-if __name__ == "__main__":
-    main()
-, f'version = "{current}"', manifest)
+        updated, count = re.subn(r'(?m)^version = "2\.\d+\.\d+"$', f'version = "{current}"', manifest)
         if count != 1:
             raise ValueError("Expected one workspace version")
         version_file.write_text(updated)
