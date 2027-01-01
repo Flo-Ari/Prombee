@@ -38,7 +38,7 @@ jobs:
           version="$(python3 build_tools/prepare_release.py)"
           if [ -z "$version" ]; then exit 0; fi
           if ! git diff --quiet; then
-            git add backend/prombee/__init__.py frontend/package.json frontend/package-lock.json
+            git add Cargo.toml Cargo.lock
             git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Release $version"
             git push origin HEAD:main
           fi

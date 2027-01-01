@@ -2,7 +2,8 @@
 """Publish a complete release; never expose a partial update manifest."""
 import argparse
 import hashlib
-import json
+import tomllib
+from verify_release import check_baseline, verify_public
 import re
 import tempfile
 from pathlib import Path
@@ -19,8 +20,9 @@ def main():
     parser.add_argument("--macos-artifact",type=Path,action="append",default=[])
     parser.add_argument("--android-artifact",type=Path)
     args=parser.parse_args()
-    version=json.loads((ROOT/'frontend/package.json').read_text())['version']
-    if not re.fullmatch(r'\d+\.\d+\.\d+',version):parser.error('Invalid release version')
+    workspace=tomllib.loads((ROOT/'Cargo.toml').read_text())['workspace']
+    version=workspace['package']['version']
+    if not re.fullmatch(r'2\.\d+\.\d+',version):parser.error('Invalid release version')
     folder=ROOT/'dist'/('release-'+version)
     folder.mkdir(exist_ok=True)
     inputs={f'Prombee-{version}-Linux-Debian-all.deb':ROOT/f'dist/Prombee-{version}-Linux-Debian-all.deb'}
@@ -35,6 +37,8 @@ def main():
     if args.android_artifact:
         if args.android_artifact.name != f'Prombee-{version}-Android.apk':parser.error('Android installer name/version mismatch')
         inputs[args.android_artifact.name]=args.android_artifact
+    if len(inputs)!=6:parser.error('All six tested platform packages are required')
+    check_baseline()
     # Only tested installation packages are published.
     for name,source in inputs.items():
         if not source.is_file() or source.stat().st_size<1000000:parser.error('Missing tested artifact: '+str(source))
@@ -45,9 +49,7 @@ def main():
     manifest=folder/f'Prombee-{version}-SHA256.txt'
     manifest.write_text(''.join(hashlib.sha256((folder/name).read_bytes()).hexdigest()+'  '+name+'\n' for name in inputs))
     tag='v'+version
-    source=ROOT/'backend/prombee/__init__.py'
-    revision=re.search(r'__build__ = (\d+)',source.read_text(encoding='utf-8')) if source.exists() else None
-    build=int(revision.group(1)) if revision else 1
+    build=workspace.get('metadata',{}).get('prombee',{}).get('build',1)
     body=re.sub(r'<!--\s*prombee-build:.*?-->','',args.notes_file.read_text(encoding='utf-8'))
     with tempfile.TemporaryDirectory(prefix='prombee-release-notes-') as temporary:
         notes=Path(temporary)/'notes.md'
@@ -55,6 +57,7 @@ def main():
         subprocess.run(['gh','release','create',tag,'--repo','Flo-Ari/Prombee','--target',args.commit,'--draft','--title','Prombee '+version,'--notes-file',str(notes)],check=True)
     subprocess.run(['gh','release','upload',tag,'--repo','Flo-Ari/Prombee',*[str(folder/name) for name in inputs],str(manifest)],check=True)
     subprocess.run(['gh','release','edit',tag,'--repo','Flo-Ari/Prombee','--draft=false','--prerelease=false','--latest'],check=True)
+    verify_public(version,folder)
     prune_releases(apply=True, backup=folder/'previous-releases.json')
 
 if __name__=='__main__':main()

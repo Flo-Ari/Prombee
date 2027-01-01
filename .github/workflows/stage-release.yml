@@ -29,13 +29,13 @@ on:
         required: true
       android_run:
         description: Successful signed Android build and emulator validation run ID
-        required: false
+        required: true
       macos_arm_run:
         description: Successful Apple Silicon native build and DMG validation run ID
-        required: false
+        required: true
       macos_intel_run:
         description: Successful Intel Mac native build and DMG validation run ID
-        required: false
+        required: true
       debian_run:
         description: Successful Debian run ID
         required: true
@@ -65,12 +65,14 @@ jobs:
       - name: Validate exact successful runs and release replacement authorization
         run: |
           python3 - <<'PY'
-          import ast,json,os,re,subprocess
+          import tomllib,json,os,re,subprocess
           from pathlib import Path
           def gh(*args):return json.loads(subprocess.check_output(['gh',*args]))
           version=os.environ['VERSION'];target=os.environ['TARGET']
-          assert re.fullmatch(r'\d+\.\d+\.\d+',version) and re.fullmatch(r'[0-9a-f]{40}',target)
-          assert json.loads(Path('frontend/package.json').read_text())['version']==version
+          assert re.fullmatch(r'2\.\d+\.\d+',version) and re.fullmatch(r'[0-9a-f]{40}',target)
+          manifest=tomllib.loads(Path('Cargo.toml').read_text())['workspace']
+          assert manifest['package']['version']==version
+          subprocess.run(['python3','build_tools/verify_release.py'],check=True)
           repo=os.environ['GITHUB_REPOSITORY']
           automatic=os.environ.get('AUTOMATIC_RELEASE')=='true'
           if not automatic:
@@ -95,7 +97,7 @@ jobs:
                           '-f','name=Prombee '+version,'-F','draft=true','-F','generate_release_notes=true')]
           assert len(matches)==1, 'Expected exactly one prepared release'
           release=matches[0]
-          build=next(ast.literal_eval(n.value) for n in ast.parse(Path('backend/prombee/__init__.py').read_text()).body if isinstance(n,ast.Assign) and any(getattr(t,'id','')=='__build__' for t in n.targets))
+          build=manifest.get('metadata',{}).get('prombee',{}).get('build',1)
           assert isinstance(build,int) and 1<=build<=99
           if os.environ.get('REPLACE_EXISTING')=='true':
               old=re.search(r'<!--\s*prombee-build:\s*(\d+)\s*-->',release.get('body') or '')
@@ -187,6 +189,7 @@ jobs:
           if [ "$AUTOMATIC_RELEASE" = true ] || [ -n "$MACOS_ARM_RUN" ]; then gh release upload "v$VERSION" "release/Prombee-$VERSION-macOS-arm64-Installer.dmg" --clobber; fi
           if [ "$AUTOMATIC_RELEASE" = true ] || [ -n "$MACOS_INTEL_RUN" ]; then gh release upload "v$VERSION" "release/Prombee-$VERSION-macOS-x86_64-Installer.dmg" --clobber; fi
           gh release edit "v$VERSION" --draft=false --prerelease=false --latest --title "Prombee $VERSION" --notes-file release/notes.md
+          python3 build_tools/verify_release.py "$VERSION" release
           python3 build_tools/release_retention.py --apply --backup release/previous-releases.json
 
       - uses: actions/upload-artifact@v4

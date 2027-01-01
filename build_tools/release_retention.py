@@ -11,32 +11,31 @@ PROTECTED_TAGS = frozenset({'v1.0.7'})
 def retention_plan(releases, tags, keep=3, protected=PROTECTED_TAGS):
     if keep < 1:
         raise ValueError('At least one release must be retained')
-    protected = set(protected)
-    published = {r['tagName'] for r in releases if not r.get('isDraft')}
-    drafts = {r['tagName'] for r in releases if r.get('isDraft')}
+    protected = PROTECTED_TAGS.union(protected)
+    published = {r['tagName'] for r in releases if not r.get('isDraft') and not r.get('isPrerelease')}
+    drafts = {r['tagName'] for r in releases if r.get('isDraft') or r.get('isPrerelease')}
     versions = {}
     for tag in published | set(tags):
         match = re.fullmatch(r'v(\d+)\.(\d+)\.(\d+)', tag)
         if match and tag not in drafts:
             versions[tag] = tuple(map(int, match.groups()))
-    # Unreleased tags never displace a published release from the retained set.
-    retained = sorted(published & versions.keys(), key=versions.get, reverse=True)[:keep]
-    pinned = sorted((tag for tag in versions if tag in protected and tag not in retained),
-                    key=versions.get, reverse=True)
-    if len(retained) < keep:
-        return {'keep': retained + pinned, 'delete': []}
-    oldest = min(versions[tag] for tag in retained)
-    obsolete = sorted((tag for tag in versions if versions[tag] < oldest and tag not in protected),
-                      key=versions.get)
+    # Never prune on an incomplete inventory or before the first stable 2.x release.
+    stable = (published & versions.keys()) - protected
+    rolling = {tag for tag in stable if versions[tag] >= (2, 0, 0)}
+    retained = sorted(rolling, key=versions.get, reverse=True)[:keep]
+    pinned = sorted(versions.keys() & protected, key=versions.get, reverse=True)
+    obsolete = sorted(stable - set(retained), key=versions.get) if rolling else []
     return {'keep': retained + pinned, 'delete': obsolete}
 
 
 def apply_plan(plan, releases, tags, run=subprocess.run, protected=PROTECTED_TAGS):
-    protected = set(protected)
+    protected = PROTECTED_TAGS.union(protected)
     blocked = [tag for tag in plan['delete'] if tag in protected]
     if blocked:
         raise ValueError(f'Protected release cannot be deleted: {", ".join(blocked)}')
-    published = {r['tagName'] for r in releases if not r.get('isDraft')}
+    published = {r['tagName'] for r in releases if not r.get('isDraft') and not r.get('isPrerelease')}
+    if not set(plan['delete']) <= published:
+        raise ValueError('Refusing to delete a draft, prerelease or unpublished tag')
     for tag in plan['delete']:
         if tag in published:
             run(['gh', 'release', 'delete', tag, '--repo', REPOSITORY, '--yes'], check=True)
@@ -47,7 +46,7 @@ def apply_plan(plan, releases, tags, run=subprocess.run, protected=PROTECTED_TAG
 def prune_releases(apply=False, backup=None):
     releases = json.loads(subprocess.check_output([
         'gh', 'release', 'list', '--repo', REPOSITORY, '--limit', '1000',
-        '--json', 'tagName,isDraft,publishedAt,name'], text=True))
+        '--json', 'tagName,isDraft,isPrerelease,publishedAt,name'], text=True))
     refs = subprocess.check_output([
         'gh', 'api', '--paginate', f'repos/{REPOSITORY}/git/refs/tags', '--jq', '.[].ref'], text=True)
     tags = {ref.removeprefix('refs/tags/') for ref in refs.splitlines()}
