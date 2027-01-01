@@ -62,6 +62,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.target }}
+      - name: Check native application targets
+        run: python3 build_tools/audit_native.py
       - name: Validate exact successful runs and release replacement authorization
         run: |
           python3 - <<'PY'

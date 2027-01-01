@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import tomllib
+from audit_native import audit
 from verify_release import check_baseline, verify_public
 import re
 import tempfile
@@ -38,6 +39,7 @@ def main():
         if args.android_artifact.name != f'Prombee-{version}-Android.apk':parser.error('Android installer name/version mismatch')
         inputs[args.android_artifact.name]=args.android_artifact
     if len(inputs)!=6:parser.error('All six tested platform packages are required')
+    audit()
     check_baseline()
     # Only tested installation packages are published.
     for name,source in inputs.items():
