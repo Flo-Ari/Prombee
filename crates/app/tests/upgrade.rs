@@ -62,3 +62,35 @@ fn fresh_install_seeds_once_and_respects_deleted_favorites() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn services_are_separate_from_workspace_and_switches_flush() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut session = Session::new(NativeStore::open(dir.path().to_owned())?)?;
+    let first = session.request("library", &Value::Null)?["active"].clone();
+    session.request("display", &json!({"width":920}))?;
+    assert_eq!(session.request("display", &Value::Null)?["width"], 920);
+    assert!(
+        session
+            .request("feedback", &json!({"action":"send"}))
+            .is_err()
+    );
+    assert!(
+        session
+            .request("update", &json!({"action":"install"}))
+            .is_err()
+    );
+    session.state["documents"][0]["nodes"][1]["html"] = json!("切换前保存");
+    session.request("library", &json!({"action":"createTemporarySet"}))?;
+    assert_ne!(
+        session.state["documents"][0]["nodes"][1]["html"],
+        "切换前保存"
+    );
+    session.request("library", &json!({"action":"activateSet","id":first}))?;
+    assert_eq!(
+        session.state["documents"][0]["nodes"][1]["html"],
+        "切换前保存"
+    );
+    assert!(session.state.get("display").is_none());
+    Ok(())
+}

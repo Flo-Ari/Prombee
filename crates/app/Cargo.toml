@@ -9,7 +9,7 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 default = ["native"]
-native = ["dep:prombee-storage", "dep:prombee-services"]
+native = ["dep:prombee-lifecycle", "dep:prombee-storage", "dep:prombee-services"]
 
 [dependencies]
 prombee-storage = { path = "../storage", optional = true }
@@ -20,6 +20,7 @@ eframe = { version = "0.33", default-features = false, features = ["glow", "defa
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 rfd = "0.15"
+prombee-lifecycle = { path = "../lifecycle", optional = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity = { version = "0.6", features = ["native-activity"] }

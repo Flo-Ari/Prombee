@@ -11,7 +11,10 @@ pub trait Store {
     fn save_as(&mut self, path: &Path, state: &Value) -> Result<()>;
     fn open_file(&mut self, path: &Path) -> Result<()>;
     fn new_set(&mut self) -> Result<()>;
-    fn attach(&self, path: &Path) -> Result<Value>;
+    fn attach(&mut self, path: &Path, scope: &[String]) -> Result<Value>;
+    fn request(&mut self, resource: &str, _payload: &Value) -> Result<Value> {
+        anyhow::bail!("未识别的服务 {resource}")
+    }
     fn recover(&self, state: &Value) -> Result<()>;
 }
 
@@ -34,6 +37,23 @@ impl<S: Store> Session<S> {
             deadline: None,
             load_failed: false,
         })
+    }
+
+    pub fn request(&mut self, resource: &str, payload: &Value) -> Result<Value> {
+        let changes_set = resource == "library" && payload.get("action").is_some();
+        let installing = resource == "update"
+            && matches!(payload["action"].as_str(), Some("install" | "restart"));
+        if installing || (resource == "feedback" && payload["action"] == "send") {
+            anyhow::ensure!(payload["confirmed"] == true, "请先确认操作");
+        }
+        if changes_set || installing {
+            self.flush()?;
+        }
+        let result = self.store.request(resource, payload)?;
+        if changes_set {
+            self.reload()?;
+        }
+        Ok(result)
     }
 
     pub fn recover(&self) -> Result<()> {
@@ -99,7 +119,11 @@ impl<S: Store> Session<S> {
             doc["attachments"] = json!([]);
         }
         let files = doc["attachments"].as_array_mut().context("附件列表无效")?;
-        files.push(self.store.attach(path)?);
+        let scope = files
+            .iter()
+            .filter_map(|item| item["id"].as_str().map(str::to_owned))
+            .collect::<Vec<_>>();
+        files.push(self.store.attach(path, &scope)?);
         self.edited(Instant::now());
         Ok(())
     }
@@ -138,7 +162,7 @@ mod tests {
         fn recover(&self, _: &Value) -> Result<()> {
             Ok(())
         }
-        fn attach(&self, _: &Path) -> Result<Value> {
+        fn attach(&mut self, _: &Path, _: &[String]) -> Result<Value> {
             Ok(json!({"id":"file"}))
         }
     }

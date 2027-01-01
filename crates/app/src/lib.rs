@@ -4,7 +4,7 @@ pub mod native;
 pub mod session;
 use anyhow::{Result, bail};
 use eframe::egui::{self, ViewportCommand};
-use serde_json::Value;
+use serde_json::{Value, json};
 use session::{Session, Store};
 use std::{path::PathBuf, time::Instant};
 
@@ -73,12 +73,63 @@ fn install_fonts(ctx: &egui::Context) {
 impl<S: Store, E: Editor> Host<S, E> {
     pub fn new(ctx: &egui::Context, store: S, mobile: bool) -> Result<Self> {
         install_fonts(ctx);
-        Ok(Self {
+        let mut host = Self {
             session: Session::new(store)?,
             editor: E::default(),
             mobile,
             error: None,
-        })
+        };
+        for name in [
+            "library",
+            "display",
+            "other",
+            "shortcuts",
+            "floating",
+            "speech",
+            "feedback",
+            "update",
+        ] {
+            let request = if name == "update" {
+                json!({"action":"startup"})
+            } else {
+                Value::Null
+            };
+            if let Err(error) = host.service(ctx, name, &request) {
+                host.error = Some(error.to_string());
+            }
+        }
+        Ok(host)
+    }
+
+    fn service(&mut self, ctx: &egui::Context, name: &str, p: &Value) -> Result<()> {
+        let response = self.session.request(name, p)?;
+        if name == "library" && p.get("action").is_some() {
+            self.editor = E::default();
+        }
+        if name == "update" && response["status"] == "installed" && p.is_null() {
+            // Linux reports installed only after the confirmed package install finishes.
+            return self.service(ctx, "update", &json!({"action":"restart","confirmed":true}));
+        }
+        if name == "update" && response["status"] == "restart" {
+            self.session.flush()?;
+            ctx.send_viewport_cmd(ViewportCommand::Close);
+        }
+        let busy = matches!(
+            response["status"].as_str(),
+            Some("checking" | "downloading" | "installing" | "restarting" | "sending")
+        ) || response["models"]
+            .as_object()
+            .is_some_and(|models| models.values().any(|item| item["state"] == "downloading"));
+        ctx.data_mut(|data| {
+            data.insert_temp(egui::Id::new(("prombee", name)), response);
+            data.insert_temp(egui::Id::new(("prombee-busy", name)), busy);
+        });
+        if busy {
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        } else {
+            ctx.request_repaint();
+        }
+        Ok(())
     }
 
     fn action(&mut self, ctx: &egui::Context, action: &str) -> Result<()> {
@@ -104,7 +155,19 @@ impl<S: Store, E: Editor> Host<S, E> {
                     }
                 }
             }
+            "speech" => self.service(ctx, "speech", &json!({"action":"toggle"}))?,
+            "update" => self.service(ctx, "update", &json!({"action":"check"}))?,
+            _ if action.starts_with('{') => {
+                let request: Value = serde_json::from_str(action)?;
+                let Some(name) = request["resource"].as_str() else {
+                    bail!("缺少服务名称")
+                };
+                self.service(ctx, name, &request["payload"])?;
+            }
             _ => bail!("未识别的操作 {action}"),
+        }
+        if matches!(action, "new" | "open" | "save_as") {
+            self.service(ctx, "library", &Value::Null)?;
         }
         Ok(())
     }
@@ -131,6 +194,16 @@ fn choose_file(_: &str) -> Result<Option<PathBuf>> {
 impl<S: Store, E: Editor> eframe::App for Host<S, E> {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let now = Instant::now();
+        for resource in ["update", "feedback", "speech"] {
+            if ctx
+                .data(|data| data.get_temp::<bool>(egui::Id::new(("prombee-busy", resource))))
+                .unwrap_or(false)
+                && let Err(error) = self.service(ctx, resource, &Value::Null)
+            {
+                self.error = Some(error.to_string());
+                ctx.data_mut(|data| data.remove::<bool>(egui::Id::new(("prombee-busy", resource))));
+            }
+        }
         let before = self.session.state.clone();
         let actions = self.editor.show(ctx, &mut self.session.state, self.mobile);
         if self.session.state != before {
