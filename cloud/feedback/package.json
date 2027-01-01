@@ -2,7 +2,17 @@
   "name": "prombee-issue-feedback",
   "private": true,
   "type": "module",
-  "scripts": {"test": "node --test", "check": "wrangler deploy --dry-run"},
-  "dependencies": {"jose": "^6.1.3"},
-  "devDependencies": {"esbuild": "0.28.2", "miniflare": "5.20261217.1", "wrangler": "4.177.0"}
+  "scripts": {
+    "test": "cargo test --locked --workspace && worker-build --release --no-opt && node --test worker.test.js",
+    "check": "wrangler deploy --dry-run"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "jose": "^6.1.3",
+    "miniflare": "5.20261217.1",
+    "wrangler": "4.177.0"
+  },
+  "overrides": {
+    "ws": "8.23.4"
+  }
 }

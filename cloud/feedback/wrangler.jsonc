@@ -1,6 +1,7 @@
 {
   "name": "flo-ari-prombee-feedback",
-  "main": "worker.js",
+  "main": "build/index.js",
+  "build": {"command": "worker-build --release --no-opt"},
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,

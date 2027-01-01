@@ -1,4 +1,5 @@
 // Apache-2.0
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -22,15 +23,23 @@ const { privateKey, publicKey } = await generateKeyPair('RS256', { extractable: 
 const script = (await build({
   stdin: {
     contents: `
-      export { default } from './worker.js';
-      import { FeedbackLedger } from './worker.js';
-      export class TestLedger extends FeedbackLedger {
+      export { default, FeedbackLedger } from './build/index.js';
+      import { FeedbackLedger } from './build/index.js';
+      import { DurableObject } from 'cloudflare:workers';
+      export class TestLedger extends DurableObject {
+        constructor(ctx, env) {
+          super(ctx, env);
+          this.storage = ctx.storage.kv;
+          this.ledger = new FeedbackLedger(ctx, env);
+        }
+        fetch(request) { return this.ledger.fetch(request); }
+        read(key) { return JSON.stringify(this.storage.get(key)); }
         put(key, value) { this.storage.put(key, value); }
       }
     `,
     resolveDir: fileURLToPath(new URL('.', import.meta.url)),
   },
-  bundle: true, format: 'esm', write: false, external: ['cloudflare:workers'],
+  bundle: true, format: 'esm', write: false, external: ['cloudflare:workers', '*.wasm'],
 })).outputFiles[0].text;
 const bindings = {
   GITHUB_APP_CLIENT_ID: 'Iv1.fixture',
@@ -41,15 +50,18 @@ const bindings = {
 };
 
 async function fixture(t, { post = () => new Response(null, { status: 201 }), list = () => Response.json([]),
-  mintStatus = () => 201, config = {} } = {}) {
+  mintStatus = () => 201, config = {}, direct = false } = {}) {
   const persistence = await mkdtemp(join(tmpdir(), 'prombee-feedback-test-'));
   const upstreamErrors = [];
   const calls = [];
   let mf;
   function start() {
     mf = new Miniflare(convertV4MiniflareOptions({
-      name: 'fixture-worker', modules: true, script, compatibilityDate: '2026-12-01',
-      durableObjects: { FEEDBACK: { className: 'TestLedger', useSQLite: true } },
+      name: 'fixture-worker', modules: [
+        { type: 'ESModule', path: 'build/fixture.js', contents: script },
+        { type: 'CompiledWasm', path: 'build/index_bg.wasm' },
+      ], compatibilityDate: '2026-12-01',
+      durableObjects: { FEEDBACK: { className: direct ? 'FeedbackLedger' : 'TestLedger', useSQLite: true } },
       resourcePersistencePath: persistence,
       ratelimits: { FEEDBACK_REQUESTS: { namespace_id: String(repositoryId), simple: { limit: 12, period: 60 } } },
       bindings: { ...bindings, ...config },
@@ -98,6 +110,10 @@ async function fixture(t, { post = () => new Response(null, { status: 201 }), li
   return {
     calls, dispatch,
     async restart() { await mf.dispose(); start(); },
+    async read(key) {
+      const ns = await mf.getDurableObjectNamespace('FEEDBACK');
+      return JSON.parse(await ns.getByName(target).read(key));
+    },
     async put(key, value) {
       const ns = await mf.getDurableObjectNamespace('FEEDBACK');
       await ns.getByName(target).put(key, value);
@@ -353,4 +369,34 @@ test('fresh desktop and mobile clients send to the Worker and recover lost recei
     }
   });
   assert.deepEqual(f.calls.map(call => call.kind), ['mint', 'post', 'mint', 'list', 'mint', 'post']);
+});
+
+test('generated production class preserves leading BOM in the submitted text', async t => {
+  const f = await fixture(t, { direct: true });
+  const text = '\ufeff' + body;
+  await check(f.send({ payload: JSON.stringify({ body: text }) }), 201, 'sent');
+  assert.equal(f.calls.at(-1).text, text);
+});
+
+test('reads JS pending records and writes plain v2 receipts without a new POST', async t => {
+  const marker = crypto.randomUUID();
+  const hash = createHash('sha256').update(body).digest('hex');
+  const key = 'v2:operation:' + id;
+  const f = await fixture(t, {
+    list: () => Response.json([{ body: `<!-- prombee-feedback-v2:${marker} -->\n\n${body}` }]),
+  });
+  await f.put(key, { hash, marker, started: Date.now(), status: 'pending', page: 1 });
+  await f.restart();
+  await check(f.send(), 200, 'sent');
+  assert.deepEqual(await f.read(key), { hash, status: 'sent' });
+  assert.equal((await f.read('v2:rate:lookup')).count, 1);
+  assert.deepEqual(f.calls.map(call => call.kind), ['mint', 'list']);
+});
+
+test('rejects cookies, unsupported content types and wrong methods before minting', async t => {
+  const f = await fixture(t);
+  assert.equal((await f.send({ headers: { Cookie: 'session=fixture' } })).status, 400);
+  assert.equal((await f.send({ headers: { 'Content-Type': 'text/plain' } })).status, 415);
+  assert.equal((await f.dispatch(endpoint)).status, 405);
+  assert.deepEqual(f.calls, []);
 });
