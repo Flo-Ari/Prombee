@@ -1,0 +1,60 @@
+name: Rust platform checks
+on:
+  push:
+    branches: [Flo-Ari/prombee-rust-v2]
+    paths:
+      - 'crates/**'
+      - 'Cargo.*'
+      - '.github/workflows/native-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwayland-dev libxkbcommon-dev pkg-config
+      - run: cargo test --workspace --locked
+      - run: cargo test --locked -p prombee-storage --test legacy -- --ignored
+      - run: python -m unittest discover -s tests -p test_release_retention.py
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'ndk;28.2.13676358'
+          log-accepted-android-sdk-licenses: false
+      - name: Check both Android ABIs without signing
+        run: |
+          tools="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          for target in aarch64-linux-android x86_64-linux-android; do
+            key="${target//-/_}"
+            env "CC_$key=$tools/${target}26-clang" "AR_$key=$tools/llvm-ar" \
+              "CARGO_TARGET_${key^^}_LINKER=$tools/${target}26-clang" \
+              cargo build --locked --target "$target" --lib -p prombee
+          done
