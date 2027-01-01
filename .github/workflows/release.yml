@@ -28,7 +28,7 @@ jobs:
       - name: Check Rust application sources and legacy file compatibility
         run: |
           python3 build_tools/audit_native.py
-          python3 -m unittest discover -s tests -p 'test_release_retention.py'
+          python3 -m unittest discover -s tests -p 'test_release_*.py'
           cargo test --locked -p prombee-storage --test legacy -- --include-ignored
       - name: Prepare version and exact build commit
         id: version

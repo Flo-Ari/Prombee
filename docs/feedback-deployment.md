@@ -10,24 +10,22 @@
 
 ## 本地验证
 
-```sh
-npm ci --prefix frontend
-npm run build --prefix frontend
-npm ci --prefix cloud/feedback
-npm test --prefix cloud/feedback
-npm run check --prefix cloud/feedback
-```
-
-在装有后端运行依赖和 Chrome 的本机，从仓库根目录执行：
+在仓库根目录运行以下命令。客户端测试使用临时目录和模拟响应，Worker 测试用本机替身模拟 GitHub。Wrangler 只做部署预演。
 
 ```sh
-PROMBEE_PYTHON="$PWD/.venv/bin/python" PROMBEE_FEEDBACK_E2E=1 npm test --prefix cloud/feedback
+cargo test --locked -p prombee-services feedback
+rustup target add wasm32-unknown-unknown
+cargo install worker-build --version 0.10.0 --locked
+cd cloud/feedback
+npm ci
+npm test
+WRANGLER_SEND_METRICS=false npm run check
 ```
 
-`PROMBEE_PYTHON` 使用绝对路径，或省略它以使用 PATH 中的 Python。Workerd 测试将所有 GitHub 请求替换为本机模拟。端到端测试从新建数据目录的桌面和移动端界面提交，覆盖 GitHub 回执丢失及客户端未收到 Worker 回执。移动端默认通过 Chrome 的移动视口和 Android 使用的 Python 回环服务验证。原生模拟器可使用测试专用 Debug APK，其 Python HTTP 传输指向本机转发端口 48727，并启用 WebView 调试。设置 `PROMBEE_FEEDBACK_ANDROID_CDP` 指向该 WebView 的转发地址。Wrangler 检查只生成预览构建。
+Rust Worker 与安装权限工具使用独立的 Cargo 工作区。旧客户端端到端测试依赖 v1.0.7 的运行环境，默认跳过。详见[构建与回退说明](../cloud/feedback/README.md)。
 
 ## 将来启用所需配置
 
-1. 使用现有 Flo-Ari 专属 GitHub App。在部署机运行 `node verify-installation.js <公开 Client ID> <本地私钥路径>` 核查只安装到 Prombee、权限为 Issues 读写和 Metadata 只读，并取得现有安装编号。该工具只读核验 GitHub 资源，最后撤销临时 Metadata 令牌。v2 无需 OAuth Client Secret、用户授权和 OAuth 回调。[GitHub App JWT](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/obtaining-a-json-web-token-jwt-for-a-github-app)
+1. 使用现有 Flo-Ari 专属 GitHub App。在部署机的 `cloud/feedback` 目录运行 `cargo run --locked -p verify-installation -- <公开 Client ID> <本地私钥路径>` 核查只安装到 Prombee、权限为 Issues 读写和 Metadata 只读，并取得现有安装编号。该工具只读核验 GitHub 资源，最后撤销临时 Metadata 令牌。v2 无需 OAuth Client Secret、用户授权和 OAuth 回调。[GitHub App JWT](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/obtaining-a-json-web-token-jwt-for-a-github-app)
 2. 沿用 `flo-ari-prombee-feedback`、现有 Durable Object 绑定／迁移和限流命名空间。设置 Worker 的 `FEEDBACK_ORIGIN` 为核实过的专属 HTTPS 源地址、`GITHUB_APP_CLIENT_ID` 为现有 Client ID、`GITHUB_INSTALLATION_ID` 为核实的安装编号。把现有 App 的 PKCS#8 PEM 私钥作为 Worker Secret `GITHUB_APP_PRIVATE_KEY` 配置。必要时在受保护的目录用 `openssl pkcs8 -topk8 -nocrypt` 转换格式。[Cloudflare Worker Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
-3. 获得单独上线授权后设置 Worker 的 `FEEDBACK_ANONYMOUS_ENABLED=true`。仓库里的 Wrangler 配置默认为 `false`。检查 `GET /v2/healthz` 返回 HTTP 200 和 `{"status":"ok"}`。该探针只检查开关和配置，安装范围由步骤 1 检查。客户端 `backend/prombee/resources/feedback.json` 沿用现有公开地址。如正式源地址变化，需要同步更新客户端的公开地址。
+3. 获得单独上线授权后设置 Worker 的 `FEEDBACK_ANONYMOUS_ENABLED=true`。仓库里的 Wrangler 配置默认为 `false`。检查 `GET /v2/healthz` 返回 HTTP 200 和 `{"status":"ok"}`。该探针只检查开关和配置，安装范围由步骤 1 检查。客户端 `crates/services/src/feedback.rs` 沿用现有公开地址。如正式源地址变化，需要同步更新客户端的公开地址。
