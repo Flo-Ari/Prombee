@@ -1,0 +1,15 @@
+[package]
+name = "prombee-storage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+tempfile = "3"
+uuid = { version = "1", features = ["v4"] }
+html5gum = "0.7"
+unicode-casefold = "0.2"
+dunce = "1"
