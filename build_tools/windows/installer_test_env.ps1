@@ -1,4 +1,4 @@
-$version = (Get-Content frontend/package.json -Raw | ConvertFrom-Json).version
+$version = (Get-Item 'dist/windows/Prombee.exe').VersionInfo.ProductVersion
 $install = Join-Path $env:RUNNER_TEMP 'Prombee installed 测试'
 function Invoke-InstallerPhase($phase, $program, $flags) {
   $log = Join-Path $env:RUNNER_TEMP "prombee-$phase.log"

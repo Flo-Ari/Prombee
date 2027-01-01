@@ -20,26 +20,21 @@ jobs:
         with:
           ref: ${{ inputs.target || github.sha }}
           fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Build React UI and run editor regression tests
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux build dependencies
         run: |
-          npm --prefix frontend ci
-          npm --prefix frontend run build
-          npm --prefix frontend test
-      - name: Build distribution-native package
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev pkg-config libwayland-dev libxkbcommon-dev libssl-dev
+      - name: Test workspace
+        run: cargo test --workspace --release
+      - name: Build native Debian package
         run: python3 build_tools/linux/build_deb.py
       - name: Install and smoke test
         run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb dbus-x11 desktop-file-utils ./dist/Prombee-*-Linux-Debian-all.deb
+          sudo apt-get install -y xvfb dbus-x11 xdotool openbox libgl1-mesa-dri desktop-file-utils ./dist/Prombee-*-Linux-Debian-all.deb
+          test "$(dpkg-query -W -f='${Architecture}' prombee)" = amd64
           desktop-file-validate /usr/share/applications/prombee.desktop
-          # Hosted Ubuntu blocks unprivileged user namespaces. This override applies only to this isolated CI smoke process, never to the installed launcher.
-          timeout 90s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 XDG_DATA_HOME="$RUNNER_TEMP/prombee-smoke" WEBKIT_DISABLE_COMPOSITING_MODE=1 prombee --floating-smoke-test --data-dir "$RUNNER_TEMP/prombee-smoke/prombee"
-          test -d "$RUNNER_TEMP/prombee-smoke/prombee"
+          timeout 90s xvfb-run -a dbus-run-session -- env XDG_DATA_HOME="$RUNNER_TEMP/prombee-smoke" bash build_tools/linux/verify.sh
       - name: Verify complete native uninstall
         run: |
           printf 'y\n' | sudo env -u SUDO_USER HOME="$RUNNER_TEMP/prombee-uninstall-home" XDG_DATA_HOME="$RUNNER_TEMP/prombee-smoke" XDG_CACHE_HOME="$RUNNER_TEMP/prombee-uninstall-cache" XDG_CONFIG_HOME="$RUNNER_TEMP/prombee-uninstall-config" /usr/bin/prombee-uninstall --deb

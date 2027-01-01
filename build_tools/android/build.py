@@ -2,11 +2,13 @@
 import argparse
 import os
 from pathlib import Path
-import re
+import sys
+from zipfile import ZipFile
 import shutil
 import subprocess
 
-ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from rust.native import BUILD, ROOT, VERSION
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -20,14 +22,17 @@ def main():
         required = ('KEYSTORE', 'STORE_PASSWORD', 'KEY_ALIAS', 'KEY_PASSWORD')
         if any(not os.environ.get('PROMBEE_ANDROID_' + key) for key in required):
             parser.error('正式构建需要设置四个 PROMBEE_ANDROID 签名变量；不会使用调试密钥代替。')
-    npm = shutil.which('npm')
-    if not npm: parser.error('需要 Node.js 和 npm。')
-    subprocess.run([npm, '--prefix', str(ROOT / 'frontend'), 'run', 'build'], check=True)
     mode = 'release' if args.release else 'debug'
-    subprocess.run([gradle, '--no-daemon', '-p', str(ROOT / 'build_tools/android'), ':app:assemble' + mode.capitalize()], check=True)
+    subprocess.run([gradle, '--no-daemon', '-p', str(ROOT / 'build_tools/android'), f'-PprombeeVersion={VERSION}',
+                    f'-PprombeeBuild={BUILD}', ':app:assemble' + mode.capitalize()], check=True)
     source = ROOT / f'.cache/prombee/android-build/app/outputs/apk/{mode}/app-{mode}.apk'
-    version = re.search(r'__version__ = "([^"]+)"', (ROOT / 'backend/prombee/__init__.py').read_text())[1]
-    target = ROOT / 'dist' / f'Prombee-{version}-Android{"" if args.release else "-Debug"}.apk'
+    with ZipFile(source) as apk:
+        for abi, machine in (("arm64-v8a", 183), ("x86_64", 62)):
+            library = apk.read(f"lib/{abi}/libprombee.so")
+            if (library[:6] != b"\x7fELF\x02\x01" or int.from_bytes(library[18:20], "little") != machine
+                    or b"ANativeActivity_onCreate\0" not in library):
+                raise ValueError(f"Invalid NativeActivity library for {abi}")
+    target = ROOT / 'dist' / f'Prombee-{VERSION}-Android{"" if args.release else "-Debug"}.apk'
     target.parent.mkdir(exist_ok=True)
     shutil.copy2(source, target)
     print(target)

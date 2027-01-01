@@ -1,40 +1,40 @@
 #!/usr/bin/env python3
-"""Build one distribution-neutral RPM for compatible Red Hat family systems without embedding another distribution's libraries."""
+"""Build the native x86_64 Prombee RPM using the host RPM toolchain."""
 import argparse
-import json
 from pathlib import Path
-import re
 import shutil
 import subprocess
+import sys
 import tarfile
+import tempfile
 
-ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from rust.native import BUILD, ROOT, VERSION, linux_binary
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--version',default=json.loads((ROOT/'frontend/package.json').read_text())['version'])
-    parser.add_argument('--output',type=Path,default=ROOT/'dist')
-    args=parser.parse_args()
-    build=int(re.search(r'__build__ = (\d+)',(ROOT/'backend/prombee/__init__.py').read_text(encoding='utf-8'))[1])
-    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',args.version):parser.error('invalid version')
-    if not shutil.which('rpmbuild'):parser.error('rpmbuild is required; install package rpm-build')
-    top=ROOT/'.cache/prombee'/('rpmbuild-'+args.version)
-    for name in ('SOURCES','SPECS','BUILD','RPMS','SRPMS','BUILDROOT'):(top/name).mkdir(parents=True,exist_ok=True)
-    files=[ROOT/p for p in ('LICENSE','NOTICE','build_tools/packaging/linux/prombee','build_tools/packaging/linux/prombee.desktop',
-                           'build_tools/packaging/linux/uninstall.sh','build_tools/packaging/linux/prombee-uninstall.desktop')]
-    for directory in ('backend','frontend/dist'):
-        files.extend(p for p in (ROOT/directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts and p.suffix!='.pyc')
-    with tarfile.open(top/'SOURCES'/f'prombee-{args.version}.tar.gz','w:gz') as archive:
-        for source in sorted(files):archive.add(source,arcname=f'prombee-{args.version}/'+source.relative_to(ROOT).as_posix())
-    spec=top/'SPECS/prombee.spec'
-    spec.write_text((ROOT/'build_tools/packaging/rpm/prombee.spec.in').read_text().replace('@VERSION@',args.version).replace('@REVISION@',str(build)))
-    subprocess.run(['rpmbuild','-bb','--define','_topdir '+str(top),'--define','_build_id_links none',str(spec)],check=True)
-    args.output.mkdir(parents=True,exist_ok=True)
-    packages=list((top/'RPMS').rglob(f'prombee-{args.version}-{build}.noarch.rpm'))
-    if len(packages)!=1:raise ValueError('Expected exactly one RPM matching the current revision')
-    destination=args.output/f'Prombee-{args.version}-Linux-RedHat-noarch.rpm'
-    shutil.copy2(packages[0],destination);print(destination)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "dist")
+    args = parser.parse_args()
+    binary = linux_binary()
+    args.output.mkdir(parents=True, exist_ok=True)
+    destination = args.output / f"Prombee-{VERSION}-Linux-RedHat-noarch.rpm"
+    with tempfile.TemporaryDirectory() as temp:
+        top = Path(temp)
+        sources = top / "SOURCES"
+        sources.mkdir()
+        with tarfile.open(sources / f"prombee-{VERSION}.tar.gz", "w:gz") as archive:
+            archive.add(binary, f"prombee-{VERSION}/prombee")
+            for name in ("LICENSE", "NOTICE", "build_tools/packaging/linux"):
+                archive.add(ROOT / name, f"prombee-{VERSION}/{name}")
+        spec = top / "prombee.spec"
+        template = (ROOT / "build_tools/packaging/rpm/prombee.spec.in").read_text()
+        spec.write_text(template.replace("@VERSION@", VERSION).replace("@REVISION@", str(BUILD)))
+        subprocess.run(["rpmbuild", "-bb", "--define", f"_topdir {top}",
+                        "--define", "_build_id_links none", str(spec)], check=True)
+        shutil.copy2(top / f"RPMS/x86_64/prombee-{VERSION}-{BUILD}.x86_64.rpm", destination)
+    print(destination)
 
 
-if __name__=='__main__':main()
+if __name__ == "__main__":
+    main()

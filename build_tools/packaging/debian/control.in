@@ -2,13 +2,12 @@ Package: prombee
 Version: @VERSION@
 Section: editors
 Priority: optional
-Architecture: all
+Architecture: amd64
 Maintainer: Flo-Ari <Flo-Ari@users.noreply.github.com>
-Depends: x11-utils, pkexec, python3 (>= 3.10), python3-fastapi, python3-uvicorn, python3-gi, gir1.2-gtk-4.0, gir1.2-webkit-6.0
-Recommends: fonts-noto-cjk
+Depends: @SHLIBS@, pkexec, libx11-6, libxcursor1, libxrandr2, libxi6, libxkbcommon-x11-0, libwayland-client0, libegl1, libgl1
+Recommends: fonts-noto-cjk, xdg-desktop-portal, xdg-desktop-portal-gtk
 Installed-Size: @SIZE@
 Homepage: https://github.com/Flo-Ari/Prombee
 Description: Prombee prompt editor
- A lightweight desktop prompt editor with hierarchical Markdown headings,
+ Native desktop prompt editor with hierarchical Markdown headings,
  numbered items, clipboard sharing, history comparison and copy preview.
- Uses the distribution's GTK 4 and WebKitGTK 6 runtime libraries.

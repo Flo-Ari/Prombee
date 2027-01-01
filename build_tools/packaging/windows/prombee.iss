@@ -21,6 +21,7 @@ OutputBaseFilename=Prombee-{#AppVersion}-Windows-x64-Setup
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=prombee.ico
 UninstallDisplayIcon={app}\Prombee.exe
 UninstallDisplayName={cm:PrombeeName}
 VersionInfoDescription=Prombee

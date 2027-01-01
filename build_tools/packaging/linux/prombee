@@ -1,3 +1,0 @@
-#!/bin/sh
-set -eu
-exec /usr/bin/python3 -B /usr/share/prombee/backend/prombee/__main__.py "$@"

@@ -1,27 +1,37 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("com.chaquo.python")
 }
+
 val repo = rootProject.projectDir.resolve("../..").canonicalFile
-val appVersion = Regex("__version__ = \"([^\"]+)\"").find(repo.resolve("backend/prombee/__init__.py").readText())!!.groupValues[1]
-val appBuild = Regex("__build__ = (\\d+)").find(repo.resolve("backend/prombee/__init__.py").readText())!!.groupValues[1].toInt()
+val appVersion = providers.gradleProperty("prombeeVersion").get()
+val appBuild = providers.gradleProperty("prombeeBuild").get().toInt()
+val abis = listOf("arm64-v8a", "x86_64")
+val jni = layout.buildDirectory.dir("generated/prombee-jni")
+val buildRust by tasks.registering(Exec::class) {
+    workingDir(repo)
+    // Cargo tracks the workspace and all path dependencies itself.
+    doFirst { delete(jni) }
+    commandLine("cargo", "ndk", "-t", abis[0], "-t", abis[1], "-P", "26",
+        "-o", jni.get().asFile, "build", "--release", "-p", "prombee", "--lib")
+    environment = environment.filterKeys { !it.startsWith("PROMBEE_ANDROID_") && it != "ANDROID_KEYSTORE_B64" }
+}
+tasks.named("preBuild").configure { dependsOn(buildRust) }
+
 require(appBuild in 1..99) { "Build revision must fit the Android versionCode revision slot" }
 android {
     namespace = "io.prombee.android"
     compileSdk = 36
+    buildToolsVersion = "36.1.0"
     defaultConfig {
         applicationId = "io.prombee.android"
         minSdk = 26
         targetSdk = 36
         versionName = appVersion
         versionCode = appVersion.split('.').map(String::toInt).let { (it[0]*1000000 + it[1]*1000 + it[2])*100 + appBuild }
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        ndk { abiFilters += abis }
     }
-    sourceSets["main"].java.srcDir(repo.resolve("backend/prombee/adapters/android/native"))
-    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/prombee-assets"))
+    sourceSets["main"].jniLibs.srcDir(jni)
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    kotlinOptions { jvmTarget = "17" }
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
@@ -37,15 +47,4 @@ android {
         }
     }
 }
-chaquopy {
-    defaultConfig { version = "3.14" }
-    sourceSets { getByName("main") { srcDir(repo.resolve("backend")) } }
-}
-dependencies { implementation("androidx.core:core-ktx:1.17.0") }
-val prepareAssets by tasks.registering(Sync::class) {
-    from(repo.resolve("frontend/dist")) { into("frontend/dist"); exclude("mascot.html", "bee-*.png") }
-    from(repo.resolve("backend/prombee/resources")) { into("backend/prombee/resources") }
-    into(layout.buildDirectory.dir("generated/prombee-assets"))
-    doFirst { check(repo.resolve("frontend/dist/index.html").exists()) { "Run npm --prefix frontend run build first" } }
-}
-tasks.named("preBuild").configure { dependsOn(prepareAssets) }
+dependencies { implementation("androidx.core:core:1.17.0") }

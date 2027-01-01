@@ -10,5 +10,5 @@ Exec=prombee
 Icon=prombee
 Terminal=false
 Categories=Utility;TextEditor;
-StartupWMClass=app.prombee.Prombee
+StartupWMClass=io.prombee.Prombee
 StartupNotify=true

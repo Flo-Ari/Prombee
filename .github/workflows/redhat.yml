@@ -13,37 +13,25 @@ jobs:
   rpm:
     runs-on: ubuntu-24.04
     container: fedora:44
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.target || github.sha }}
-      - name: Install RPM packaging and headless test tools
-        run: dnf install -y rpm-build python3 tar gzip libatomic xorg-x11-server-Xvfb dbus-daemon desktop-file-utils
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Build React UI and run editor regression tests
-        run: |
-          npm --prefix frontend ci
-          npm --prefix frontend run build
-          npm --prefix frontend test
-      - name: Build distribution-neutral Red Hat family RPM
+      - name: Install Rust, RPM and headless test tools
+        run: dnf install -y rpm-build rust cargo gcc gcc-c++ make pkgconf-pkg-config wayland-devel libxkbcommon-devel openssl-devel python3 tar gzip libatomic xorg-x11-server-Xvfb dbus-daemon desktop-file-utils xdotool openbox mesa-dri-drivers
+      - name: Build native RPM
         run: python3 build_tools/linux/build_rpm.py
       - name: Install and test the packaged application
         shell: bash
         run: |
           dnf install -y ./dist/Prombee-*-Linux-RedHat-noarch.rpm
+          test "$(rpm -q --qf '%{ARCH}' prombee)" = x86_64
           desktop-file-validate /usr/share/applications/prombee.desktop
           Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &
           trap 'kill $!' EXIT
           for i in {1..30}; do test -S /tmp/.X11-unix/X99 && break; sleep .2; done
-          # Root in this isolated CI container cannot use WebKit's user-namespace sandbox.
-          # This override is never part of the installed launcher.
-          timeout 90s env DISPLAY=:99 GTK_A11Y=none GSK_RENDERER=cairo WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 XDG_DATA_HOME="$RUNNER_TEMP/prombee-smoke" dbus-run-session -- prombee --floating-smoke-test --data-dir "$RUNNER_TEMP/prombee-smoke/prombee"
-          test -d "$RUNNER_TEMP/prombee-smoke/prombee"
+          timeout 90s env DISPLAY=:99 XDG_DATA_HOME="$RUNNER_TEMP/prombee-smoke" dbus-run-session -- bash build_tools/linux/verify.sh
       - name: Verify complete native uninstall
         shell: bash
         run: |

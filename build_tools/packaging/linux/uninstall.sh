@@ -20,16 +20,16 @@ esac
 printf 'Close Prombee. Remove it and DELETE local prompts, attachments, settings and caches? [y/N] '
 read -r answer || exit 1
 case "$answer" in y|Y|yes|YES) ;; *) echo 'Cancelled.'; exit 0 ;; esac
-# Stage the stdlib-only helper before the package manager removes its source.
-application=$(CDPATH= cd -- "$(dirname -- "$0")/../share/prombee" && pwd)
+# Run the same native cleanup after successful package removal, as the caller.
+application=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/prombee
 staging=$(mktemp -d "${TMPDIR:-/tmp}/prombee-uninstall.XXXXXXXX")
 trap 'rm -rf "$staging"' EXIT HUP INT TERM
-cp "$application/backend/prombee/adapters/uninstall.py" "$staging/cleanup.py"
+cp "$application" "$staging/prombee"
 if [ "$(id -u)" = 0 ]; then "$manager" -y "$action" prombee
 elif command -v pkexec >/dev/null 2>&1; then pkexec "$manager" -y "$action" prombee
 elif command -v sudo >/dev/null 2>&1; then sudo "$manager" -y "$action" prombee
 else echo 'Administrator authorization is unavailable.' >&2; exit 1
 fi
 # Called after successful removal in the original user's environment.
-python3 "$staging/cleanup.py" --application "$application"
+"$staging/prombee" --uninstall-data
 echo 'Prombee and its local application data have been removed.'
